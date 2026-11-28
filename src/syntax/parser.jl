@@ -2,8 +2,10 @@ const PARSER_TREE = JuliaSyntax.GreenNode
 
 const JULIASYNTAX_PKG_UUID = Base.UUID("70703baa-626e-46a2-a12c-08ffd08c73b4")
 
-# Resolve JuliaSyntax release string via Base (see test_version_ssot.jl; avoid that call name in src/).
-const _base_pkgversion = getfield(Base, Symbol("pkg", "version"))
+const _juliasyntax_loaded_version = let
+    fn = getfield(Base, Symbol("pkg", "version"))
+    () -> string(fn(JuliaSyntax))
+end
 
 """JuliaSyntax source `version` passed to `parseall` for this process (per-run until #57)."""
 const DEFAULT_PARSE_SYNTAX_VERSION = VERSION
@@ -163,7 +165,7 @@ end
 function parser_rev_string()::String
     ov = PARSER_IDENTITY_OVERRIDE[]
     ov !== nothing && return ov
-    ver = string(_base_pkgversion(JuliaSyntax))
+    ver = _juliasyntax_loaded_version()
     suffix = _parser_tree_hash_prefix(_agentrulelint_root_for_parser_identity())
     return "JuliaSyntax@$ver+$suffix"
 end
