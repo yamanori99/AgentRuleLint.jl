@@ -11,6 +11,7 @@ const _MUTATION_HELPER_ONLY_TESTS = Set(
         "test_integrity_mutation_exit",
         "test_integrity_mutation_runtests",
         "test_integrity_mutation_skip",
+        "test_integrity_mutation_skip_only",
         "test_integrity_mutation_tol",
         "test_integrity_mutation_trivial",
         "test_silent_catch_mutation_detector",
