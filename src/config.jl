@@ -159,7 +159,9 @@ function _parse_version_pin(raw::AbstractString)
     end
     m = match(r"^(\d+)\.(\d+)$", s)
     if m !== nothing
-        return VersionNumber(parse(Int, m.captures[1]), parse(Int, m.captures[2]), 0)
+        major_s = m[1]
+        minor_s = m[2]
+        return VersionNumber(parse(Int, major_s), parse(Int, minor_s), 0)
     end
     if occursin(r"^\d+\.\d+\.\d+", s)
         throw(
