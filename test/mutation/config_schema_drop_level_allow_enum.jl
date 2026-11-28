@@ -7,7 +7,7 @@ rules = schema["properties"]["rules"]["properties"]
 level = rules["manifest-sync"]["properties"]["level"]
 have = Set(String.(level["enum"]))
 want = Set(AgentRuleLint.wire_name.(instances(AgentRuleLint.Level.T)))
-if isempty(want - have)
+if isempty(setdiff(want, have))
     exit(0)
 else
     exit(42)
