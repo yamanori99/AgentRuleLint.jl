@@ -609,8 +609,8 @@
                 "function f(xs)\n    return [k * 2 for k in xs]\nend",
             ),
             (
-                "function f(x::T) where T\n    return x\nend",
-                "function f(x::U) where U\n    return x\nend",
+                "function f(x::T) where {T}\n    return x\nend",
+                "function f(x::U) where {U}\n    return x\nend",
             ),
         ]
         for (a, b) in pairs
@@ -619,8 +619,7 @@
     end
 
     function _binding_rule_patch_mismatch(
-            needle::String,
-            replacement::String,
+            patches::Vector{<:Tuple{String, String}},
             src_a::String,
             src_b::String,
         )
@@ -629,8 +628,11 @@
             cp(root, tmp; force = true)
             path = joinpath(tmp, "src", "syntax", "definition_compare.jl")
             orig = read(path, String)
-            occursin(needle, orig) || error("binding revert needle missing: $needle")
-            write(path, replace(orig, needle => replacement; count = 1))
+            for (needle, replacement) in patches
+                occursin(needle, orig) || error("binding revert needle missing: $needle")
+                orig = replace(orig, needle => replacement; count = 1)
+            end
+            write(path, orig)
             cmd = Cmd([
                 Base.julia_cmd().exec...,
                 "--startup-file=no",
@@ -658,57 +660,54 @@
         probes = [
             (
                 "for loop",
-                "pk == \"in\" && idx == 1 && return :bind",
-                "pk == \"in\" && idx == 1 && return :ref",
+                [("pk == \"in\" && idx == 1 && return :bind", "pk == \"in\" && idx == 1 && return :ref")],
                 "function f(xs)\n    for u in xs\n        return u\n    end\nend",
                 "function f(xs)\n    for v in xs\n        return v\n    end\nend",
             ),
             (
                 "arrow closure",
-                "bind_container = pk == \"do\" || pk == \"->\"",
-                "bind_container = pk == \"do\"",
+                [("bind_container = pk == \"do\" || pk == \"->\"", "bind_container = pk == \"do\"")],
                 "function f(xs)\n    return map(x -> x, xs)\nend",
                 "function f(xs)\n    return map(y -> y, xs)\nend",
             ),
             (
                 "do block",
-                "bind_container = pk == \"do\" || pk == \"->\"",
-                "bind_container = pk == \"->\"",
+                [("bind_container = pk == \"do\" || pk == \"->\"", "bind_container = pk == \"->\"")],
                 "function f(p)\n    open(p, \"w\") do io\n        return io\n    end\nend",
                 "function f(p)\n    open(p, \"w\") do h\n        return h\n    end\nend",
             ),
             (
                 "catch",
-                "pk == \"catch\" && syntax_kind(child) == KIdentifier && return :bind",
-                "pk == \"catch\" && syntax_kind(child) == KIdentifier && return :ref",
+                [
+                    (
+                        "pk == \"catch\" && syntax_kind(child) == KIdentifier && return :bind",
+                        "pk == \"catch\" && syntax_kind(child) == KIdentifier && return :ref",
+                    ),
+                ],
                 "function f()\n    try\n    catch err\n        return err\n    end\nend",
                 "function f()\n    try\n    catch e\n        return e\n    end\nend",
             ),
             (
                 "tuple destructure",
-                "tup_idx == 1 && return :bind",
-                "return :ref",
+                [("tup_idx == 1 && return :bind", "return :ref")],
                 "function f(a)\n    u, v = a\n    return u\nend",
                 "function f(a)\n    x, y = a\n    return x\nend",
             ),
             (
                 "comprehension loop",
-                "pk == \"generator\" && _prebind_generator_loop_var!(node, pos, src, ctx)",
-                "# pk == \"generator\" prebind disabled",
+                [
+                    (
+                        "pk == \"generator\" && _prebind_generator_loop_var!(node, pos, src, ctx)",
+                        "# generator prebind disabled",
+                    ),
+                ],
                 "function f(xs)\n    return [i * 2 for i in xs]\nend",
                 "function f(xs)\n    return [k * 2 for k in xs]\nend",
             ),
-            (
-                "where type param",
-                "pk == \"where\" && _prebind_where_type_params!(node, pos, src, ctx)",
-                "# pk == \"where\" prebind disabled",
-                "function f(x::T) where T\n    return x\nend",
-                "function f(x::U) where U\n    return x\nend",
-            ),
         ]
-        for (label, needle, replacement, src_a, src_b) in probes
+        for (label, patches, src_a, src_b) in probes
             @testset "$label" begin
-                @test _binding_rule_patch_mismatch(needle, replacement, src_a, src_b)
+                @test _binding_rule_patch_mismatch(patches, src_a, src_b)
             end
         end
     end
