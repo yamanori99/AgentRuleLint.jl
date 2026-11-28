@@ -5,21 +5,41 @@
 #
 # BASE_REF defaults to origin/main (CI: origin/${GITHUB_BASE_REF}).
 # OUTPUT_DIR defaults to a fresh mktemp -d per run (never a fixed shared path).
-# With two args only, arg2 is FORMATS unless it names an existing output directory.
-# Human and json checks always run; extra formats are additive only.
+#
+# Argument grammar (unambiguous):
+#   0 args: origin/main, mktemp output, human,json
+#   1 arg:  BASE_REF only (same defaults)
+#   2 args: BASE_REF FORMATS (arg2 is never an output directory)
+#   3 args: BASE_REF OUTPUT_DIR FORMATS
+#
+# Human and json checks always run; extra formats in FORMATS are additive only.
 #
 # Julia is invoked as `julia` on PATH (CI: setup-julia; local: juliaup default +1.13).
 #
 # Exit codes:
-#   0/1/2/3 — human-format linter (closing line uses human_exit; process exit follows human
-#             unless json or an extra format fails closed with 2/3)
-#   125     — setup failure (fetch, worktree, instantiate, output contract, cleanup)
+#   0/1/2/3 — linter (human human-format check is authoritative when non-zero)
+#   125     — setup failure (fetch, worktree, merge-base, instantiate, output
+#             contract, meta.json, cleanup)
+#
+# Process exit vs closing line:
+#   The closing line is always dogfood: exit=<human_exit> (human check only).
+#   When human_exit is non-zero, the process exits with human_exit (json/extra
+#   cannot mask human 1/2/3). When human_exit is 0, the process exit is
+#   json_exit if non-zero, otherwise extra_exit if non-zero, otherwise 0.
 #
 # Optional env for artifact metadata only: PR_NUMBER, HEAD_SHA.
 #
 set -euo pipefail
 
 SETUP_EXIT=125
+
+# Artifact basenames written under OUTPUT_DIR (refuse pre-existing when caller supplies dir).
+OUTPUT_ARTIFACTS=(
+  human.log
+  dogfood.jsonl
+  json.stderr
+  meta.json
+)
 
 root="$(
   cd "$(dirname "$0")/.." && pwd
@@ -34,15 +54,8 @@ if [[ -n "${3:-}" ]]; then
   mkdir -p "${OUTPUT_DIR}"
   FORMATS_CSV="$3"
 elif [[ -n "${2:-}" ]]; then
-  if [[ "${2}" == */* ]] || [[ -e "${2}" ]]; then
-    OUTPUT_DIR_SUPPLIED=1
-    OUTPUT_DIR="$2"
-    mkdir -p "${OUTPUT_DIR}"
-    FORMATS_CSV="human,json"
-  else
-    OUTPUT_DIR="$(mktemp -d)"
-    FORMATS_CSV="$2"
-  fi
+  OUTPUT_DIR="$(mktemp -d)"
+  FORMATS_CSV="$2"
 else
   OUTPUT_DIR="$(mktemp -d)"
   FORMATS_CSV="human,json"
@@ -77,8 +90,28 @@ die_setup() {
   exit "${SETUP_EXIT}"
 }
 
-if [[ "${OUTPUT_DIR_SUPPLIED}" -eq 1 ]] && [[ -e "${OUTPUT_DIR}/human.log" ]]; then
-  die_setup "output directory already contains human.log (refuse overwrite): ${OUTPUT_DIR}"
+refuse_existing_output_artifacts() {
+  local name
+  for name in "${OUTPUT_ARTIFACTS[@]}"; do
+    if [[ -e "${OUTPUT_DIR}/${name}" ]]; then
+      die_setup "output directory already contains ${name} (refuse overwrite): ${OUTPUT_DIR}"
+    fi
+  done
+  IFS=',' read -ra _guard_fmts <<< "${FORMATS_CSV}"
+  local fmt
+  for fmt in "${_guard_fmts[@]}"; do
+    fmt="${fmt#"${fmt%%[![:space:]]*}"}"
+    fmt="${fmt%"${fmt##*[![:space:]]}"}"
+    [[ -z "${fmt}" ]] && continue
+    [[ "${fmt}" == "human" || "${fmt}" == "json" ]] && continue
+    if [[ -e "${OUTPUT_DIR}/${fmt}.log" ]]; then
+      die_setup "output directory already contains ${fmt}.log (refuse overwrite): ${OUTPUT_DIR}"
+    fi
+  done
+}
+
+if [[ "${OUTPUT_DIR_SUPPLIED}" -eq 1 ]]; then
+  refuse_existing_output_artifacts
 fi
 
 if [[ "${BASE_REF}" == origin/* ]]; then
@@ -99,7 +132,9 @@ base_tip="$(git rev-parse "${BASE_REF}")"
 JULIA_LOAD_PATH="@:@stdlib" julia --startup-file=no --project="${LINTER_WT}" \
   -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()' || die_setup "instantiate/precompile failed"
 
-base_sha="$(git merge-base "${BASE_REF}" HEAD)"
+if ! base_sha="$(git merge-base "${BASE_REF}" HEAD 2>/dev/null)" || [[ -z "${base_sha}" ]]; then
+  die_setup "no merge-base between ${BASE_REF} and HEAD"
+fi
 linter_sha="$(git -C "${LINTER_WT}" rev-parse HEAD)"
 pkg_version="$(sed -n -E 's/^version = "([^"]+)".*/\1/p' "${LINTER_WT}/Project.toml" | head -1)"
 [[ -n "${pkg_version}" ]] || die_setup "could not read package version from linter worktree Project.toml"
@@ -153,11 +188,15 @@ for fmt in "${_all_fmts[@]}"; do
 done
 set -e
 
-process_exit="${human_exit}"
-if [[ "${json_exit}" -ge 2 ]]; then
-  process_exit="${json_exit}"
-elif [[ "${extra_exit}" -ge 2 ]]; then
-  process_exit="${extra_exit}"
+if [[ "${human_exit}" -ne 0 ]]; then
+  process_exit="${human_exit}"
+else
+  process_exit=0
+  if [[ "${json_exit}" -ne 0 ]]; then
+    process_exit="${json_exit}"
+  elif [[ "${extra_exit}" -ne 0 ]]; then
+    process_exit="${extra_exit}"
+  fi
 fi
 
 pr_number="${PR_NUMBER:-}"
@@ -169,7 +208,7 @@ fi
 
 base_ref_name="${BASE_REF#origin/}"
 
-jq -n \
+if ! jq -n \
   --arg prn "${pr_number}" \
   --arg head_sha "${head_sha}" \
   --arg merge_base_sha "${base_sha}" \
@@ -189,7 +228,9 @@ jq -n \
     julia_version: $julia_version,
     human_exit_code: $human_exit_code,
     json_exit_code: $json_exit_code
-  }' > "${OUTPUT_DIR}/meta.json"
+  }' > "${OUTPUT_DIR}/meta.json"; then
+  die_setup "failed to write meta.json"
+fi
 
 if [[ -f "${OUTPUT_DIR}/human.log" ]]; then
   cat "${OUTPUT_DIR}/human.log"

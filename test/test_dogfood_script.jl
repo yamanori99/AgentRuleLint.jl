@@ -40,9 +40,24 @@
                   esac
                 done
                 [[ -n "${fmt}" ]] || { echo "missing --format" >&2; exit 125; }
-                exit_code="${STUB_HUMAN_EXIT:-${STUB_EXIT:-0}}"
-                line="${STUB_HUMAN_LINE:-ok}"
+                if [[ -n "${DOGFOOD_STUB_EXPECT_DIFF:-}" ]]; then
+                  [[ "${diff_arg}" == "${DOGFOOD_STUB_EXPECT_DIFF}" ]] || {
+                    echo "stub: --diff expected ${DOGFOOD_STUB_EXPECT_DIFF}, got ${diff_arg}" >&2
+                    exit 125
+                  }
+                fi
+                if [[ -n "${DOGFOOD_STUB_EXPECT_CONFIG_FROM:-}" ]]; then
+                  [[ "${cfg_arg}" == "${DOGFOOD_STUB_EXPECT_CONFIG_FROM}" ]] || {
+                    echo "stub: --config-from expected ${DOGFOOD_STUB_EXPECT_CONFIG_FROM}, got ${cfg_arg}" >&2
+                    exit 125
+                  }
+                fi
                 if [[ "${fmt}" == "human" ]]; then
+                  exit_code="${STUB_HUMAN_EXIT:-${STUB_EXIT:-0}}"
+                  line="${STUB_HUMAN_LINE:-ok}"
+                  if [[ -n "${STUB_HUMAN_STDERR:-}" ]]; then
+                    printf '%s\n' "${STUB_HUMAN_STDERR}" >&2
+                  fi
                   printf '%s\n' "${line}"
                   exit "${exit_code}"
                 fi
@@ -50,9 +65,11 @@
                   [[ -n "${out_arg}" ]] || { echo "missing --output" >&2; exit 125; }
                   printf '' > "${out_arg}"
                   : > "${out_arg%.jsonl}.stderr" 2>/dev/null || true
+                  exit_code="${STUB_JSON_EXIT:-${STUB_EXIT:-0}}"
                   exit "${exit_code}"
                 fi
                 printf 'fmt-%s\n' "${fmt}"
+                exit_code="${STUB_EXTRA_FMT_EXIT:-${STUB_EXIT:-0}}"
                 exit "${exit_code}"
                 """,
             )
@@ -76,6 +93,32 @@
         return dir
     end
 
+    function _unrelated_base_repo()
+        dir = mktempdir()
+        init_git_repo!(dir)
+        mkpath(joinpath(dir, "scripts"))
+        cp(_SOURCE_DOGFOOD, joinpath(dir, "scripts", "dogfood.sh"))
+        chmod(joinpath(dir, "scripts", "dogfood.sh"), 0o755)
+        write(joinpath(dir, "Project.toml"), "name = \"StubPkg\"\nversion = \"0.0.1\"\n")
+        write(joinpath(dir, "base.jl"), "v = 1\n")
+        git_commit_all!(dir, "orphan-base")
+        run_git_cmd(dir, "branch", _BASE_REF, "HEAD"; cwd = dir)
+        run_git_cmd(dir, "checkout", "--orphan", "head"; cwd = dir)
+        write(joinpath(dir, "head.jl"), "v = 2\n")
+        git_commit_all!(dir, "orphan-head")
+        return dir
+    end
+
+    function _install_fake_jq_fail!()
+        bindir = mktempdir()
+        write(
+            joinpath(bindir, "jq"),
+            "#!/usr/bin/env bash\necho \"fake jq\" >&2\nexit 1\n",
+        )
+        chmod(joinpath(bindir, "jq"), 0o755)
+        return bindir
+    end
+
     function _merge_base(repo::AbstractString)
         return strip(git_read(repo, "merge-base", _BASE_REF, "HEAD"))
     end
@@ -93,15 +136,22 @@
             extra_env = Pair{String, String}[],
             noclobber = false,
             assert_log = nothing,
+            formats = "human,json",
+            jq_fail_dir = nothing,
         )
         repo = abspath(String(repo))
         script = joinpath(repo, "scripts", "dogfood.sh")
         out_arg = output_dir === nothing ? "" : abspath(String(output_dir))
+        mb = try
+            _merge_base(repo)
+        catch
+            ""
+        end
         args = String[_BASE_REF]
         if out_arg != ""
-            push!(args, out_arg, "human,json")
+            push!(args, out_arg, formats)
         else
-            push!(args, "human,json")
+            push!(args, formats)
         end
         argv = String["bash"]
         if noclobber
@@ -110,14 +160,20 @@
         push!(argv, "--", script)
         append!(argv, args)
         cmd = Cmd(argv)
+        jq_prefix = jq_fail_dir === nothing ? "" : "$(abspath(String(jq_fail_dir))):"
         env_pairs = Pair{String, Union{String, Nothing}}[
-            "PATH" => "$(fake_julia_dir):$(get(ENV, "PATH", ""))",
+            "PATH" => "$(jq_prefix)$(fake_julia_dir):$(get(ENV, "PATH", ""))",
             "HOME" => nothing,
             "GIT_CONFIG_GLOBAL" => nothing,
             "GIT_CONFIG_NOSYSTEM" => nothing,
             "DOGFOOD_STUB_ASSERT_LOG" => assert_log === nothing ? nothing : String(assert_log),
+            "DOGFOOD_STUB_EXPECT_DIFF" => mb == "" ? nothing : mb,
+            "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
             "STUB_HUMAN_EXIT" => nothing,
+            "STUB_JSON_EXIT" => nothing,
+            "STUB_EXTRA_FMT_EXIT" => nothing,
             "STUB_HUMAN_LINE" => nothing,
+            "STUB_HUMAN_STDERR" => nothing,
             "STUB_FAIL_INSTANTIATE" => nothing,
             "STUB_EXIT" => nothing,
         ]
@@ -138,7 +194,8 @@
         out_str = String(take!(stdout))
         err_str = String(take!(stderr))
         meta = if output_dir !== nothing && isfile(joinpath(String(output_dir), "meta.json"))
-            JSON.parsefile(joinpath(String(output_dir), "meta.json"))
+            raw = read(joinpath(String(output_dir), "meta.json"), String)
+            isempty(strip(raw)) ? nothing : JSON.parse(raw)
         else
             nothing
         end
@@ -200,6 +257,26 @@
             )
             @test proc.exitcode == 125
             @test occursin("dogfood: setup:", stderr)
+            @test wt == 1
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "refuses existing output artifacts in caller dir" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            write(joinpath(out, "json.stderr"), "")
+            proc, _stdout, stderr, _out, wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+            )
+            @test proc.exitcode == 125
+            @test occursin("json.stderr", stderr)
             @test wt == 1
         finally
             rm(repo; force = true, recursive = true)
@@ -281,25 +358,150 @@
         end
     end
 
-    @testset "stub receives expected check arguments" begin
+    @testset "stub enforces --diff and --config-from per check (via fake julia)" begin
         repo = _two_commit_repo()
         bindir = _install_fake_julia_bin()
         out = mktempdir()
-        assert_log = joinpath(out, "assert.log")
         mb = _merge_base(repo)
+        try
+            proc, _stdout, _stderr, _out, _wt, meta = _run_dogfood(repo, bindir; output_dir = out)
+            @test proc.exitcode == 0
+            @test meta !== nothing
+            @test meta["merge_base_sha"] == mb
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "no merge-base exits 125" begin
+        repo = _unrelated_base_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            proc, _stdout, stderr, _out, wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+            )
+            @test proc.exitcode == 125
+            @test occursin("no merge-base", stderr)
+            @test wt == 1
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "jq meta.json write failure exits 125" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        jqdir = _install_fake_jq_fail!()
+        out = mktempdir()
+        try
+            proc, _stdout, stderr, _out, wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                jq_fail_dir = jqdir,
+            )
+            @test proc.exitcode == 125
+            @test occursin("meta.json", stderr)
+            @test wt == 1
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+            rm(jqdir; force = true, recursive = true)
+        end
+    end
+
+    @testset "human stderr is captured in human.log" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        marker = "DOGFOOD_STDERR_MARKER_UNIQUE"
         try
             proc, _stdout, _stderr, _out, _wt, _meta = _run_dogfood(
                 repo,
                 bindir;
                 output_dir = out,
-                assert_log = assert_log,
+                extra_env = ["STUB_HUMAN_STDERR" => marker],
             )
             @test proc.exitcode == 0
-            log = read(assert_log, String)
-            @test occursin("--diff", log)
-            @test occursin(mb, log)
-            @test occursin("--config-from", log)
-            @test occursin(_BASE_REF, log)
+            logged = read(joinpath(out, "human.log"), String)
+            @test occursin(marker, logged)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "two-arg form treats arg2 as formats not output dir" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        try
+            script = joinpath(repo, "scripts", "dogfood.sh")
+            cmd = `bash $script $_BASE_REF agent`
+            stdout = IOBuffer()
+            withenv(
+                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
+                "HOME" => nothing,
+                "GIT_CONFIG_GLOBAL" => nothing,
+                "GIT_CONFIG_NOSYSTEM" => nothing,
+            ) do
+                mb = _merge_base(repo)
+                withenv("DOGFOOD_STUB_EXPECT_DIFF" => mb) do
+                    proc = run(
+                        ignorestatus(pipeline(setenv(cmd; dir = repo); stdout)),
+                        wait = true,
+                    )
+                    out_s = String(take!(stdout))
+                    dir = _parse_dogfood_dir(out_s)
+                    @test proc.exitcode == 0
+                    @test dir !== nothing
+                    @test dir != abspath(joinpath(repo, "scripts"))
+                    @test isfile(joinpath(dir, "agent.log"))
+                end
+            end
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "extra format exit 1 propagates when human is 0" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            proc, _stdout, _stderr, _out, _wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                formats = "human,json,agent",
+                extra_env = ["STUB_EXTRA_FMT_EXIT" => "1"],
+            )
+            @test proc.exitcode == 1
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "human non-zero is not masked by higher json exit" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            proc, stdout, _stderr, _out, _wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                extra_env = ["STUB_HUMAN_EXIT" => "2", "STUB_JSON_EXIT" => "3"],
+            )
+            @test proc.exitcode == 2
+            @test occursin("dogfood: exit=2", stdout)
         finally
             rm(repo; force = true, recursive = true)
             rm(bindir; force = true, recursive = true)
@@ -314,9 +516,12 @@
         try
             script = joinpath(repo, "scripts", "dogfood.sh")
             cmd = `bash $script $_BASE_REF $out json`
+            mb = _merge_base(repo)
             withenv(
                 "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
                 "DOGFOOD_STUB_ASSERT_LOG" => assert_log,
+                "DOGFOOD_STUB_EXPECT_DIFF" => mb,
+                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
                 "HOME" => nothing,
                 "GIT_CONFIG_GLOBAL" => nothing,
                 "GIT_CONFIG_NOSYSTEM" => nothing,
