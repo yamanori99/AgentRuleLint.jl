@@ -145,7 +145,7 @@ function _bind_signature_param!(scope::Dict{String, String}, counter::Ref{Int}, 
         _bind_alpha!(scope, counter, strip(_node_text(src, pos, node)))
         return nothing
     end
-  # `x::Int` or `x::Int = 1`
+    # `x::Int` or `x::Int = 1`
     if string(k) == "::"
         for (c, cp) in _child_positions(node, pos)[1]
             syntax_is_trivia(c) && continue

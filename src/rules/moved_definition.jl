@@ -64,11 +64,7 @@ function _defs_from_source(text::AbstractString, path::AbstractString)
     return defs, src
 end
 
-function _definition_unchanged(
-        base_defs::Vector{ToplevelDefinition},
-        head_defs::Vector{ToplevelDefinition},
-        d::ToplevelDefinition,
-    )
+function _definition_unchanged(head_defs::Vector{ToplevelDefinition}, d::ToplevelDefinition)
     fp = definition_fingerprint(d)
     for h in head_defs
         h.name == d.name && definition_fingerprint(h) == fp && return true
@@ -76,11 +72,7 @@ function _definition_unchanged(
     return false
 end
 
-function _definition_newly_added(
-        base_defs::Vector{ToplevelDefinition},
-        head_defs::Vector{ToplevelDefinition},
-        d::ToplevelDefinition,
-    )
+function _definition_newly_added(base_defs::Vector{ToplevelDefinition}, d::ToplevelDefinition)
     fp = definition_fingerprint(d)
     for b in base_defs
         b.name == d.name && definition_fingerprint(b) == fp && return false
@@ -92,10 +84,10 @@ function _diff_definition_pools(base_defs::Vector{ToplevelDefinition}, head_defs
     removed = ToplevelDefinition[]
     added = ToplevelDefinition[]
     for d in base_defs
-        _definition_unchanged(base_defs, head_defs, d) || push!(removed, d)
+        _definition_unchanged(head_defs, d) || push!(removed, d)
     end
     for d in head_defs
-        _definition_newly_added(base_defs, head_defs, d) && push!(added, d)
+        _definition_newly_added(base_defs, d) && push!(added, d)
     end
     return removed, added
 end

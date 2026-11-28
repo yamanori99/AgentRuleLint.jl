@@ -10,9 +10,9 @@
         preset_only && return base
         return base * """
 
-        [rules.moved-definition]
-        level = \"$level\"
-        """
+            [rules.moved-definition]
+            level = \"$level\"
+            """
     end
 
     _HELPER_BODY = """
