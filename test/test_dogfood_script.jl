@@ -5,9 +5,9 @@
     # Parallel workers run multiple test files in one process; subprocess tests use withenv
     # with deleted HOME/git env. Snapshot and restore so co-sharded files (e.g. jetls-check)
     # never inherit leaked PATH or missing HOME.
-    _worker_env_snapshot = Dict{String,String}(collect(pairs(ENV)))
+    _worker_env_snapshot = Dict{String, String}(collect(pairs(ENV)))
 
-    function _dogfood_restore_worker_env!(snap::Dict{String,String})
+    function _dogfood_restore_worker_env!(snap::Dict{String, String})
         for k in collect(keys(ENV))
             haskey(snap, k) || delete!(ENV, k)
         end
