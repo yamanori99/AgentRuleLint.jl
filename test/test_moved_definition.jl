@@ -426,6 +426,31 @@
                     """,
                 ),
                 (
+                    read(joinpath(root, "test/corpus/moved_definition_fp_call_kwarg_comma.jl"), String),
+                    """
+                    function h(x)
+                        return g(1, p = 1)
+                    end
+                    """,
+                ),
+                (
+                    read(joinpath(root, "test/corpus/moved_definition_fp_comprehension_body.jl"), String),
+                    """
+                    function h()
+                        return [G2 for i in a]
+                    end
+                    """,
+                ),
+                (
+                    read(joinpath(root, "test/corpus/moved_definition_fp_tuple_rhs.jl"), String),
+                    """
+                    function h()
+                        t = (H1, H2)
+                        return t
+                    end
+                    """,
+                ),
+                (
                     read(joinpath(root, "test/corpus/moved_definition_fp_named_tuple.jl"), String),
                     """
                     function f()
@@ -478,13 +503,47 @@
                 """,
             ),
             (
-                "call keyword",
+                "call keyword semicolon",
                 "src/a.jl",
                 read(joinpath(root, "test/corpus/moved_definition_fp_call_kwarg.jl"), String),
                 "src/b.jl",
                 """
                 function h(x)
                     return g(; p = 1)
+                end
+                """,
+            ),
+            (
+                "call keyword comma",
+                "src/a.jl",
+                read(joinpath(root, "test/corpus/moved_definition_fp_call_kwarg_comma.jl"), String),
+                "src/b.jl",
+                """
+                function h(x)
+                    return g(1, p = 1)
+                end
+                """,
+            ),
+            (
+                "comprehension body free name",
+                "src/a.jl",
+                read(joinpath(root, "test/corpus/moved_definition_fp_comprehension_body.jl"), String),
+                "src/b.jl",
+                """
+                function h()
+                    return [G2 for i in a]
+                end
+                """,
+            ),
+            (
+                "tuple rhs free names",
+                "src/a.jl",
+                read(joinpath(root, "test/corpus/moved_definition_fp_tuple_rhs.jl"), String),
+                "src/b.jl",
+                """
+                function h()
+                    t = (H1, H2)
+                    return t
                 end
                 """,
             ),
@@ -546,12 +605,111 @@
                 "function f(xs)\n    return [y for y in xs]\nend",
             ),
             (
+                "function f(xs)\n    return [i * 2 for i in xs]\nend",
+                "function f(xs)\n    return [k * 2 for k in xs]\nend",
+            ),
+            (
                 "function foo(x::T) where T\n    return x\nend",
-                "function bar(x::T) where T\n    return x\nend",
+                "function bar(x::U) where U\n    return x\nend",
             ),
         ]
         for (a, b) in pairs
             @test _fingerprint_pair(a, b) |> x -> x[1] == x[2]
+        end
+    end
+
+    function _binding_rule_patch_mismatch(
+            needle::String,
+            replacement::String,
+            src_a::String,
+            src_b::String,
+        )
+        tmp = mktempdir()
+        try
+            cp(root, tmp; force = true)
+            path = joinpath(tmp, "src", "syntax", "definition_compare.jl")
+            orig = read(path, String)
+            occursin(needle, orig) || error("binding revert needle missing: $needle")
+            write(path, replace(orig, needle => replacement; count = 1))
+            cmd = Cmd([
+                Base.julia_cmd().exec...,
+                "--startup-file=no",
+                "--compiled-modules=no",
+                "--project=$(tmp)",
+                "-e",
+                """
+                using AgentRuleLint
+                fp(s) = begin
+                    t = AgentRuleLint.parse_source(s)
+                    d = AgentRuleLint.collect_toplevel_definitions(t, AgentRuleLint.normalize_source(s))
+                    AgentRuleLint.definition_fingerprint(d[1])
+                end
+                exit(fp($(repr(src_a))) == fp($(repr(src_b))) ? 1 : 0)
+                """,
+            ])
+            proc = run(ignorestatus(cmd))
+            proc.exitcode == 0
+        finally
+            rm(tmp, recursive = true, force = true)
+        end
+    end
+
+    @testset "binding rules required (revert probes)" begin
+        probes = [
+            (
+                "for loop",
+                "pk == \"in\" && idx == 1 && return :bind",
+                "pk == \"in\" && idx == 1 && return :ref",
+                "function f(xs)\n    for u in xs\n        return u\n    end\nend",
+                "function f(xs)\n    for v in xs\n        return v\n    end\nend",
+            ),
+            (
+                "arrow closure",
+                "bind_container = pk == \"do\" || pk == \"->\"",
+                "bind_container = pk == \"do\"",
+                "function f(xs)\n    return map(x -> x, xs)\nend",
+                "function f(xs)\n    return map(y -> y, xs)\nend",
+            ),
+            (
+                "do block",
+                "bind_container = pk == \"do\" || pk == \"->\"",
+                "bind_container = pk == \"->\"",
+                "function f(p)\n    open(p, \"w\") do io\n        return io\n    end\nend",
+                "function f(p)\n    open(p, \"w\") do h\n        return h\n    end\nend",
+            ),
+            (
+                "catch",
+                "pk == \"catch\" && syntax_kind(child) == KIdentifier && return :bind",
+                "pk == \"catch\" && syntax_kind(child) == KIdentifier && return :ref",
+                "function f()\n    try\n    catch err\n        return err\n    end\nend",
+                "function f()\n    try\n    catch e\n        return e\n    end\nend",
+            ),
+            (
+                "tuple destructure",
+                "tup_idx == 1 && return :bind",
+                "return :ref",
+                "function f(a)\n    u, v = a\n    return u\nend",
+                "function f(a)\n    x, y = a\n    return x\nend",
+            ),
+            (
+                "comprehension loop",
+                "pk == \"generator\" && _prebind_generator_loop_var!(node, pos, src, ctx)",
+                "# pk == \"generator\" prebind disabled",
+                "function f(xs)\n    return [i * 2 for i in xs]\nend",
+                "function f(xs)\n    return [k * 2 for k in xs]\nend",
+            ),
+            (
+                "where type param",
+                "pk == \"where\" && _prebind_where_type_params!(node, pos, src, ctx)",
+                "# pk == \"where\" prebind disabled",
+                "function foo(x::T) where T\n    return x\nend",
+                "function bar(x::U) where U\n    return x\nend",
+            ),
+        ]
+        for (label, needle, replacement, src_a, src_b) in probes
+            @testset "$label" begin
+                @test _binding_rule_patch_mismatch(needle, replacement, src_a, src_b)
+            end
         end
     end
 

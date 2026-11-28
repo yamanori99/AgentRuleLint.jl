@@ -14,9 +14,11 @@ Opt-in via `presets = ["moved-definition"]` in `$CONFIG_FILENAME`.
 const _MOVED_DEFINITION_EXPLAIN_DETAIL = """
 Alpha-renaming applies only at binding sites and value references: parameters, locals,
 `for`/`catch`/`do`/`->` bindings, `where` type parameters, tuple destructure, and
-comprehension generators map to `§αN§`. Field names after `.`, keyword names in
-signatures and calls, NamedTuple field names, qualified callee names, and `global`
-names stay literal. `const` names stay literal (a renamed `const` is not matched).
+comprehension loop variables in `in` map to `§αN§`; comprehension bodies and
+tuple values on the RHS of `=` keep free names literal. Field names after `.`,
+keyword names in signatures and calls (semicolon and comma forms), NamedTuple
+field names, qualified callee names, and `global` names stay literal. `const`
+names stay literal (a renamed `const` is not matched).
 Callees, types, and other free names keep trimmed source text. One scope per
 definition (inner shadowing is not modeled). Trivia is omitted from fingerprints.
 
@@ -49,6 +51,9 @@ const MOVED_DEFINITION_RULE_DEF = RuleDef(
         "test/corpus/moved_definition_similar_body.jl",
         "test/corpus/moved_definition_fp_field_access.jl",
         "test/corpus/moved_definition_fp_call_kwarg.jl",
+        "test/corpus/moved_definition_fp_call_kwarg_comma.jl",
+        "test/corpus/moved_definition_fp_comprehension_body.jl",
+        "test/corpus/moved_definition_fp_tuple_rhs.jl",
         "test/corpus/moved_definition_fp_named_tuple.jl",
         "test/corpus/moved_definition_fp_qualified_callee.jl",
         "test/corpus/moved_definition_fp_signature_kwarg.jl",

@@ -167,6 +167,44 @@ function _alpha_placeholder(counter::Int)
     return _ALPHA_PLACEHOLDER_PREFIX * string(counter) * "§"
 end
 
+function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        sk = _syntax_kind_name(c)
+        if sk == "braces"
+            for (bc, bcp) in _child_positions(c, cp)[1]
+                syntax_is_trivia(bc) && continue
+                syntax_kind(bc) == KIdentifier || continue
+                name = String(strip(_node_text(src, bcp, bc)))
+                _bind_alpha!(ctx, name)
+            end
+        elseif syntax_kind(c) == KIdentifier
+            name = String(strip(_node_text(src, cp, c)))
+            _bind_alpha!(ctx, name)
+        end
+    end
+    return nothing
+end
+
+function _prebind_generator_loop_var!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        _syntax_kind_name(c) == "iteration" || continue
+        for (ic, icp) in _child_positions(c, cp)[1]
+            syntax_is_trivia(ic) && continue
+            _syntax_kind_name(ic) == "in" || continue
+            for (vc, vcp) in _child_positions(ic, icp)[1]
+                syntax_is_trivia(vc) && continue
+                syntax_kind(vc) == KIdentifier || continue
+                _child_nontrivia_index(ic, icp, vc) == 1 || continue
+                name = String(strip(_node_text(src, vcp, vc)))
+                _bind_alpha!(ctx, name)
+            end
+        end
+    end
+    return nothing
+end
+
 function _bind_alpha!(ctx::_FingerprintCtx, name::AbstractString)
     name = String(name)
     haskey(ctx.scope, name) && return ctx.scope[name]
@@ -186,6 +224,7 @@ function _resolve_identifier_role(
         parent::Union{GreenNode, Nothing},
         parent_pos::Int,
         gparent::Union{GreenNode, Nothing},
+        gparent_pos::Int,
         child::GreenNode,
         region::Symbol,
         in_const::Bool,
@@ -201,23 +240,26 @@ function _resolve_identifier_role(
     # `catch err` binding.
     pk == "catch" && syntax_kind(child) == KIdentifier && return :bind
 
-    # `for x in xs` / comprehension: `x` in `in` node.
+    # `for x in xs` / comprehension: loop variable in `in`.
     pk == "in" && idx == 1 && return :bind
-    pk == "generator" && idx == 1 && return :bind
 
     # Type parameters in `where {T}`.
     pk == "braces" && gk == "where" && return :bind
 
-    # Destructuring `(u, v) = a`.
-    syntax_kind(parent) == KTuple && gk == "=" && return :bind
+    # Destructuring `(u, v) = a` — tuple on the LHS of `=` only.
+    if syntax_kind(parent) == KTuple && gk == "=" && gparent !== nothing
+        tup_idx = _child_nontrivia_index(gparent, gparent_pos, parent)
+        tup_idx == 1 && return :bind
+        return :ref
+    end
 
     # Keyword / default names in signatures and at call sites stay literal.
     if pk == "=" || syntax_kind(parent) == KAssign
         idx == 1 || return :ref
         gk == "parameters" && return :literal
         gk == "global" && return :literal
+        gk == "call" && return :literal
         syntax_kind(gparent) == KTuple && return :literal
-        gk == "call" && region == :header && return :literal
         in_const && return :literal
         return :bind
     end
@@ -242,13 +284,14 @@ function _fingerprint_emit_identifier!(
         parent::Union{GreenNode, Nothing},
         parent_pos::Int,
         gparent::Union{GreenNode, Nothing},
+        gparent_pos::Int,
         region::Symbol,
         in_const::Bool,
     )
     k = syntax_kind(node)
     k == KIdentifier || k == KMacroName || return nothing
     name = String(strip(_node_text(src, pos, node)))
-    role = _resolve_identifier_role(parent, parent_pos, gparent, node, region, in_const)
+    role = _resolve_identifier_role(parent, parent_pos, gparent, gparent_pos, node, region, in_const)
     text = _id_fingerprint_text(name, role, ctx)
     push!(parts, string(k))
     push!(parts, text)
@@ -268,6 +311,7 @@ function definition_normalized_fingerprint(node::GreenNode, src::AbstractString,
         nothing,
         0,
         nothing,
+        0,
         syntax_kind(node) in (KFunction, KMacro) ? :header : :body,
         ctx.in_const_root,
     )
@@ -283,6 +327,7 @@ function _definition_fingerprint_walk!(
         parent::Union{GreenNode, Nothing},
         parent_pos::Int,
         gparent::Union{GreenNode, Nothing},
+        gparent_pos::Int,
         region::Symbol,
         in_const::Bool,
     )
@@ -297,6 +342,7 @@ function _definition_fingerprint_walk!(
             parent,
             parent_pos,
             gparent,
+            gparent_pos,
             region,
             in_const,
         )
@@ -307,6 +353,10 @@ function _definition_fingerprint_walk!(
         push!(parts, strip(_node_text(src, pos, node)))
         return nothing
     end
+
+    pk = _syntax_kind_name(node)
+    pk == "where" && _prebind_where_type_params!(node, pos, src, ctx)
+    pk == "generator" && _prebind_generator_loop_var!(node, pos, src, ctx)
 
     child_in_const = in_const || k == KConst
     child_region = region
@@ -323,6 +373,7 @@ function _definition_fingerprint_walk!(
                     node,
                     pos,
                     parent,
+                    parent_pos,
                     :body,
                     child_in_const,
                 )
@@ -336,6 +387,7 @@ function _definition_fingerprint_walk!(
                     node,
                     pos,
                     parent,
+                    parent_pos,
                     :header,
                     child_in_const,
                 )
@@ -344,7 +396,6 @@ function _definition_fingerprint_walk!(
         return nothing
     end
 
-    pk = _syntax_kind_name(node)
     bind_container = pk == "do" || pk == "->"
     for (c, cp) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
@@ -366,6 +417,7 @@ function _definition_fingerprint_walk!(
                         c,
                         cp,
                         node,
+                        pos,
                         child_region,
                         child_in_const,
                     )
@@ -381,6 +433,7 @@ function _definition_fingerprint_walk!(
                 node,
                 pos,
                 parent,
+                parent_pos,
                 child_region,
                 child_in_const,
             )
