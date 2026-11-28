@@ -57,15 +57,15 @@ using Test
             "agentrulelint_version only checks major.minor; write \"MAJOR.MINOR\" (for example \"0.1\") instead of a patch version"
 
         for (pin, want) in (
-            ("=0.1.0", "agentrulelint_version \"=X.Y.Z\" is no longer accepted; write \"MAJOR.MINOR\" (for example \"0.1\")"),
-            ("0.1.0", patch_msg),
-            ("0.1.3", patch_msg),
-            ("0", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got invalid value \"0\""),
-            ("v0.1", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got invalid value \"v0.1\""),
-            ("0.1-DEV", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got invalid value \"0.1-DEV\""),
-            (">=0.1", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got invalid value \">=0.1\""),
-            ("", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got empty value"),
-        )
+                ("=0.1.0", "agentrulelint_version \"=X.Y.Z\" is no longer accepted; write \"MAJOR.MINOR\" (for example \"0.1\")"),
+                ("0.1.0", patch_msg),
+                ("0.1.3", patch_msg),
+                ("0", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got invalid value \"0\""),
+                ("v0.1", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got invalid value \"v0.1\""),
+                ("0.1-DEV", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got invalid value \"0.1-DEV\""),
+                (">=0.1", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got invalid value \">=0.1\""),
+                ("", "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got empty value"),
+            )
             root = mktempdir()
             try
                 write_config!(root, pin_toml(pin))
