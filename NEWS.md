@@ -4,6 +4,17 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### test-integrity: head-reachable diff matching for driver refactors
+
+Diff mode no longer reports `removed from test/runtests.jl` when head still
+reaches the same tests via a git rename, a covered file split, a literal
+`include` moved inside a `@testset`, or a driver `@testset` moved into an
+included file. Split and rename covers require head files to retain every base
+`@testset` title and at least as many `@test` macros as the removed path.
+Deleting a test file **and** removing its driver `include` in the same diff
+still reports an **intended** `deleted test file … (include removed in same
+diff)` finding so reviewers see deliberate shrink.
+
 ### `protected-paths` diff excerpts anchor on changed lines
 
 With `--diff`, each `protected-paths` finding on a head-side file now spans
