@@ -82,6 +82,41 @@
         return pin_body("[rules.silent-cath]\nlevel = \"deny\"\n")
     end
 
+    @testset "Levenshtein distance on characters" begin
+        @test AgentRuleLint._levenshtein_distance("cätch", "catch") == 1
+    end
+
+    @testset "non-ASCII unknown rule ids are ConfigError (kebab first)" begin
+        @test msg("[rules.\"é\"]\nlevel = \"deny\"\n") ==
+            "rules.é: invalid kebab-case id (é)"
+        @test msg("[rules.\"silent-cätch\"]\nlevel = \"deny\"\n") ==
+            "rules.silent-cätch: invalid kebab-case id (silent-cätch)"
+        @test msg("[rules.\"😀\"]\nlevel = \"deny\"\n") ==
+            "rules.😀: invalid kebab-case id (😀)"
+    end
+
+    @testset "malformed rule ids exit 2 via CLI" begin
+        root = mktempdir()
+        try
+            write(joinpath(root, "x.jl"), "1\n")
+            for extra in (
+                "[rules.\"é\"]\nlevel = \"deny\"\n",
+                "[rules.\"silent-cätch\"]\nlevel = \"deny\"\n",
+                "[rules.\"😀\"]\nlevel = \"deny\"\n",
+            )
+                write(
+                    joinpath(root, ".AgentRuleLint.jl.toml"),
+                    pin_body(extra),
+                )
+                cd(root) do
+                    @test AgentRuleLint.cli_main(["check", "x.jl"]) == 2
+                end
+            end
+        finally
+            rm(root, recursive = true, force = true)
+        end
+    end
+
     @testset "config-from ref with unknown rule id" begin
         dir = abspath(mktempdir())
         try

@@ -354,17 +354,19 @@ end
 const CONFIG_RULE_ID_SUGGEST_MAX_DISTANCE = 2
 
 function _levenshtein_distance(a::AbstractString, b::AbstractString)
-    m = ncodeunits(a)
-    n = ncodeunits(b)
+    ac = collect(String(a))
+    bc = collect(String(b))
+    m = length(ac)
+    n = length(bc)
     m == 0 && return n
     n == 0 && return m
     prev = collect(0:n)
     cur = similar(prev)
     for i in 1:m
-        ai = a[i]
+        ai = ac[i]
         cur[1] = i
         for j in 1:n
-            cost = ai == b[j] ? 0 : 1
+            cost = ai == bc[j] ? 0 : 1
             cur[j + 1] = min(cur[j] + 1, prev[j + 1] + 1, prev[j] + cost)
         end
         prev, cur = cur, prev
@@ -401,9 +403,16 @@ end
 function _load_rules_table(raw::Dict)
     rules = Dict{String, RuleSpec}()
     for (id, content) in _collect_rule_tables(raw)
-        _validate_config_rule_id!(id, "rules.$id")
-        id in (SHELL_SAFETY_PRESET_ID, UNSAFE_BOUNDARY_STRICT_PRESET_ID) ||
-            validate_kebab_rule_id(id, "rules.$id")
+        if !haskey(RULE_DEFS_BY_ID, id)
+            # Kebab before unknown-id for plain ids (`silent-cätch` → ConfigError,
+            # not StringIndexError in edit distance). Preset table id typos keep `/`.
+            if occursin('/', id)
+                _validate_config_rule_id!(id, "rules.$id")
+            else
+                validate_kebab_rule_id(id, "rules.$id")
+                _validate_config_rule_id!(id, "rules.$id")
+            end
+        end
         _reject_unknown_keys!(content, rule_config_key_table(id), "rules.$id")
         level = haskey(content, "level") ?
             _parse_rule_level(content["level"], "rules.$id.level") : Level.DENY
