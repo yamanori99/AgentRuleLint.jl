@@ -609,8 +609,8 @@
                 "function f(xs)\n    return [k * 2 for k in xs]\nend",
             ),
             (
-                "function foo(x::T) where T\n    return x\nend",
-                "function bar(x::U) where U\n    return x\nend",
+                "function f(x::T) where T\n    return x\nend",
+                "function f(x::U) where U\n    return x\nend",
             ),
         ]
         for (a, b) in pairs
@@ -702,8 +702,8 @@
                 "where type param",
                 "pk == \"where\" && _prebind_where_type_params!(node, pos, src, ctx)",
                 "# pk == \"where\" prebind disabled",
-                "function foo(x::T) where T\n    return x\nend",
-                "function bar(x::U) where U\n    return x\nend",
+                "function f(x::T) where T\n    return x\nend",
+                "function f(x::U) where U\n    return x\nend",
             ),
         ]
         for (label, needle, replacement, src_a, src_b) in probes
