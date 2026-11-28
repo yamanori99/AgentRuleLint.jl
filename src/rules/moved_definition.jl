@@ -25,6 +25,13 @@ definition (inner shadowing is not modeled). Trivia is omitted from fingerprints
 Scanned sites: file top level, `module` bodies, and `@testset` blocks. `struct` /
 `mutable struct` definitions are not compared.
 
+Comprehensions with an `if` filter are not matched (generator binding for the
+filtered form is incomplete).
+
+With `--format agent`, HIT lines show a source excerpt when a snippet exists;
+the full relocation message (`definition … reappears as …`) appears in `human`
+and `json` output only.
+
 Cross-file and in-file reappearances after deletion are reported. When the deleted
 definition was under a protected path (per `protected-paths` policy), the message says so.
 """

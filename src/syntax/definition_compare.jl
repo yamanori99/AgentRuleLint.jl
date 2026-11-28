@@ -243,9 +243,6 @@ function _resolve_identifier_role(
     # `for x in xs` / comprehension: loop variable in `in`.
     pk == "in" && idx == 1 && return :bind
 
-    # Type parameters in `where {T}`.
-    pk == "braces" && gk == "where" && return :bind
-
     # Destructuring `(u, v) = a` — tuple on the LHS of `=` only.
     if syntax_kind(parent) == KTuple && gk == "=" && gparent !== nothing
         tup_idx = _child_nontrivia_index(gparent, gparent_pos, parent)

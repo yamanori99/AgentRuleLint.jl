@@ -609,9 +609,21 @@
                 "function f(xs)\n    return [k * 2 for k in xs]\nend",
             ),
             (
-                "function f(x::T) where {T}\n    return x\nend",
-                "function f(x::U) where {U}\n    return x\nend",
-            ),  # where type params: prebind is not revert-probed; α-binding already aligns T/U
+                "function f(x::Vector{T}) where {T}\n    return T\nend",
+                "function f(x::Vector{U}) where {U}\n    return U\nend",
+            ),
+            (
+                "function f() where {K,V}\n    return (K, V)\nend",
+                "function f() where {A,B}\n    return (A, B)\nend",
+            ),
+            (
+                "function f(x::T) where {T}\n    return 1\nend",
+                "function f(x::U) where {U}\n    return 1\nend",
+            ),
+            (
+                "function f(a)\n    t = a + 1\n    return t\nend",
+                "function f(a)\n    s = a + 1\n    return s\nend",
+            ),
         ]
         for (a, b) in pairs
             @test _fingerprint_pair(a, b) |> x -> x[1] == x[2]
@@ -706,11 +718,79 @@
                 "function f(xs)\n    return [i * 2 for i in xs]\nend",
                 "function f(xs)\n    return [k * 2 for k in xs]\nend",
             ),
+            (
+                "where prebind (type in body)",
+                [
+                    (
+                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    for (c, cp) in _child_positions(node, pos)[1]",
+                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    return nothing\n    for (c, cp) in _child_positions(node, pos)[1]",
+                    ),
+                ],
+                "function f(x::Vector{T}) where {T}\n    return T\nend",
+                "function f(x::Vector{U}) where {U}\n    return U\nend",
+            ),
+            (
+                "where prebind (signature type only)",
+                [
+                    (
+                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    for (c, cp) in _child_positions(node, pos)[1]",
+                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    return nothing\n    for (c, cp) in _child_positions(node, pos)[1]",
+                    ),
+                ],
+                "function f(x::T) where {T}\n    return 1\nend",
+                "function f(x::U) where {U}\n    return 1\nend",
+            ),
+            (
+                "where prebind (multi param)",
+                [
+                    (
+                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    for (c, cp) in _child_positions(node, pos)[1]",
+                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    return nothing\n    for (c, cp) in _child_positions(node, pos)[1]",
+                    ),
+                ],
+                "function f() where {K,V}\n    return (K, V)\nend",
+                "function f() where {A,B}\n    return (A, B)\nend",
+            ),
+            (
+                "assigned local",
+                [
+                    (
+                        "        in_const && return :literal\n        return :bind",
+                        "        in_const && return :literal\n        return :ref",
+                    ),
+                ],
+                "function f(a)\n    t = a + 1\n    return t\nend",
+                "function f(a)\n    s = a + 1\n    return s\nend",
+            ),
         ]
         for (label, patches, src_a, src_b) in probes
             @testset "$label" begin
                 @test _binding_rule_patch_mismatch(patches, src_a, src_b)
             end
+        end
+    end
+
+    @testset "known limit: filtered comprehension move is not matched" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg())
+            mkpath(joinpath(dir, "src"))
+            write(
+                joinpath(dir, "src", "a.jl"),
+                "function f(xs)\n    return [i * 2 for i in xs if i > 1]\nend\n",
+            )
+            write(joinpath(dir, "src", "b.jl"), "# pad\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "src", "a.jl"), "# gone\n")
+            write(
+                joinpath(dir, "src", "b.jl"),
+                "function f(xs)\n    return [k * 2 for k in xs if k > 1]\nend\n",
+            )
+            git_commit_all!(dir, "head")
+            @test isempty(_moved_diff_hits!(dir))
+        finally
+            rm(dir, recursive = true, force = true)
         end
     end
 
