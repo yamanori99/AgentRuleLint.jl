@@ -70,16 +70,16 @@ function _diff_definition_pools(base_defs::Vector{ToplevelDefinition}, head_defs
     added = ToplevelDefinition[]
     for d in base_defs
         h = get(head_by_name, d.name, nothing)
-        fp_d = definition_fingerprint(d, base_src)
-        fp_h = h === nothing ? "" : definition_fingerprint(h, head_src)
+        fp_d = definition_fingerprint(d)
+        fp_h = h === nothing ? "" : definition_fingerprint(h)
         if h === nothing || fp_d != fp_h
             push!(removed, d)
         end
     end
     for d in head_defs
         b = get(base_by_name, d.name, nothing)
-        fp_d = definition_fingerprint(d, head_src)
-        fp_b = b === nothing ? "" : definition_fingerprint(b, base_src)
+        fp_d = definition_fingerprint(d)
+        fp_b = b === nothing ? "" : definition_fingerprint(b)
         if b === nothing || fp_d != fp_b
             push!(added, d)
         end
@@ -142,14 +142,14 @@ function enforce_moved_definitions(
 
     removed_by_fp = Dict{String, Vector{Tuple{String, ToplevelDefinition}}}()
     for (path, d, src) in removed_all
-        fp = definition_fingerprint(d, src)
+        fp = definition_fingerprint(d)
         push!(get!(removed_by_fp, fp, Tuple{String, ToplevelDefinition}[]), (path, d))
     end
 
     diags = Violation[]
     reported = Set{Tuple{String, Int}}()
     for (add_path, added, head_src) in added_all
-        fp = definition_fingerprint(added, head_src)
+        fp = definition_fingerprint(added)
         cands = get(removed_by_fp, fp, nothing)
         cands === nothing && continue
         for (del_path, deleted) in cands

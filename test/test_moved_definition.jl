@@ -26,13 +26,13 @@
         db = AgentRuleLint.collect_toplevel_definitions(tree_b, AgentRuleLint.normalize_source(src_b))
         @test length(da) == 1
         @test length(db) == 1
-        fp_a = AgentRuleLint.definition_fingerprint(da[1], src_a)
-        fp_b = AgentRuleLint.definition_fingerprint(db[1], src_b)
+        fp_a = AgentRuleLint.definition_fingerprint(da[1])
+        fp_b = AgentRuleLint.definition_fingerprint(db[1])
         @test fp_a == fp_b
         src_c = "function baz(c)\n    return c + 2\nend"
         tree_c = AgentRuleLint.parse_source(src_c)
         dc = AgentRuleLint.collect_toplevel_definitions(tree_c, AgentRuleLint.normalize_source(src_c))
-        @test AgentRuleLint.definition_fingerprint(dc[1], src_c) != fp_a
+        @test AgentRuleLint.definition_fingerprint(dc[1]) != fp_a
     end
 
     @testset "config without preset is fail-closed" begin

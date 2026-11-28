@@ -6,8 +6,7 @@ const _DEFINITION_NORM_ID = "§ID§"
 
 struct ToplevelDefinition
     name::String
-    node::GreenNode
-    pos::Int
+    fingerprint::String
     byte_start::Int
     byte_end::Int
 end
@@ -48,7 +47,8 @@ function collect_toplevel_definitions(tree::GreenNode, src::AbstractString)
         name = _toplevel_definition_name(node, src, pos)
         name == "" && continue
         byte_end = pos + syntax_span(node) - 1
-        push!(out, ToplevelDefinition(name, node, pos, pos, byte_end))
+        fp = definition_normalized_fingerprint(node, src, pos)
+        push!(out, ToplevelDefinition(name, fp, pos, byte_end))
     end
     return out
 end
@@ -87,6 +87,4 @@ function _definition_fingerprint_walk!(node::GreenNode, src::AbstractString, pos
     return nothing
 end
 
-function definition_fingerprint(def::ToplevelDefinition, src::AbstractString)
-    return definition_normalized_fingerprint(def.node, src, def.pos)
-end
+definition_fingerprint(def::ToplevelDefinition) = def.fingerprint
