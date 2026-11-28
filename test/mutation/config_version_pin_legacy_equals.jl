@@ -3,23 +3,11 @@ using AgentRuleLint
 
 const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 
-function _version_pin_needle()
-    text = read(joinpath(MUTATION_ROOT, "src", "config.jl"), String)
-    start = findfirst("function _parse_version_pin", text).start
-    stop = findfirst("function validate_agentrulelint_version!", text).start - 1
-    return text[start:stop]
-end
-
 run_source_mutation(;
     name = "config version pin accepts =X.Y.Z again",
     rel_path = "src/config.jl",
-    needle = _version_pin_needle(),
-    replacement = """function _parse_version_pin(raw::AbstractString)
-        s = strip(raw)
-        startswith(s, "=") && return VersionNumber(s[2:end])
-        return VersionNumber(s)
-    end
-    """,
+    needle = "    if startswith(s, \"=\")\n        throw(\n            ConfigError(\n                \"agentrulelint_version \\\"=X.Y.Z\\\" is no longer accepted; write \\\"MAJOR.MINOR\\\" (for example \\\"0.1\\\")\",\n            ),\n        )\n    end",
+    replacement = "    if startswith(s, \"=\")\n        return VersionNumber(s[2:end])\n    end",
     verify = root -> begin
         script = """
         using AgentRuleLint
