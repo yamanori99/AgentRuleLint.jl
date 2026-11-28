@@ -8,12 +8,12 @@ run_source_mutation(;
     name = "protected-paths excerpt span line 1",
     rel_path = "src/rules/protected_paths.jl",
     needle = """
-        span, anchor = _protected_paths_span_from_file(root, path, anchor)
-""",
+            span, anchor = _protected_paths_span_from_file(root, path, anchor)
+    """,
     replacement = """
-        span = Span(1, 1, 1, 1)
-        anchor = 1
-""",
+            span = Span(1, 1, 1, 1)
+            anchor = 1
+    """,
     verify = root -> begin
         cmd = _julia_project_cmd(root, _EXCERPT_SPAN_DETECTOR)
         return detector_disabled(cmd; dir = root)

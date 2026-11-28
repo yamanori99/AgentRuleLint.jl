@@ -138,6 +138,19 @@ function _protected_paths_head_exists(root::AbstractString, relpath::AbstractStr
     return isfile(joinpath(root, relpath))
 end
 
+function _protected_path_in_diff(root::AbstractString, base::AbstractString, relpath::AbstractString)
+    p = normalize_path(relpath)
+    for ev in git_diff_path_events(root, base)
+        if ev.status in ('R', 'C')
+            normalize_path(ev.path) == p && return true
+            !isempty(ev.old_path) && normalize_path(ev.old_path) == p && return true
+        elseif normalize_path(ev.path) == p
+            return true
+        end
+    end
+    return false
+end
+
 function _protected_paths_base_line_count(root::AbstractString, base::AbstractString, relpath::AbstractString)
     sha = git_resolve_commit_sha(root, base)
     git_tree_path_exists(root, sha, relpath) || return 0
@@ -212,6 +225,8 @@ function _protected_paths_diag(
     elseif !_protected_paths_head_exists(root, path)
         del_lines = _protected_paths_base_line_count(root, base, path)
         message = message * "; changed lines (+0 -$del_lines)"
+    elseif !_protected_path_in_diff(root, base, path)
+        # Caller synthesized an event for a path outside the git diff (repository tests).
     else
         path_status, diff_path, old_path = _protected_paths_diff_status(ev, path, word)
         detail = git_diff_protected_path_detail(
@@ -228,14 +243,14 @@ function _protected_paths_diag(
         span, anchor = _protected_paths_span_from_file(root, path, anchor)
         message =
             _protected_paths_append_diff_summary!(
-                message,
-                detail.hunks,
-                detail.add,
-                detail.del,
-                detail.first_removed,
-                head_lines,
-                base_lines,
-            )
+            message,
+            detail.hunks,
+            detail.add,
+            detail.del,
+            detail.first_removed,
+            head_lines,
+            base_lines,
+        )
     end
     return Violation(
         PROTECTED_PATHS_RULE,

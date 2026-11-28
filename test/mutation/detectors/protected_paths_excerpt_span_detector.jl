@@ -37,8 +37,8 @@ function _protected_paths_excerpt_span_detector_body()
         hits = filter(d -> d.rule_id == "protected-paths", res.violations)
         alive =
             length(hits) == 1 &&
-                first(hits).span.start_line == 2 &&
-                occursin("changed lines", first(hits).message)
+            first(hits).span.start_line == 2 &&
+            occursin("changed lines", first(hits).message)
         exit(alive ? 0 : 2)
     finally
         rm(dir, recursive = true, force = true)

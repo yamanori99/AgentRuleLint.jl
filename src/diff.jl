@@ -215,7 +215,9 @@ function _parse_unified_diff_hunks(body::AbstractString)
             i += 1
             continue
         end
-        old_start = parse(Int, m.captures[1])
+        cap_old_start = m.captures[1]
+        cap_old_start === nothing && (i += 1; continue)
+        old_start = parse(Int, cap_old_start)
         cap_old = m.captures[2]
         old_len = cap_old === nothing ? 1 : parse(Int, cap_old)
         cap_new_start = m.captures[3]

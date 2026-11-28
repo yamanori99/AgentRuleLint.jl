@@ -18,9 +18,9 @@ const RULE = "protected-paths"
     function protected_hits(res)
         return filter(
             d ->
-                d.rule_id == RULE && !d.suppressed &&
-                    d.expect_status != AgentRuleLint.ExpectStatus.FULFILLED &&
-                    d.level != AgentRuleLint.Level.ALLOW,
+            d.rule_id == RULE && !d.suppressed &&
+                d.expect_status != AgentRuleLint.ExpectStatus.FULFILLED &&
+                d.level != AgentRuleLint.Level.ALLOW,
             res.violations,
         )
     end
@@ -162,7 +162,7 @@ const RULE = "protected-paths"
         try
             init_git_repo!(dir)
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
-            long = "x" ^ 200
+            long = "x"^200
             write(joinpath(dir, ".JETLSConfig.toml"), "a = 1\r\n$(long)\r\nc = 3\r\n")
             git_commit_all!(dir, "base")
             write(joinpath(dir, ".JETLSConfig.toml"), "a = 1\r\nc = 3\r\n")
