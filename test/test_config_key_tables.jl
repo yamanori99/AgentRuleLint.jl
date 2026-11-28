@@ -64,14 +64,11 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
     end
 
     @testset "required keys reject omission" begin
-        try
-            raw = AgentRuleLint.load_toml_string("", "fixture")
-            AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml"))
-            @test false
-        catch err
-            @test err isa AgentRuleLint.ConfigError
-            @test err.msg == "missing key 'agentrulelint_version' in .AgentRuleLint.jl.toml"
-        end
+        err = @test_throws AgentRuleLint.ConfigError AgentRuleLint.policy_from_dict(
+            AgentRuleLint.load_toml_string("", "fixture"),
+            joinpath(ROOT, ".AgentRuleLint.jl.toml"),
+        )
+        @test err.value.msg == "missing key 'agentrulelint_version' in .AgentRuleLint.jl.toml"
         @test config_msg(
             """
             [[project_rules]]
