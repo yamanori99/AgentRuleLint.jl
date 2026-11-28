@@ -2,19 +2,25 @@
     _SOURCE_DOGFOOD = joinpath(ROOT, "scripts", "dogfood.sh")
     _STUB_LONG = "DOGFOOD_STUB_UNIQUE_$(repeat("x", 4096))"
     _BASE_REF = "base-tip"
-    # Parallel workers run multiple test files in one process; subprocess tests use withenv
-    # with deleted HOME/git env. Snapshot and restore so co-sharded files (e.g. jetls-check)
-    # never inherit leaked PATH or missing HOME.
-    _worker_env_snapshot = Dict{String, String}(collect(pairs(ENV)))
 
-    function _dogfood_restore_worker_env!(snap::Dict{String, String})
-        for k in collect(keys(ENV))
-            haskey(snap, k) || delete!(ENV, k)
+    function _dogfood_cmd_env(env_pairs)
+        env = copy(ENV)
+        for (k, v) in env_pairs
+            if v === nothing
+                delete!(env, k)
+            else
+                env[k] = String(v)
+            end
         end
-        for (k, v) in snap
-            ENV[k] = v
-        end
-        return nothing
+        return env
+    end
+
+    function _dogfood_run_subprocess(cmd::Cmd, dir::AbstractString, env_pairs; stdout, stderr)
+        env = _dogfood_cmd_env(env_pairs)
+        return run(
+            ignorestatus(pipeline(setenv(cmd, env; dir = dir); stdout, stderr)),
+            wait = true,
+        )
     end
 
     function _dogfood_allowed_formats_definition_line(script::AbstractString)
@@ -335,12 +341,7 @@
         end
         stdout = IOBuffer()
         stderr = IOBuffer()
-        proc = withenv(env_pairs...) do
-            return run(
-                ignorestatus(pipeline(setenv(cmd; dir = repo); stdout, stderr)),
-                wait = true,
-            )
-        end
+        proc = _dogfood_run_subprocess(cmd, repo, env_pairs; stdout, stderr)
         wt_lines = split(strip(git_read(repo, "worktree", "list")), '\n')
         wt_count = count(!isempty, wt_lines)
         out_str = String(take!(stdout))
@@ -458,6 +459,8 @@
     end
 
     @testset "concurrent default output directories differ" begin
+        path_before = get(ENV, "PATH", "")
+        home_before = haskey(ENV, "HOME")
         bindir = _install_fake_julia_bin()
         try
             t_a = Threads.@spawn begin
@@ -483,6 +486,8 @@
             dir_b = _parse_dogfood_dir(pb[2])
             @test dir_a !== nothing && dir_b !== nothing
             @test dir_a != dir_b
+            @test get(ENV, "PATH", "") == path_before
+            @test haskey(ENV, "HOME") == home_before
         finally
             rm(bindir; force = true, recursive = true)
         end
@@ -519,21 +524,20 @@
             cmd = `bash $script $_BASE_REF $out human,json`
             stdout = IOBuffer()
             stderr = IOBuffer()
-            proc = withenv(
-                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
-                "DOGFOOD_STUB_EXPECT_DIFF" => _merge_base(repo),
-                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => nothing,
-                "HOME" => nothing,
-                "GIT_CONFIG_GLOBAL" => nothing,
-                "GIT_CONFIG_NOSYSTEM" => nothing,
-            ) do
-                return run(
-                    ignorestatus(
-                        pipeline(setenv(cmd; dir = repo); stdout, stderr),
-                    ),
-                    wait = true,
-                )
-            end
+            proc = _dogfood_run_subprocess(
+                cmd,
+                repo,
+                [
+                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "DOGFOOD_STUB_EXPECT_DIFF" => _merge_base(repo),
+                    "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => nothing,
+                    "HOME" => nothing,
+                    "GIT_CONFIG_GLOBAL" => nothing,
+                    "GIT_CONFIG_NOSYSTEM" => nothing,
+                ];
+                stdout,
+                stderr,
+            )
             combined = String(take!(stdout)) * String(take!(stderr))
             @test proc.exitcode == 125
             @test occursin("DOGFOOD_STUB_EXPECT_CONFIG_FROM unset", combined)
@@ -552,21 +556,20 @@
             cmd = `bash $script $_BASE_REF $out human,json`
             stdout = IOBuffer()
             stderr = IOBuffer()
-            proc = withenv(
-                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
-                "DOGFOOD_STUB_EXPECT_DIFF" => nothing,
-                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
-                "HOME" => nothing,
-                "GIT_CONFIG_GLOBAL" => nothing,
-                "GIT_CONFIG_NOSYSTEM" => nothing,
-            ) do
-                return run(
-                    ignorestatus(
-                        pipeline(setenv(cmd; dir = repo); stdout, stderr),
-                    ),
-                    wait = true,
-                )
-            end
+            proc = _dogfood_run_subprocess(
+                cmd,
+                repo,
+                [
+                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "DOGFOOD_STUB_EXPECT_DIFF" => nothing,
+                    "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
+                    "HOME" => nothing,
+                    "GIT_CONFIG_GLOBAL" => nothing,
+                    "GIT_CONFIG_NOSYSTEM" => nothing,
+                ];
+                stdout,
+                stderr,
+            )
             combined = String(take!(stdout)) * String(take!(stderr))
             @test proc.exitcode == 125
             @test occursin("DOGFOOD_STUB_EXPECT_DIFF unset", combined)
@@ -782,17 +785,18 @@
             script = joinpath(repo, "scripts", "dogfood.sh")
             cmd = `bash $script $_BASE_REF $out human,json extra-arg`
             stderr = IOBuffer()
-            proc = withenv(
-                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
-                "HOME" => nothing,
-                "GIT_CONFIG_GLOBAL" => nothing,
-                "GIT_CONFIG_NOSYSTEM" => nothing,
-            ) do
-                run(
-                    ignorestatus(pipeline(setenv(cmd; dir = repo); stderr = stderr)),
-                    wait = true,
-                )
-            end
+            proc = _dogfood_run_subprocess(
+                cmd,
+                repo,
+                [
+                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "HOME" => nothing,
+                    "GIT_CONFIG_GLOBAL" => nothing,
+                    "GIT_CONFIG_NOSYSTEM" => nothing,
+                ];
+                stdout = IOBuffer(),
+                stderr,
+            )
             err = String(take!(stderr))
             @test proc.exitcode == 125
             @test occursin("too many arguments", err)
@@ -908,21 +912,17 @@
         fake = joinpath(bindir, "julia")
         try
             stderr = IOBuffer()
-            proc = withenv(
-                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
-                "DOGFOOD_STUB_EXPECT_DIFF" => "abc",
-                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => "origin/main",
-            ) do
-                run(
-                    ignorestatus(
-                        pipeline(
-                            `$fake --startup-file=no -m AgentRuleLint check --config-from origin/main --format human`;
-                            stderr,
-                        ),
-                    ),
-                    wait = true,
-                )
-            end
+            proc = _dogfood_run_subprocess(
+                `$fake --startup-file=no -m AgentRuleLint check --config-from origin/main --format human`,
+                pwd(),
+                [
+                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "DOGFOOD_STUB_EXPECT_DIFF" => "abc",
+                    "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => "origin/main",
+                ];
+                stdout = IOBuffer(),
+                stderr,
+            )
             err = String(take!(stderr))
             @test proc.exitcode == 125
             @test occursin("missing --diff", err)
@@ -936,21 +936,17 @@
         fake = joinpath(bindir, "julia")
         try
             stderr = IOBuffer()
-            proc = withenv(
-                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
-                "DOGFOOD_STUB_EXPECT_DIFF" => "abc",
-                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => "origin/main",
-            ) do
-                run(
-                    ignorestatus(
-                        pipeline(
-                            `$fake --startup-file=no -m AgentRuleLint check --diff abc --format human`;
-                            stderr,
-                        ),
-                    ),
-                    wait = true,
-                )
-            end
+            proc = _dogfood_run_subprocess(
+                `$fake --startup-file=no -m AgentRuleLint check --diff abc --format human`,
+                pwd(),
+                [
+                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "DOGFOOD_STUB_EXPECT_DIFF" => "abc",
+                    "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => "origin/main",
+                ];
+                stdout = IOBuffer(),
+                stderr,
+            )
             err = String(take!(stderr))
             @test proc.exitcode == 125
             @test occursin("missing --config-from", err)
@@ -1026,17 +1022,21 @@
             script = joinpath(repo, "scripts", "dogfood.sh")
             cmd = `bash $script $_BASE_REF $out json`
             mb = _merge_base(repo)
-            withenv(
-                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
-                "DOGFOOD_STUB_ASSERT_LOG" => assert_log,
-                "DOGFOOD_STUB_EXPECT_DIFF" => mb,
-                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
-                "HOME" => nothing,
-                "GIT_CONFIG_GLOBAL" => nothing,
-                "GIT_CONFIG_NOSYSTEM" => nothing,
-            ) do
-                run(ignorestatus(setenv(cmd; dir = repo)), wait = true)
-            end
+            _dogfood_run_subprocess(
+                cmd,
+                repo,
+                [
+                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "DOGFOOD_STUB_ASSERT_LOG" => assert_log,
+                    "DOGFOOD_STUB_EXPECT_DIFF" => mb,
+                    "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
+                    "HOME" => nothing,
+                    "GIT_CONFIG_GLOBAL" => nothing,
+                    "GIT_CONFIG_NOSYSTEM" => nothing,
+                ];
+                stdout = IOBuffer(),
+                stderr = IOBuffer(),
+            )
             log = read(assert_log, String)
             @test count(r"--format", log) >= 2
             @test occursin("--format", log) && occursin(" human", log)
@@ -1048,5 +1048,4 @@
         end
     end
 
-    _dogfood_restore_worker_env!(_worker_env_snapshot)
 end

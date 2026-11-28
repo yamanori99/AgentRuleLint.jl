@@ -59,7 +59,7 @@ validate_formats_csv() {
   local -a tokens=()
   IFS=',' read -ra tokens <<< "${trimmed}"
   local t allowed found=0
-  # Space-padded string (not an array) for duplicate detection: safe under set -u on bash 3.2+.
+  # Space-padded string (not an array) for duplicate detection: by construction, no iteration over possibly-empty arrays; not exercised in CI.
   local seen=" "
   local allowed_list="" f sep=""
   for f in "${ALLOWED_FORMATS[@]}"; do
