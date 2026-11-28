@@ -16,6 +16,9 @@
                   exit 0
                 fi
                 if [[ "${sub}" == "check" ]]; then
+                  if [[ -n "${JETLS_STUB_ASSERT_CHECK_ARGS:-}" ]]; then
+                    printf '%s\n' "$*" >> "${JETLS_STUB_ASSERT_CHECK_ARGS}"
+                  fi
                   if [[ -n "${JETLS_STUB_ASSERT_APPS_CMD:-}" ]]; then
                     if [[ -n "${JULIA_APPS_JULIA_CMD:-}" ]]; then
                       printf 'apps_cmd=%s\n' "${JULIA_APPS_JULIA_CMD}" >> "${JETLS_STUB_ASSERT_APPS_CMD}"
@@ -109,6 +112,29 @@
             @test proc.exitcode == 0
         finally
             rm(bindir, recursive = true, force = true)
+        end
+    end
+
+    @testset "jetls check is not invoked with --threads" begin
+        bindir = mktempdir()
+        args_log = joinpath(mktempdir(), "check_args.log")
+        try
+            _write_stub_jetls!(bindir)
+            proc, _out, _err = _run_jetls_check(
+                extra_env = [
+                    "PATH" => _stub_path(bindir),
+                    "STUB_JETLS_JULIA_VERSION" => _CI_BASELINE * ".0",
+                    "STUB_JETLS_CHECK_EXIT" => "0",
+                    "JETLS_STUB_ASSERT_CHECK_ARGS" => args_log,
+                ],
+            )
+            @test proc.exitcode == 0
+            logged = isfile(args_log) ? read(args_log, String) : ""
+            @test !isempty(logged)
+            @test !occursin("--threads", logged)
+        finally
+            rm(bindir, recursive = true, force = true)
+            isfile(args_log) && rm(args_log, force = true)
         end
     end
 

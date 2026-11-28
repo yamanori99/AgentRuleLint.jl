@@ -3,9 +3,6 @@ name: jetls-check
 description: Install JETLS app and run jetls check (caller must setup-julia + JETLS depot cache restore)
 
 inputs:
-  files:
-    description: Space-separated Julia files for jetls check
-    required: true
   depot-cache-exact:
     description: True when the workflow JETLS depot restore had an exact cache hit
     required: false
@@ -63,6 +60,5 @@ runs:
           export JULIA_APPS_JULIA_CMD="$(command -v julia)"
         fi
         echo "jetls-startup: check begin"
-        # shellcheck disable=SC2086
         "${GITHUB_WORKSPACE}/.github/jetls-check.sh" --quiet --progress=none
         echo "jetls-startup: check end"

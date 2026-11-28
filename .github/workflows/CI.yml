@@ -101,9 +101,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - id: files
-        run: echo "list=$(./.github/jetls-check.sh --print-files)" >> "$GITHUB_OUTPUT"
-
       - name: CI Julia baseline
         id: julia-ci
         run: |
@@ -158,7 +155,6 @@ jobs:
 
       - uses: ./.github/actions/jetls-check # zizmor: ignore[self-repository]
         with:
-          files: ${{ steps.files.outputs.list }}
           depot-cache-exact: ${{ steps.jetls-depot-cache.outputs.cache-hit == 'true' }}
 
       - name: Save JETLS depot cache

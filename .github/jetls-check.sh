@@ -2,7 +2,7 @@
 # Entry files for `jetls check` (hint+). JetLS follows top-level `include()`.
 #
 #   ./.github/jetls-check.sh
-#   ./.github/jetls-check.sh --print-files   # CI file list
+#   ./.github/jetls-check.sh --print-files   # print entry file list (optional)
 #
 # Julia for JETLS is selected by JETLS_JULIA (split on whitespace into argv, e.g.
 # `julia +1.13`). The script prints `jetls version` and fails closed when JETLS's
@@ -108,6 +108,28 @@ if ! _jetls_ver_line="$(_run_jetls version 2>&1)"; then
 fi
 printf '%s\n' "${_jetls_ver_line}"
 
+_jetls_depot="${JULIA_DEPOT_PATH:-${HOME}/.julia}"
+_jetls_manifest="${_jetls_depot}/environments/apps/JETLS/Manifest.toml"
+if [[ -f "${_jetls_manifest}" ]]; then
+    # The date tag does not name the analyzer. JETLSCore repo-rev does.
+    _jetls_core="$(awk '
+        /^\[\[deps\.JETLSCore\]\]$/ { section = "core"; next }
+        /^\[\[/ { section = ""; next }
+        section == "core" && $1 == "repo-rev" {
+            gsub(/"/, "", $3)
+            print $3
+            exit
+        }
+    ' "${_jetls_manifest}")"
+    if [[ -n "${_jetls_core}" ]]; then
+        echo "jetls core ${_jetls_core}"
+    else
+        echo "jetls core <unknown: no JETLSCore repo-rev in manifest>"
+    fi
+else
+    echo "jetls core <unknown: missing manifest at ${_jetls_manifest}>"
+fi
+
 _julia_major_minor=""
 if [[ "${_jetls_ver_line}" =~ julia[[:space:]]+version[[:space:]]+([0-9]+)\.([0-9]+) ]]; then
     _julia_major_minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
@@ -125,6 +147,8 @@ fi
 _log="$(mktemp)"
 trap 'rm -f "${_log}"' EXIT
 set +e
+# Match aviatesk/JETLS.jl check@release: no `--threads=auto` (segfaults
+# on Julia 1.13 in signature_analysis_worker; exit 139).
 _run_jetls check --root=. --exit-severity=hint --show-severity=hint "${jetls_args[@]}" "${files[@]}" >"${_log}" 2>&1
 _status=$?
 set -e
