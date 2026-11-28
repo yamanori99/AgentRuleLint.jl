@@ -12,6 +12,12 @@ summary from the unified diff (`-U0`), including a capped `removed:` excerpt
 when lines were deleted. Fingerprints for `protected-paths` change; other
 rules are unchanged.
 
+### **[CI-breaking]** `--allow-paths` rejects empty comma-separated items
+
+A comma-separated `--allow-paths` value with an empty item (doubled comma, leading or
+trailing comma, or only spaces between commas) is `ConfigError` (exit 2) naming the
+1-based position. Empty items were previously dropped silently.
+
 ### **[CI-breaking]** `agentrulelint_version` pin is `"MAJOR.MINOR"`
 
 The config pin must be `"MAJOR.MINOR"` (for example `"0.1"`), meaning any patch release
