@@ -18,6 +18,17 @@ function discover_pkg_test_names(test_dir::AbstractString = _TEST_SHARD_LIB_DIR)
     return sort(names)
 end
 
+function discover_runtests_shard_names(test_dir::AbstractString = _TEST_SHARD_LIB_DIR)
+    names = String[]
+    for fname in readdir(test_dir)
+        startswith(fname, "test_") && endswith(fname, ".jl") || continue
+        name = fname[1:(end - 3)]
+        name in _MUTATION_HELPER_ONLY_TESTS && continue
+        push!(names, name)
+    end
+    return sort(names)
+end
+
 function parse_test_shard()
     return withenv("AGENTRULELINT_MUTATION_SHARD" => get(ENV, AGENTRULELINT_TEST_SHARD_ENV, "")) do
         return parse_mutation_shard()
@@ -29,7 +40,7 @@ function apply_test_shard(names::AbstractVector{String})
     shard = parse_test_shard()
     shard === nothing && return sorted
     i, n = shard
-    return select_mutation_shard(sorted, i, n)
+    return select_pkg_test_shard(sorted, i, n)
 end
 
 function apply_test_shard!(testsuite::Dict{String, Expr})

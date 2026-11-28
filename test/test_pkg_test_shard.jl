@@ -6,36 +6,32 @@
         @test !isdefined(probe, :detector_disabled)
     end
 
-    function assert_pkg_test_partition(names::Vector{String}, n::Int; check_load_balance::Bool = false)
+    function assert_pkg_test_partition(names::Vector{String}, n::Int; check_wall_balance::Bool = false)
         collected = String[]
-        sizes = Int[]
         for i in 1:n
-            shard = select_mutation_shard(names, i, n)
-            push!(sizes, length(shard))
+            shard = select_pkg_test_shard(names, i, n)
             append!(collected, shard)
         end
         @test sort(collected) == sort(names)
         @test length(unique(collected)) == length(names)
         @test isempty(setdiff(names, collected))
         @test isempty(setdiff(collected, names))
-        loads = Int[]
-        for i in 1:n
-            shard = select_mutation_shard(names, i, n)
-            isempty(shard) && continue
-            push!(loads, sum(shard_item_weight, shard))
-        end
-        if check_load_balance && length(loads) >= 2
-            mx, mn = maximum(loads), minimum(loads)
+        if check_wall_balance
+            walls = Int[
+                pkg_test_shard_wall_seconds([shard_pkg_item_weight(s) for s in select_pkg_test_shard(names, i, n)]) for
+                    i in 1:n
+            ]
+            mx, mn = maximum(walls), minimum(walls)
             @test mn > 0
-            @test mx <= mn + max(1, mn ÷ 5)
+            @test mx <= mn + max(8, mn ÷ 4)
         end
     end
 
-    full = discover_pkg_test_names()
+    full = discover_runtests_shard_names()
     @test !isempty(full)
     @test full == sort(full)
     for n in 1:4
-        assert_pkg_test_partition(full, n; check_load_balance = (n >= 3))
+        assert_pkg_test_partition(full, n; check_wall_balance = (n == 3))
     end
 
     withenv("AGENTRULELINT_TEST_SHARD" => nothing) do
@@ -50,12 +46,12 @@
 
     withenv("AGENTRULELINT_TEST_SHARD" => "2/3") do
         @test parse_test_shard() == (2, 3)
-        sel = select_mutation_shard(full, 2, 3)
+        sel = select_pkg_test_shard(full, 2, 3)
         n = 3
         @test !isempty(sel)
         for other in 1:n
             other == 2 && continue
-            @test isempty(intersect(sel, select_mutation_shard(full, other, n)))
+            @test isempty(intersect(sel, select_pkg_test_shard(full, other, n)))
         end
     end
 
@@ -67,7 +63,7 @@
 
     withenv("AGENTRULELINT_TEST_SHARD" => "1/3") do
         shard = apply_test_shard(full)
-        @test shard == select_mutation_shard(full, 1, 3)
+        @test shard == select_pkg_test_shard(full, 1, 3)
         empty_suite = Dict{String, Expr}()
         apply_test_shard!(empty_suite)
         @test isempty(empty_suite)

@@ -541,6 +541,7 @@ RULE = "protected-paths"
             "test/mutation/run_all_lib.jl",
             "test/mutation/run_all.jl",
             "test/shard_lib.jl",
+            "test/shard_item_weights.jl",
             "test/shard_select.jl",
             "test/parallel_testsuite_config.jl",
         )
