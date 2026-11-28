@@ -1,13 +1,23 @@
 # Built-in `scope-paths`: trusted `--allow-paths` gate (diff only).
 
+const _ALLOW_PATHS_EMPTY_LIST_MSG = "--allow-paths requires at least one non-empty glob"
+
+function _allow_paths_joined_display(parts::AbstractVector{<:AbstractString})
+    return join(parts, ",")
+end
+
+function _allow_paths_empty_glob_error(position::Int, raw_display::AbstractString)
+    return ConfigError("--allow-paths: empty glob at position $position in \"$raw_display\"")
+end
+
 function compile_allow_path_globs(raw::Vector{String})
-    isempty(raw) &&
-        throw(ConfigError("--allow-paths requires at least one non-empty glob"))
+    isempty(raw) && throw(ConfigError(_ALLOW_PATHS_EMPTY_LIST_MSG))
+    display = _allow_paths_joined_display(raw)
     out = Regex[]
     for (j, g) in enumerate(raw)
         label = "allow-paths[$j]"
         given = strip(String(g))
-        isempty(given) && throw(ConfigError("--allow-paths: empty glob at index $j"))
+        isempty(given) && throw(_allow_paths_empty_glob_error(j, display))
         pat = normalize_path(given)
         validate_path_glob_pattern!(pat, label)
         push!(out, compile_path_glob(pat, label))
@@ -17,11 +27,12 @@ end
 
 function parse_allow_paths_cli(raw::AbstractString)
     s = strip(String(raw))
-    isempty(s) && throw(ConfigError("--allow-paths requires a non-empty glob list"))
+    isempty(s) && throw(ConfigError(_ALLOW_PATHS_EMPTY_LIST_MSG))
     raw_parts = String[strip(p) for p in split(s, ',')]
-    isempty(raw_parts) && throw(ConfigError("--allow-paths requires a non-empty glob list"))
-    all(isempty, raw_parts) && throw(ConfigError("--allow-paths requires a non-empty glob list"))
-    filter!(!isempty, raw_parts)
+    isempty(raw_parts) && throw(ConfigError(_ALLOW_PATHS_EMPTY_LIST_MSG))
+    for (j, p) in enumerate(raw_parts)
+        isempty(p) && throw(_allow_paths_empty_glob_error(j, s))
+    end
     return raw_parts
 end
 
@@ -84,6 +95,9 @@ function validate_allow_paths_kw(allow_paths, diff_base)
     allow_paths === nothing && return nothing
     diff_base === nothing &&
         throw(ConfigError("--allow-paths requires --diff (trusted scope mode)"))
+    if allow_paths isa Vector{Regex} && isempty(allow_paths)
+        throw(ConfigError(_ALLOW_PATHS_EMPTY_LIST_MSG))
+    end
     return allow_paths
 end
 
@@ -99,8 +113,9 @@ Every changed path in the diff (add, modify, delete, rename on both sides) must 
 least one glob. Otherwise the rule flags the path.
 
 Without `--diff`, `--allow-paths` is a usage error (exit 2). An empty or whitespace-only
-list is a usage error. Globs are normalized at the input boundary (`\\` is a path separator).
-Absolute paths and `..` segments are rejected at glob parse time (exit 2).
+list, or any empty comma-separated item, is a usage error. Globs are normalized at the
+input boundary (`\\` is a path separator). Absolute paths and `..` segments are rejected
+at glob parse time (exit 2).
 
 Integrity level: `scope-paths` must use `level = "forbid"` in config (ConfigError otherwise).
 """
