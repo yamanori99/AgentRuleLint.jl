@@ -37,22 +37,6 @@ function render_init_config()::String
     )
 end
 
-const TOP_LEVEL_CONFIG_KEYS = Set(
-    [
-        "agentrulelint_version",
-        "default_format",
-        "exit_severity",
-        "max_hits_per_rule",
-        "presets",
-        "project_rules",
-    ]
-)
-const RULE_TABLE_KEYS = Set(["level", "intent", "do_not"])
-const EXPECT_AUDIT_RULE_KEYS = Set(["level", "intent", "do_not", "on_allow_rule"])
-const SILENT_CATCH_RULE_KEYS = Set(["level", "intent", "do_not", "warn_counts_as_handling"])
-const UNSAFE_BOUNDARY_RULE_KEYS = Set(["level", "intent", "do_not", "allow_modules", "allow_globs"])
-const PROTECTED_PATHS_RULE_KEYS =
-    Set(["level", "intent", "do_not", "project_toml_policy", "paths"])
 const PROTECTED_PATH_CHANGE_TYPES = Set(["added", "modified", "deleted", "renamed", "copied"])
 const PROTECTED_PATHS_RULE = "protected-paths"
 const CEILING_RATCHET_RULE = "ceiling-ratchet"
@@ -67,25 +51,19 @@ const INTEGRITY_FORBID_RULES = Set(
     ]
 )
 const DEFAULT_PROJECT_TOML_POLICY = "semantic"
-const PROJECT_RULE_KEYS = Set(
-    [
-        "id",
-        "level",
-        "paths",
-        "forbid_literals",
-        "intent",
-        "do_not",
-    ]
-)
-const KNOWN_PRESET_NAMES = Set(["shell-safety", "unsafe-boundary/strict"])
-const SHELL_SAFETY_PRESET_ID = "shell-safety/process-pattern"
-const UNSAFE_BOUNDARY_STRICT_PRESET_ID = "unsafe-boundary/strict"
+const KNOWN_PRESET_NAMES = Set(map(first, ACTIVE_PRESET_REGISTRY))
+const SHELL_SAFETY_PRESET_ID = last(ACTIVE_PRESET_REGISTRY[1])
+const UNSAFE_BOUNDARY_STRICT_PRESET_ID = last(ACTIVE_PRESET_REGISTRY[2])
 
 function _reject_unknown_keys!(dict::Dict, allowed::Set{String}, label::String)
     for k in keys(dict)
         String(k) in allowed || throw(ConfigError("unknown key '$k' in $label"))
     end
     return nothing
+end
+
+function _reject_unknown_keys!(dict::Dict, table::AbstractVector{ConfigKeyEntry}, label::String)
+    return _reject_unknown_keys!(dict, config_key_names(table), label)
 end
 
 function _parse_rule_level(raw, label::String)
@@ -297,7 +275,7 @@ function _parse_protected_paths_globs(content::Dict, label::String)
     for (j, entry) in enumerate(raw)
         sub = "rules.$label.paths[$j]"
         entry isa Dict || throw(ConfigError("$sub must be a table"))
-        _reject_unknown_keys!(entry, Set(["glob", "reason", "on"]), sub)
+        _reject_unknown_keys!(entry, PROTECTED_PATH_ENTRY_TABLE, sub)
         glob = _require_string(entry, "glob", sub)
         reason = _require_string(entry, "reason", sub)
         rx = compile_path_glob(glob, sub)
@@ -346,18 +324,7 @@ function _load_rules_table(raw::Dict)
     for (id, content) in _collect_rule_tables(raw)
         id in (SHELL_SAFETY_PRESET_ID, UNSAFE_BOUNDARY_STRICT_PRESET_ID) ||
             validate_kebab_rule_id(id, "rules.$id")
-        allowed = if id == "expect-audit"
-            EXPECT_AUDIT_RULE_KEYS
-        elseif id == "silent-catch"
-            SILENT_CATCH_RULE_KEYS
-        elseif id == "unsafe-boundary"
-            UNSAFE_BOUNDARY_RULE_KEYS
-        elseif id == PROTECTED_PATHS_RULE
-            PROTECTED_PATHS_RULE_KEYS
-        else
-            RULE_TABLE_KEYS
-        end
-        _reject_unknown_keys!(content, allowed, "rules.$id")
+        _reject_unknown_keys!(content, rule_config_key_table(id), "rules.$id")
         level = haskey(content, "level") ?
             _parse_rule_level(content["level"], "rules.$id.level") : Level.DENY
         if id in INTEGRITY_FORBID_RULES && level != Level.FORBID
@@ -434,7 +401,7 @@ function _load_project_rules(raw::Vector)
     for (i, entry) in enumerate(raw)
         entry isa Dict || throw(ConfigError("project_rules[$i] must be a table"))
         label = "project_rules[$i]"
-        _reject_unknown_keys!(entry, PROJECT_RULE_KEYS, label)
+        _reject_unknown_keys!(entry, PROJECT_RULE_CONFIG_TABLE, label)
         id = validate_kebab_rule_id(_require_string(entry, "id", label), label)
         level = haskey(entry, "level") ? _parse_rule_level(entry["level"], "$label.level") : Level.DENY
         paths_raw = get(entry, "paths", String[])
@@ -463,9 +430,10 @@ function _load_project_rules(raw::Vector)
 end
 
 function _reject_unknown_top_level!(raw::Dict)
+    top_keys = config_key_names(TOP_LEVEL_CONFIG_TABLE)
     for (k, v) in raw
         sk = String(k)
-        if sk in TOP_LEVEL_CONFIG_KEYS
+        if sk in top_keys
             continue
         elseif sk == "rules"
             v isa Dict || throw(ConfigError("rules must be a table"))
