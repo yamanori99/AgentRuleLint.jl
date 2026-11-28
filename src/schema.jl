@@ -2,7 +2,23 @@ using JSON: JSON
 
 const CHECK_JSONL_SCHEMA_ID =
     "https://github.com/yamanori99/AgentRuleLint.jl/schemas/check-jsonl.schema.json"
+const CONFIG_SCHEMA_ID =
+    "https://github.com/yamanori99/AgentRuleLint.jl/schemas/config.schema.json"
 const JSON_SCHEMA_DRAFT = "https://json-schema.org/draft/2020-12/schema"
+
+const CONFIG_SCHEMA_RULE_ID_PATTERN = raw"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+const CONFIG_SCHEMA_VERSION_PIN_PATTERN = raw"^[0-9]+\.[0-9]+$"
+
+"""Cross-field config rules enforced only by the loader; listed in `config_schema` description."""
+const CONFIG_SCHEMA_LOADER_ONLY_RULES = (
+    "agentrulelint_version pin must match the loaded AgentRuleLint package MAJOR.MINOR.",
+    "Integrity rule ids (analysis-incomplete, protected-paths, ceiling-ratchet, scope-paths) must use level = forbid.",
+    "rules.\"shell-safety/process-pattern\" requires presets to include \"shell-safety\".",
+    "rules.\"unsafe-boundary/strict\" requires presets to include \"unsafe-boundary/strict\".",
+    "Rule section ids (except preset rule table ids containing '/') must be valid kebab-case.",
+    "Duplicate rules.<id> entries and rules / rules.* table shape constraints are loader-only.",
+    "Built-in rule injection and preset activation follow loader policy beyond this schema.",
+)
 
 schema_overrides(::Type) = Dict{Symbol, Dict{String, Any}}()
 
@@ -137,9 +153,123 @@ end
 
 const SCHEMAS_DIR = normpath(joinpath(@__DIR__, "..", "schemas"))
 
+function _sorted_wire_names(@nospecialize(T::Type))
+    return sort(collect(String, wire_name.(instances(T))))
+end
+
+function _config_value_kind_schema(kind::ConfigValueKind.T)
+    if kind == ConfigValueKind.STRING
+        return Dict{String, Any}("type" => "string")
+    elseif kind == ConfigValueKind.LEVEL
+        return Dict{String, Any}("type" => "string", "enum" => _sorted_wire_names(Level.T))
+    elseif kind == ConfigValueKind.OUTPUT_FORMAT
+        return Dict{String, Any}("type" => "string", "enum" => _sorted_wire_names(OutputFormat.T))
+    elseif kind == ConfigValueKind.EXIT_SEVERITY
+        vals = [wire_name(x) for x in instances(Level.T) if x != Level.ALLOW]
+        return Dict{String, Any}("type" => "string", "enum" => sort(collect(String, vals)))
+    elseif kind == ConfigValueKind.INTEGER
+        return Dict{String, Any}("type" => "integer")
+    elseif kind == ConfigValueKind.BOOL
+        return Dict{String, Any}("type" => "boolean")
+    elseif kind == ConfigValueKind.STRING_ARRAY
+        return Dict{String, Any}("type" => "array", "items" => Dict{String, Any}("type" => "string"))
+    elseif kind == ConfigValueKind.VERSION_PIN
+        return Dict{String, Any}(
+            "type" => "string",
+            "pattern" => CONFIG_SCHEMA_VERSION_PIN_PATTERN,
+        )
+    elseif kind == ConfigValueKind.PRESET_LIST
+        names = sort(collect(String, keys(PRESET_RULE_TABLE_IDS)))
+        return Dict{String, Any}(
+            "type" => "array",
+            "items" => Dict{String, Any}("type" => "string", "enum" => names),
+        )
+    elseif kind == ConfigValueKind.PROJECT_RULES
+        return Dict{String, Any}(
+            "type" => "array",
+            "items" => _config_table_object_schema(PROJECT_RULE_CONFIG_TABLE),
+        )
+    elseif kind == ConfigValueKind.ON_ALLOW_RULE
+        return Dict{String, Any}("type" => "string", "enum" => _sorted_wire_names(Level.T))
+    elseif kind == ConfigValueKind.WARN_COUNTS_AS_HANDLING
+        return Dict{String, Any}("type" => "boolean")
+    elseif kind == ConfigValueKind.PROJECT_TOML_POLICY
+        return Dict{String, Any}("type" => "string", "enum" => [DEFAULT_PROJECT_TOML_POLICY])
+    elseif kind == ConfigValueKind.PROTECTED_PATHS_ARRAY
+        return Dict{String, Any}(
+            "type" => "array",
+            "items" => _config_table_object_schema(PROTECTED_PATH_ENTRY_TABLE),
+        )
+    elseif kind == ConfigValueKind.PROTECTED_PATH_ON
+        items = sort(collect(String, PROTECTED_PATH_CHANGE_TYPES))
+        return Dict{String, Any}(
+            "type" => "array",
+            "items" => Dict{String, Any}("type" => "string", "enum" => items),
+            "minItems" => 1,
+        )
+    elseif kind == ConfigValueKind.RULE_ID
+        return Dict{String, Any}("type" => "string", "pattern" => CONFIG_SCHEMA_RULE_ID_PATTERN)
+    else
+        throw(InternalError("no JSON schema mapping for ConfigValueKind $kind"))
+    end
+end
+
+function _config_table_object_schema(table::AbstractVector{ConfigKeyEntry})
+    props = Dict{String, Any}()
+    required = String[]
+    for entry in table
+        props[entry.key] = _config_value_kind_schema(entry.kind)
+        entry.required && push!(required, entry.key)
+    end
+    sort!(required)
+    return Dict{String, Any}(
+        "type" => "object",
+        "properties" => props,
+        "required" => required,
+        "additionalProperties" => false,
+    )
+end
+
+function _rules_section_schema()
+    ids = sort(collect(keys(RULE_DEFS_BY_ID)))
+    props = Dict{String, Any}(id => _config_table_object_schema(rule_config_key_table(id)) for id in ids)
+    common = _config_table_object_schema(RULE_COMMON_CONFIG_TABLE)
+    return Dict{String, Any}(
+        "type" => "object",
+        "description" =>
+            "Per-rule tables for built-in and preset rule ids. Additional kebab-case rule ids are accepted by the loader (#188) and validate against the common rule keys until that gap is closed.",
+        "properties" => props,
+        "additionalProperties" => common,
+    )
+end
+
+function config_schema()
+    ver = string(AGENTRULELINT_VERSION)
+    loader_only = join("- " .* collect(String, CONFIG_SCHEMA_LOADER_ONLY_RULES), "\n")
+    top_props = Dict{String, Any}()
+    required = String[]
+    for entry in TOP_LEVEL_CONFIG_TABLE
+        top_props[entry.key] = _config_value_kind_schema(entry.kind)
+        entry.required && push!(required, entry.key)
+    end
+    top_props["rules"] = _rules_section_schema()
+    sort!(required)
+    return Dict{String, Any}(
+        "\$schema" => JSON_SCHEMA_DRAFT,
+        "\$id" => CONFIG_SCHEMA_ID,
+        "title" => "AgentRuleLint config",
+        "description" =>
+            "`$(CONFIG_FILENAME)` parsed to JSON (TOML tables) for AgentRuleLint $ver. Loader-only cross-field rules (not expressible in JSON Schema):\n$loader_only",
+        "type" => "object",
+        "properties" => top_props,
+        "required" => required,
+        "additionalProperties" => false,
+    )
+end
+
 function write_schemas()
     mkpath(SCHEMAS_DIR)
-    path = joinpath(SCHEMAS_DIR, "check-jsonl.schema.json")
-    write(path, schema_json_text(output_schema()))
+    write(joinpath(SCHEMAS_DIR, "check-jsonl.schema.json"), schema_json_text(output_schema()))
+    write(joinpath(SCHEMAS_DIR, "config.schema.json"), schema_json_text(config_schema()))
     return nothing
 end

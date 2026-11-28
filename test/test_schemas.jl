@@ -4,7 +4,80 @@ using JSONSchema
 using Test
 
 const SCHEMA_PATH = joinpath(ROOT, "schemas", "check-jsonl.schema.json")
+const CONFIG_SCHEMA_PATH = joinpath(ROOT, "schemas", "config.schema.json")
 const OUTPUT_GOLDEN_DIR = joinpath(ROOT, "test", "goldens", "output")
+
+function _agentrulelint_version_pin()
+    v = AgentRuleLint.AGENTRULELINT_VERSION
+    return "$(v.major).$(v.minor)"
+end
+
+function _config_fixture_paths()
+    return String[
+        joinpath(ROOT, ".AgentRuleLint.jl.toml"),
+        joinpath(ROOT, "test", "goldens", "output", "minimal_config", ".AgentRuleLint.jl.toml"),
+    ]
+end
+
+function _parse_config_toml(text::AbstractString)
+    return AgentRuleLint.load_toml_string(String(strip(text)), "fixture")
+end
+
+function _config_schema_validator(
+        full::Dict{String, Any} = JSON.parse(
+            read(CONFIG_SCHEMA_PATH, String);
+            dicttype = Dict{String, Any},
+        )
+    )
+    return Schema(full)
+end
+
+function _validate_config_toml!(text::AbstractString, validator::Schema)
+    raw = _parse_config_toml(text)
+    err = validate(validator, raw)
+    err === nothing || error("config schema validation failed: $err\n---\n$text")
+    return nothing
+end
+
+function _expect_config_schema_reject!(text::AbstractString, validator::Schema)
+    raw = _parse_config_toml(text)
+    err = validate(validator, raw)
+    err === nothing && error("expected schema rejection:\n$text")
+    return nothing
+end
+
+function _level_enum_in_config_schema(schema::Dict{String, Any})
+    rules = schema["properties"]["rules"]
+    sample = rules["properties"]["manifest-sync"]["properties"]["level"]
+    return String.(sample["enum"])
+end
+
+function _config_schema_covers_level_enum!()
+    schema = AgentRuleLint.config_schema()
+    have = Set(_level_enum_in_config_schema(schema))
+    want = Set(AgentRuleLint.wire_name.(instances(AgentRuleLint.Level.T)))
+    missing = setdiff(want, have)
+    isempty(missing) || error("config schema level enum missing: $(collect(missing))")
+    return true
+end
+
+const _LOADER_ONLY_REJECT_CASES = Tuple{String, String, String}[
+    (
+        "integrity rule level below forbid",
+        "", # filled in testset with cfg()
+        "rules.<integrity>.level must be forbid",
+    ),
+    (
+        "preset rule table without active preset",
+        "",
+        "rules.unsafe-boundary/strict requires presets",
+    ),
+    (
+        "agentrulelint_version pin mismatch with package",
+        "agentrulelint_version = \"99.99\"\n",
+        "agentrulelint_version pin",
+    ),
+]
 
 function _line_validator_schema(full::Dict{String, Any})
     return Schema(
@@ -164,5 +237,299 @@ end
         )
         diag = JSON.parse(diag_line; dicttype = Dict{String, Any})
         @test diag["message"] == msg
+    end
+end
+
+@testset "config schema (#105 PR3b)" begin
+    pin = _agentrulelint_version_pin()
+    pin_prefix = "agentrulelint_version = \"$pin\"\n"
+
+    function cfg(extra::AbstractString)
+        return pin_prefix * extra
+    end
+
+    @testset "regenerated schema matches committed file" begin
+        want = AgentRuleLint.schema_json_text(AgentRuleLint.config_schema())
+        got = read(CONFIG_SCHEMA_PATH, String)
+        @test want == got
+    end
+
+    @testset "check-jsonl schema unchanged by write_schemas" begin
+        want = AgentRuleLint.schema_json_text(AgentRuleLint.output_schema())
+        got = read(SCHEMA_PATH, String)
+        @test want == got
+    end
+
+    @testset "ConfigValueKind exhaustively mapped" begin
+        for kind in instances(AgentRuleLint.ConfigValueKind.T)
+            @test AgentRuleLint._config_value_kind_schema(kind) isa Dict{String, Any}
+        end
+    end
+
+    @testset "level enum complete (mutation contract)" begin
+        @test _config_schema_covers_level_enum!()
+    end
+
+    full_cfg = JSON.parse(read(CONFIG_SCHEMA_PATH, String); dicttype = Dict{String, Any})
+    cfg_validator = _config_schema_validator(full_cfg)
+
+    @testset "loader-only rules listed in description" begin
+        desc = String(full_cfg["description"])
+        for line in AgentRuleLint.CONFIG_SCHEMA_LOADER_ONLY_RULES
+            @test occursin(line, desc)
+        end
+    end
+
+    @testset "rules properties match RULE_DEFS_BY_ID" begin
+        rule_props = keys(full_cfg["properties"]["rules"]["properties"])
+        @test sort(collect(String, rule_props)) == sort(collect(keys(AgentRuleLint.RULE_DEFS_BY_ID)))
+    end
+
+    @testset "config fixtures validate" begin
+        fixture_paths = _config_fixture_paths()
+        @test length(fixture_paths) == 2
+        for path in fixture_paths
+            @test isfile(path)
+            _validate_config_toml!(read(path, String), cfg_validator)
+        end
+        _validate_config_toml!(AgentRuleLint.render_init_config(), cfg_validator)
+    end
+
+    @testset "loader pin accept cases validate" begin
+        accept_fragments = [
+            "",
+            """
+            default_format = \"json\"
+            exit_severity = \"deny\"
+            max_hits_per_rule = 5
+            presets = [\"shell-safety\"]
+            project_rules = []
+            """,
+            "[rules.manifest-sync]\nlevel = \"warn\"\n",
+            """
+            [rules.expect-audit]
+            level = \"forbid\"
+            on_allow_rule = \"warn\"
+            """,
+            """
+            [rules.silent-catch]
+            level = \"deny\"
+            warn_counts_as_handling = true
+            """,
+            """
+            [rules.unsafe-boundary]
+            level = \"deny\"
+            allow_modules = [\"Foo\"]
+            allow_globs = [\"src/*.jl\"]
+            """,
+            """
+            [rules.protected-paths]
+            level = \"forbid\"
+            project_toml_policy = \"semantic\"
+            [[rules.protected-paths.paths]]
+            glob = \"x.toml\"
+            reason = \"test\"
+            on = [\"modified\"]
+            """,
+            """
+            presets = [\"shell-safety\"]
+            [rules.\"shell-safety/process-pattern\"]
+            level = \"deny\"
+            intent = \"i\"
+            """,
+            """
+            [[project_rules]]
+            id = \"my-rule\"
+            level = \"deny\"
+            paths = [\"src/**\"]
+            forbid_literals = [\"SECRET\"]
+            intent = \"i\"
+            do_not = \"d\"
+            """,
+        ]
+        for frag in accept_fragments
+            _validate_config_toml!(cfg(frag), cfg_validator)
+        end
+        _validate_config_toml!("agentrulelint_version = \"$pin\"\n", cfg_validator)
+    end
+
+    @testset "every schema key accepted by loader" begin
+        for entry in AgentRuleLint.TOP_LEVEL_CONFIG_TABLE
+            entry.key == "agentrulelint_version" && continue
+            entry.key == "project_rules" && continue
+            extra = if entry.key == "default_format"
+                "default_format = \"human\"\n"
+            elseif entry.key == "exit_severity"
+                "exit_severity = \"warn\"\n"
+            elseif entry.key == "max_hits_per_rule"
+                "max_hits_per_rule = 3\n"
+            elseif entry.key == "presets"
+                "presets = [\"shell-safety\"]\n"
+            else
+                ""
+            end
+            load = joinpath(ROOT, ".AgentRuleLint.jl.toml")
+            raw = AgentRuleLint.load_toml_string(cfg(extra), "fixture")
+            @test AgentRuleLint.policy_from_dict(raw, load) isa AgentRuleLint.PolicyBundle
+        end
+        raw = AgentRuleLint.load_toml_string(
+            cfg(
+                """
+                [[project_rules]]
+                id = \"schema-key\"
+                level = \"warn\"
+                paths = [\"a.jl\"]
+                forbid_literals = [\"x\"]
+                intent = \"i\"
+                do_not = \"d\"
+                """,
+            ),
+            "fixture",
+        )
+        @test AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml")) isa
+            AgentRuleLint.PolicyBundle
+        for (id, extras) in AgentRuleLint.RULE_EXTRA_CONFIG_TABLE
+            for extra in extras
+                frag = if extra.key == "on_allow_rule"
+                    "[rules.$id]\nlevel = \"forbid\"\non_allow_rule = \"warn\"\n"
+                elseif extra.key == "warn_counts_as_handling"
+                    "[rules.$id]\nlevel = \"deny\"\nwarn_counts_as_handling = false\n"
+                elseif extra.key == "allow_modules"
+                    "[rules.$id]\nlevel = \"deny\"\nallow_modules = []\n"
+                elseif extra.key == "allow_globs"
+                    "[rules.$id]\nlevel = \"deny\"\nallow_globs = []\n"
+                elseif extra.key == "project_toml_policy"
+                    "[rules.$id]\nlevel = \"forbid\"\nproject_toml_policy = \"semantic\"\n"
+                elseif extra.key == "paths"
+                    """
+                    [rules.$id]
+                    level = \"forbid\"
+                    [[rules.$id.paths]]
+                    glob = \"a\"
+                    reason = \"r\"
+                    on = [\"added\"]
+                    """
+                else
+                    error("unhandled extra key $(extra.key)")
+                end
+                raw = AgentRuleLint.load_toml_string(cfg(frag), "fixture")
+                @test AgentRuleLint.policy_from_dict(
+                    raw,
+                    joinpath(ROOT, ".AgentRuleLint.jl.toml"),
+                ) isa AgentRuleLint.PolicyBundle
+            end
+        end
+    end
+
+    @testset "loader pin rejects (key/type/enum) rejected by schema" begin
+        schema_reject = [
+            ("nope = 1\n",),
+            ("default_format = \"xml\"\n",),
+            ("max_hits_per_rule = \"twenty\"\n",),
+            ("exit_severity = \"allow\"\n",),
+            ("presets = [\"nope\"]\n",),
+            ("[rules.manifest-sync]\nlevel = \"deny\"\nbad = 1\n",),
+            ("[rules.manifest-sync]\nlevel = \"mystery\"\n",),
+            ("[rules.expect-audit]\nlevel = \"forbid\"\ntypo = 1\n",),
+            ("[rules.expect-audit]\nlevel = \"forbid\"\non_allow_rule = \"nope\"\n",),
+            ("[rules.silent-catch]\nlevel = \"deny\"\ntypo = 1\n",),
+            ("[rules.silent-catch]\nlevel = \"deny\"\nwarn_counts_as_handling = 1\n",),
+            ("[rules.unsafe-boundary]\nlevel = \"deny\"\ntypo = 1\n",),
+            ("[rules.unsafe-boundary]\nlevel = \"deny\"\nallow_modules = \"x\"\n",),
+            ("[rules.protected-paths]\nlevel = \"forbid\"\nextra = 1\n",),
+            (
+                """
+                [rules.protected-paths]
+                level = \"forbid\"
+                [[rules.protected-paths.paths]]
+                glob = \"x\"
+                reason = \"r\"
+                bogus = 1
+                """,
+            ),
+            ("[rules.protected-paths]\nlevel = \"forbid\"\nproject_toml_policy = \"strict\"\n",),
+            (
+                """
+                [rules.protected-paths]
+                level = \"forbid\"
+                [[rules.protected-paths.paths]]
+                glob = \"x\"
+                reason = \"r\"
+                on = [\"bogus\"]
+                """,
+            ),
+            (
+                """
+                presets = [\"unsafe-boundary/strict\"]
+                [rules.\"unsafe-boundary/strict\"]
+                level = \"warn\"
+                bad = 1
+                """,
+            ),
+            (
+                """
+                presets = [\"shell-safety\"]
+                [rules.\"shell-safety/process-pattern\"]
+                level = \"nope\"
+                """,
+            ),
+            (
+                """
+                [[project_rules]]
+                id = \"my-rule\"
+                level = \"deny\"
+                paths = []
+                forbid_literals = []
+                extra = 1
+                """,
+            ),
+            (
+                """
+                [[project_rules]]
+                id = \"MyRule\"
+                level = \"deny\"
+                paths = []
+                forbid_literals = []
+                """,
+            ),
+        ]
+        for (frag,) in schema_reject
+            _expect_config_schema_reject!(cfg(frag), cfg_validator)
+        end
+        _expect_config_schema_reject!("", cfg_validator)
+    end
+
+    @testset "loader rejects schema cannot express" begin
+        loader_only = [
+            (
+                _LOADER_ONLY_REJECT_CASES[1][1],
+                cfg("[rules.protected-paths]\nlevel = \"allow\"\n"),
+                _LOADER_ONLY_REJECT_CASES[1][3],
+            ),
+            (
+                _LOADER_ONLY_REJECT_CASES[2][1],
+                cfg(
+                    """
+                    [rules.\"unsafe-boundary/strict\"]
+                    level = \"warn\"
+                    """,
+                ),
+                _LOADER_ONLY_REJECT_CASES[2][3],
+            ),
+            _LOADER_ONLY_REJECT_CASES[3],
+        ]
+        for (label, body, _why) in loader_only
+            _validate_config_toml!(body, cfg_validator)
+            raw = AgentRuleLint.load_toml_string(body, "fixture")
+            err = try
+                AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml"))
+                nothing
+            catch e
+                e
+            end
+            @test err isa AgentRuleLint.ConfigError
+            @test !isempty(label)
+            @test !isempty(_why)
+        end
     end
 end
