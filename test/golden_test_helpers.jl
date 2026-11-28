@@ -2,6 +2,7 @@ const OUTPUT_GOLDEN_VERSION_PLACEHOLDER = "<VERSION>"
 const OUTPUT_GOLDEN_GIT_EXECUTABLE_PLACEHOLDER = "<GIT>"
 const OUTPUT_GOLDEN_GIT_VERSION_PLACEHOLDER = "<GIT_VERSION>"
 const OUTPUT_GOLDEN_PARSER_PLACEHOLDER = "<PARSER>"
+const OUTPUT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER = "<SYNTAX_VERSION>"
 
 function _golden_substitute_runtime(
         text::AbstractString;
@@ -16,6 +17,7 @@ function _golden_substitute_runtime(
         (t = replace(t, git_version => OUTPUT_GOLDEN_GIT_VERSION_PLACEHOLDER))
     t = replace(t, ver => OUTPUT_GOLDEN_VERSION_PLACEHOLDER)
     t = replace(t, AgentRuleLint.parser_rev_string() => OUTPUT_GOLDEN_PARSER_PLACEHOLDER)
+    t = replace(t, AgentRuleLint.syntax_version_string() => OUTPUT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER)
     return t
 end
 

@@ -5,6 +5,7 @@ using Test
 const REPORT_GOLDEN_PATH = joinpath(ROOT, "test", "goldens", "report", "format_report.txt")
 const REPORT_GOLDEN_PARSER_PLACEHOLDER = "<PARSER>"
 const REPORT_GOLDEN_JULIA_PLACEHOLDER = "<JULIA_VERSION>"
+const REPORT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER = "<SYNTAX_VERSION>"
 
 """Normalize `format_report` output for golden comparison (ec7228e baseline)."""
 function _normalize_report_output(text::AbstractString)
@@ -12,6 +13,7 @@ function _normalize_report_output(text::AbstractString)
     t = replace(t, string(AgentRuleLint.AGENTRULELINT_VERSION) => OUTPUT_GOLDEN_VERSION_PLACEHOLDER)
     t = replace(t, string(VERSION) => REPORT_GOLDEN_JULIA_PLACEHOLDER)
     t = replace(t, AgentRuleLint.parser_rev_string() => REPORT_GOLDEN_PARSER_PLACEHOLDER)
+    t = replace(t, AgentRuleLint.syntax_version_string() => REPORT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER)
     return t
 end
 

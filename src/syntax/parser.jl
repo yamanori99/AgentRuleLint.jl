@@ -2,29 +2,14 @@ const PARSER_TREE = JuliaSyntax.GreenNode
 
 const JULIASYNTAX_PKG_UUID = Base.UUID("70703baa-626e-46a2-a12c-08ffd08c73b4")
 
-const _juliasyntax_loaded_version = let
-    fn = getfield(Base, Symbol("pkg", "version"))
-    () -> string(fn(JuliaSyntax))
-end
-
 """JuliaSyntax source `version` passed to `parseall` for this process (per-run until #57)."""
 const DEFAULT_PARSE_SYNTAX_VERSION = VERSION
 
-# Test-only hooks; default `nothing`. Scoped per task.
+# Test-only hook; default `nothing`. Scoped per `with_parse_source_observer` task.
 const PARSE_SOURCE_OBSERVER = Base.ScopedValues.ScopedValue{Any}(nothing)
-const PARSER_IDENTITY_OVERRIDE = Base.ScopedValues.ScopedValue{Union{Nothing, String}}(nothing)
-const SYNTAX_VERSION_OVERRIDE = Base.ScopedValues.ScopedValue{Union{Nothing, VersionNumber}}(nothing)
 
 function with_parse_source_observer(f::Function, observer)
     return Base.ScopedValues.with(f, PARSE_SOURCE_OBSERVER => observer)
-end
-
-function with_parser_identity_override(f::Function, identity::AbstractString)
-    return Base.ScopedValues.with(f, PARSER_IDENTITY_OVERRIDE => String(identity))
-end
-
-function with_syntax_version_override(f::Function, version::VersionNumber)
-    return Base.ScopedValues.with(f, SYNTAX_VERSION_OVERRIDE => version)
 end
 
 function parse_source(text::AbstractString; syntax_version = DEFAULT_PARSE_SYNTAX_VERSION, filename = nothing)
@@ -51,14 +36,9 @@ function parse_source(text::AbstractString; syntax_version = DEFAULT_PARSE_SYNTA
     end
 end
 
-function _active_syntax_version()::VersionNumber
-    ov = SYNTAX_VERSION_OVERRIDE[]
-    return ov === nothing ? DEFAULT_PARSE_SYNTAX_VERSION : ov
-end
-
 """Wire value for the JSON / report `syntax_version` header field (`MAJOR.MINOR`)."""
 function syntax_version_string()::String
-    v = _active_syntax_version()
+    v = DEFAULT_PARSE_SYNTAX_VERSION
     return "$(v.major).$(v.minor)"
 end
 
@@ -163,9 +143,7 @@ function _agentrulelint_root_for_parser_identity()::String
 end
 
 function parser_rev_string()::String
-    ov = PARSER_IDENTITY_OVERRIDE[]
-    ov !== nothing && return ov
-    ver = _juliasyntax_loaded_version()
+    ver = JULIASYNTAX_LOADED_VERSION_STRING
     suffix = _parser_tree_hash_prefix(_agentrulelint_root_for_parser_identity())
     return "JuliaSyntax@$ver+$suffix"
 end

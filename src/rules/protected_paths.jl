@@ -134,15 +134,135 @@ function _protected_paths_spec(policy::PolicyBundle)
     return spec
 end
 
-function _protected_paths_diag(path::String, message::String, policy::PolicyBundle)
+function _protected_paths_head_exists(root::AbstractString, relpath::AbstractString)
+    return isfile(joinpath(root, relpath))
+end
+
+function _protected_path_in_diff(root::AbstractString, base::AbstractString, relpath::AbstractString)
+    p = normalize_path(relpath)
+    for ev in git_diff_path_events(root, base)
+        if ev.status in ('R', 'C')
+            normalize_path(ev.path) == p && return true
+            !isempty(ev.old_path) && normalize_path(ev.old_path) == p && return true
+        elseif normalize_path(ev.path) == p
+            return true
+        end
+    end
+    return false
+end
+
+function _protected_paths_base_line_count(root::AbstractString, base::AbstractString, relpath::AbstractString)
+    sha = git_resolve_commit_sha(root, base)
+    git_tree_path_exists(root, sha, relpath) || return 0
+    text = git_show_blob_at_commit(root, sha, relpath)
+    return _newline_delimited_line_count(text)
+end
+
+function _protected_paths_diff_status(ev::DiffPathEvent, path::AbstractString, word::AbstractString)
+    p = normalize_path(path)
+    word == "added" && return ('A', p, "")
+    new_p = normalize_path(ev.path)
+    old_p = normalize_path(ev.old_path)
+    ev.status in ('R', 'C') && p == new_p && return (ev.status, p, old_p)
+    return ('M', p, "")
+end
+
+function _protected_paths_removed_excerpt(raw::Union{Nothing, AbstractString})
+    raw === nothing && return ""
+    s = strip(String(raw))
+    isempty(s) && return ""
+    return _truncate_chars(s, AGENT_EXCERPT_CAP)
+end
+
+function _protected_paths_append_diff_summary!(
+        msg::String,
+        hunks::Vector{UnifiedDiffHunk},
+        add::Int,
+        del::Int,
+        first_removed::Union{Nothing, String},
+        head_lines::Int,
+        base_lines::Int,
+    )
+    if !isempty(hunks)
+        ranges, extra = _format_new_side_hunk_ranges(hunks, head_lines, base_lines)
+        msg = msg * "; changed lines $ranges (+$add -$del)"
+        extra > 0 && (msg = msg * ", +$extra more")
+    elseif add > 0 || del > 0
+        msg = msg * "; changed lines (+$add -$del)"
+    end
+    if del > 0
+        excerpt = _protected_paths_removed_excerpt(first_removed)
+        !isempty(excerpt) && (msg = msg * "; removed: $excerpt")
+    end
+    return msg
+end
+
+function _protected_paths_span_from_file(root::AbstractString, path::AbstractString, line_no::Int)
+    line_no < 1 && return (Span(1, 1, 1, 1), 1)
+    ap = joinpath(root, path)
+    bytes = read(ap)
+    norm = normalize_source(String(bytes))
+    head_lines = length(split(norm, '\n'; keepempty = true))
+    line_no > head_lines && (line_no = max(1, head_lines))
+    _, sp = span_for_line(norm, line_no)
+    return (sp, line_no)
+end
+
+function _protected_paths_diag(
+        root::AbstractString,
+        base::AbstractString,
+        ev::DiffPathEvent,
+        path::String,
+        message::String,
+        policy::PolicyBundle,
+        word::AbstractString,
+    )
     spec = _protected_paths_spec(policy)
+    span = Span(1, 1, 1, 1)
+    anchor = 1
+    if word == "added"
+        # Whole file is new: keep line 1.
+    elseif !_protected_paths_head_exists(root, path)
+        del_lines = _protected_paths_base_line_count(root, base, path)
+        message = message * "; changed lines (+0 -$del_lines)"
+    elseif !_protected_path_in_diff(root, base, path)
+        throw(
+            InternalError(
+                "protected-paths: head path $(path) missing from git diff for base=$(base)",
+            ),
+        )
+    else
+        path_status, diff_path, old_path = _protected_paths_diff_status(ev, path, word)
+        detail = git_diff_protected_path_detail(
+            root,
+            base,
+            diff_path;
+            path_status = path_status,
+            old_path = old_path,
+        )
+        ap = joinpath(root, path)
+        head_lines = _newline_delimited_line_count(read(ap, String))
+        base_lines = _protected_paths_base_line_count(root, base, path)
+        anchor = _protected_path_anchor_line(detail.hunks, head_lines, base_lines)
+        span, anchor = _protected_paths_span_from_file(root, path, anchor)
+        message =
+            _protected_paths_append_diff_summary!(
+            message,
+            detail.hunks,
+            detail.add,
+            detail.del,
+            detail.first_removed,
+            head_lines,
+            base_lines,
+        )
+    end
     return Violation(
         PROTECTED_PATHS_RULE,
         Origin.AGENTRULELINT,
         spec.level,
         path,
-        Span(1, 1, 1, 1),
-        1,
+        span,
+        anchor,
         "",
         ExpectStatus.NONE,
         false,
@@ -304,7 +424,7 @@ function _handle_protected_event(
                 !_on_allows(glob_entry.change_types, word) && continue
                 !_protected_change_exempt(root, base, p, ev, policy) || continue
                 msg = "$(word) (reason: $(glob_entry.reason))"
-                push!(out, _protected_paths_diag(p, msg, policy))
+                push!(out, _protected_paths_diag(root, base, ev, p, msg, policy, word))
             end
             return out
         end
@@ -324,7 +444,7 @@ function _handle_protected_event(
         if !_protected_change_exempt(root, base, p, ev, policy)
             word = _status_word(ev.status)
             msg = "$word (reason: $reason)"
-            push!(out, _protected_paths_diag(p, msg, policy))
+            push!(out, _protected_paths_diag(root, base, ev, p, msg, policy, word))
         end
     end
     return out
