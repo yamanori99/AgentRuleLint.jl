@@ -7,7 +7,7 @@ function level_exit_rank(level::Level.T)
 end
 
 function _exit_severity_expected()
-    return join((wire_name(x) for x in instances(Level.T) if x != Level.ALLOW), "|")
+    return config_exit_severity_wire_names()
 end
 
 function _reject_allow_threshold(lvl::Level.T, raw, source::SeveritySource.T, label::AbstractString)
