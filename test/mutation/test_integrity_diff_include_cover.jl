@@ -6,7 +6,7 @@ run_source_mutation(;
     needle = "return _ti_fingerprint_covers(base_fp, combined)",
     replacement = "return true",
     verify = root -> begin
-        cmd = _julia_project_cmd(root, "test/test_integrity_mutation_diff_cover.jl")
+        cmd = _julia_project_cmd(root, "test/mutation_verify_diff_cover.jl")
         return detector_disabled(cmd; dir = root)
     end,
 )

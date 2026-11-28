@@ -11,7 +11,7 @@ AgentRuleLint.git_run_scope() do
         write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
         mkpath(joinpath(dir, "test"))
         write(joinpath(dir, "test", "runtests.jl"), "include(\"all.jl\")\n")
-        write(joinpath(dir, "test", "all.jl"), "x = 1\n@test x == 1\n")
+        write(joinpath(dir, "test", "all.jl"), "x = length([1])\n@test x == 1\n")
         git_commit_all!(dir, "base")
         write(joinpath(dir, "test", "a.jl"), "# stripped\n")
         write(joinpath(dir, "test", "b.jl"), "# stripped\n")
