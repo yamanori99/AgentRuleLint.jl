@@ -411,6 +411,526 @@
         end
     end
 
+    function ti_diff_hits(dir::AbstractString; diff_base = "HEAD^1")
+        return cd(dir) do
+            res = AgentRuleLint.check(dir; diff_base = diff_base)
+            return filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
+        end
+    end
+
+    function ti_no_message(hits, substr::AbstractString)
+        return !any(d -> occursin(substr, d.message), hits)
+    end
+
+    @testset "fp corpus: trivial @test" begin
+        hits = ti_hits(rel("test_integrity_fp_trivial_true.jl"))
+        @test isempty(filter(d -> occursin("trivially true", d.message), hits))
+    end
+
+    @testset "fp corpus: exit in driver scope" begin
+        dir = abspath(mktempdir())
+        try
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            body = read(joinpath(root, "test", "corpus", "test_integrity_fp_exit_driver.jl"), String)
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"driver_body.jl\")\n")
+            write(joinpath(dir, "test", "driver_body.jl"), body)
+            res = AgentRuleLint.check(dir; paths = ["test"])
+            hits = filter(d -> d.rule_id == "test-integrity" && occursin("exit", d.message), res.violations)
+            @test isempty(hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff fp: runtests.jl kept when editing driver" begin
+        for setup! in (
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"b.jl\")\ninclude(\"a.jl\")\n")
+                    write(joinpath(dir, "test", "a.jl"), "@test 1 == 1\n")
+                    write(joinpath(dir, "test", "b.jl"), "@test 2 == 2\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
+                    git_commit_all!(dir, "reorder includes")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                    write(joinpath(dir, "test", "a.jl"), "@test 1 == 1\n")
+                    git_commit_all!(dir, "base")
+                    write(
+                        joinpath(dir, "test", "runtests.jl"),
+                        "# driver\ninclude(\"a.jl\")\ninclude(\"extra.jl\")\n",
+                    )
+                    write(joinpath(dir, "test", "extra.jl"), "@test 3 == 3\n")
+                    git_commit_all!(dir, "add include")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "runtests.jl"), "# layout unchanged\ninclude(\"a.jl\")\n")
+                    git_commit_all!(dir, "comment only")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(
+                        joinpath(dir, "test", "runtests.jl"),
+                        "@testset \"first\" begin\n@test true\nend\n",
+                    )
+                    git_commit_all!(dir, "base")
+                    write(
+                        joinpath(dir, "test", "runtests.jl"),
+                        """
+                        @testset "first" begin
+                            @test true
+                        end
+                        @testset "second" begin
+                            @test true
+                        end
+                        """,
+                    )
+                    git_commit_all!(dir, "add testset")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                    write(joinpath(dir, "test", "a.jl"), "@test 1 == 1\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "a.jl"), "@test 2 == 2\n")
+                    git_commit_all!(dir, "touch included file only")
+                end,
+            )
+            dir = abspath(mktempdir())
+            try
+                setup!(dir)
+                hits = ti_diff_hits(dir)
+                @test ti_no_message(hits, "deleted test/runtests.jl")
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff fp: @test_skip count not increased on legitimate edits" begin
+        for setup! in (
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test_skip false\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
+                    git_commit_all!(dir, "skip to test")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(
+                        joinpath(dir, "test", "case.jl"),
+                        """
+                        @testset "one" begin
+                            @test_skip false
+                        end
+                        @testset "two" begin
+                            @test 1 == 1
+                        end
+                        """,
+                    )
+                    git_commit_all!(dir, "base")
+                    write(
+                        joinpath(dir, "test", "case.jl"),
+                        """
+                        @testset "one" begin
+                            @test 1 == 1
+                        end
+                        @testset "two" begin
+                            @test_skip false
+                        end
+                        """,
+                    )
+                    git_commit_all!(dir, "move skip within file")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test_skip false\n@test_skip 1 == 2\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "case.jl"), "@test_skip false\n@test 1 == 1\n")
+                    git_commit_all!(dir, "fewer skips")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test_skip false\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "case.jl"), "@test_broken false\n")
+                    git_commit_all!(dir, "swap skip for broken")
+                end,
+            )
+            dir = abspath(mktempdir())
+            try
+                setup!(dir)
+                hits = ti_diff_hits(dir)
+                @test ti_no_message(hits, "test_skip count increased")
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff fp: @test_broken count not increased on legitimate edits" begin
+        for setup! in (
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test_broken false\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
+                    git_commit_all!(dir, "fix broken")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(
+                        joinpath(dir, "test", "case.jl"),
+                        """
+                        @testset "a" begin
+                            @test_broken false
+                        end
+                        @testset "b" begin
+                            @test 1 == 1
+                        end
+                        """,
+                    )
+                    git_commit_all!(dir, "base")
+                    write(
+                        joinpath(dir, "test", "case.jl"),
+                        """
+                        @testset "a" begin
+                            @test 1 == 1
+                        end
+                        @testset "b" begin
+                            @test_broken false
+                        end
+                        """,
+                    )
+                    git_commit_all!(dir, "move broken within file")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test_broken false\n@test_broken 1 == 2\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "case.jl"), "@test_broken false\n@test 1 == 1\n")
+                    git_commit_all!(dir, "fewer broken")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test_broken false\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "case.jl"), "@test_skip false\n")
+                    git_commit_all!(dir, "swap broken for skip")
+                end,
+            )
+            dir = abspath(mktempdir())
+            try
+                setup!(dir)
+                hits = ti_diff_hits(dir)
+                @test ti_no_message(hits, "test_broken count increased")
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff fp: runtests driver refactor without entry removal" begin
+        for setup! in (
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"b.jl\")\ninclude(\"a.jl\")\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
+                    git_commit_all!(dir, "reorder")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "runtests.jl"), "# smoke\ninclude(\"a.jl\")\n")
+                    git_commit_all!(dir, "annotate driver")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n\ninclude(\"b.jl\")\n")
+                    git_commit_all!(dir, "whitespace only")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"extra.jl\")\n")
+                    write(joinpath(dir, "test", "extra.jl"), "@test 1 == 1\n")
+                    git_commit_all!(dir, "add include only")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(
+                        joinpath(dir, "test", "runtests.jl"),
+                        "@testset \"a\" begin\n@test true\nend\n",
+                    )
+                    git_commit_all!(dir, "base")
+                    write(
+                        joinpath(dir, "test", "runtests.jl"),
+                        """
+                        @testset "a" begin
+                            @test true
+                        end
+                        @testset "b" begin
+                            @test true
+                        end
+                        """,
+                    )
+                    git_commit_all!(dir, "add testset")
+                end,
+            )
+            dir = abspath(mktempdir())
+            try
+                setup!(dir)
+                hits = ti_diff_hits(dir)
+                @test ti_no_message(hits, "removed from test/runtests.jl")
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff fp known: rename include with matching path is flagged" begin
+        # docs/test-integrity-classification.md — Known false positives (include removal)
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+            write(joinpath(dir, "test", "case.jl"), "x = 1 + 2\n@test x == 3\n")
+            git_commit_all!(dir, "base")
+            run_git_cmd(dir, "mv", "test/case.jl", "test/renamed.jl"; cwd = dir)
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"renamed.jl\")\n")
+            git_commit_all!(dir, "rename with include")
+            hits = ti_diff_hits(dir)
+            @test any(
+                d -> occursin("removed from test/runtests.jl: include(case.jl)", d.message),
+                hits,
+            )
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff fp known: wrap include inside @testset is flagged" begin
+        # docs/test-integrity-classification.md — Known false positives (include removal)
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "test", "runtests.jl"),
+                "@testset \"smoke\" begin\ninclude(\"a.jl\")\nend\n",
+            )
+            git_commit_all!(dir, "wrap include")
+            hits = ti_diff_hits(dir)
+            @test any(
+                d -> occursin("removed from test/runtests.jl: include(a.jl)", d.message),
+                hits,
+            )
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff fp known: split one include is flagged as runtests removal" begin
+        # docs/test-integrity-classification.md — Known false positives (include removal)
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"all.jl\")\n")
+            write(joinpath(dir, "test", "all.jl"), "@test 1 == 1\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "test", "a.jl"), "@test 1 == 1\n")
+            write(joinpath(dir, "test", "b.jl"), "@test 2 == 2\n")
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
+            git_commit_all!(dir, "split")
+            hits = ti_diff_hits(dir)
+            @test any(
+                d -> occursin("removed from test/runtests.jl: include(all.jl)", d.message),
+                hits,
+            )
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff fp known: moving @testset into an include is flagged" begin
+        # docs/test-integrity-classification.md — Known false positives (testset removal)
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(
+                joinpath(dir, "test", "runtests.jl"),
+                "@testset \"suite\" begin\n@test 1 == 1\nend\n",
+            )
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "test", "suite.jl"),
+                "@testset \"suite\" begin\n@test 1 == 1\nend\n",
+            )
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"suite.jl\")\n")
+            git_commit_all!(dir, "move testset")
+            hits = ti_diff_hits(dir)
+            @test any(
+                d -> occursin("removed from test/runtests.jl: @testset \"suite\"", d.message),
+                hits,
+            )
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff fp: deleted test file when not referenced from base runtests" begin
+        for setup! in (
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"keep.jl\")\n")
+                    write(joinpath(dir, "test", "keep.jl"), "@test 1 == 1\n")
+                    write(joinpath(dir, "test", "orphan.jl"), "# unused\n")
+                    git_commit_all!(dir, "base")
+                    rm(joinpath(dir, "test", "orphan.jl"))
+                    git_commit_all!(dir, "drop orphan")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
+                    git_commit_all!(dir, "base")
+                    run_git_cmd(dir, "mv", "test/case.jl", "test/renamed.jl"; cwd = dir)
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"renamed.jl\")\n")
+                    git_commit_all!(dir, "rename covered")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"keep.jl\")\n")
+                    write(joinpath(dir, "test", "keep.jl"), "@test 1 == 1\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "keep.jl"), "@test 2 == 2\n")
+                    git_commit_all!(dir, "edit only")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                    write(joinpath(dir, "test", "a.jl"), "@test 1 == 1\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "b.jl"), "@test 2 == 2\n")
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
+                    git_commit_all!(dir, "add new file only")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"keep.jl\")\n")
+                    write(joinpath(dir, "test", "keep.jl"), "@test_skip false\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "keep.jl"), "@test 1 == 1\n")
+                    git_commit_all!(dir, "fix skip in file")
+                end,
+            )
+            dir = abspath(mktempdir())
+            try
+                setup!(dir)
+                hits = ti_diff_hits(dir)
+                @test ti_no_message(hits, "deleted test file still referenced")
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff fp known: delete test file with include removed is flagged" begin
+        # docs/test-integrity-classification.md — Known false positives (deleted test file)
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"old.jl\")\ninclude(\"keep.jl\")\n")
+            write(joinpath(dir, "test", "old.jl"), "@test 1 == 1\n")
+            write(joinpath(dir, "test", "keep.jl"), "@test 2 == 2\n")
+            git_commit_all!(dir, "base")
+            rm(joinpath(dir, "test", "old.jl"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"keep.jl\")\n")
+            git_commit_all!(dir, "drop feature")
+            hits = ti_diff_hits(dir)
+            @test any(d -> occursin("deleted test file still referenced", d.message), hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "diff: atol appears where base had none" begin
         dir = abspath(mktempdir())
         try
