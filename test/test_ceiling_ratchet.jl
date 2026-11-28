@@ -1,8 +1,8 @@
 @testset "ceiling ratchet" begin
     function minimal_cfg()
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         return """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$(ver)\"
 
         [rules.ceiling-ratchet]
         level = \"forbid\"

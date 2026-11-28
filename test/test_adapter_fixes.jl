@@ -30,9 +30,9 @@
             mkpath(joinpath(root, "lib", "sub"))
             write(joinpath(root, "lib", "sub", "hit.jl"), "x = \"INTERNAL_CODENAME\"\n")
             write(joinpath(root, "lib", "miss.jl"), "x = \"INTERNAL_CODENAME\"\n")
-            ver = string(pkgversion(AgentRuleLint))
+            ver = agentrulelint_version_pin()
             cfg = """
-            agentrulelint_version = \"=$(ver)\"
+            agentrulelint_version = \"$(ver)\"
 
             [[project_rules]]
             id = \"glob-star\"

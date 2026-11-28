@@ -45,11 +45,11 @@
     @testset "project-rule fold budget emits analysis-incomplete" begin
         root = mktempdir()
         try
-            v = string(pkgversion(AgentRuleLint))
+            v = agentrulelint_version_pin()
             write(
                 joinpath(root, ".AgentRuleLint.jl.toml"),
                 """
-                agentrulelint_version = \"=$(v)\"
+                agentrulelint_version = \"$(v)\"
                 [rules.expect-audit]
                 level = \"forbid\"
                 on_allow_rule = \"warn\"
@@ -165,11 +165,11 @@
     @testset "level cannot be weakened" begin
         root = mktempdir()
         try
-            v = string(pkgversion(AgentRuleLint))
+            v = agentrulelint_version_pin()
             write(
                 joinpath(root, ".AgentRuleLint.jl.toml"),
                 """
-                agentrulelint_version = \"=$(v)\"
+                agentrulelint_version = \"$(v)\"
                 [rules.analysis-incomplete]
                 level = \"deny\"
                 """,

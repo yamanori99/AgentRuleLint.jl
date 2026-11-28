@@ -54,9 +54,9 @@
     @testset "warn_counts_as_handling" begin
         root = mktempdir()
         try
-            ver = string(pkgversion(AgentRuleLint))
+            ver = agentrulelint_version_pin()
             cfg = """
-            agentrulelint_version = \"=$(ver)\"
+            agentrulelint_version = \"$(ver)\"
 
             [rules.silent-catch]
             level = \"deny\"

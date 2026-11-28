@@ -32,9 +32,10 @@ run_source_mutation(;
                 AgentRuleLint.run_git_cmd(dir, "add", "-A"; cwd = dir)
                 AgentRuleLint.run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", m; cwd = dir)
             end
-            ver = string(pkgversion(AgentRuleLint))
+            pkg = AgentRuleLint.AGENTRULELINT_VERSION
+            ver = string(pkg.major, ".", pkg.minor)
             cfg =
-                "agentrulelint_version = \\\"=" * ver *
+                "agentrulelint_version = \\\"" * ver *
                 "\\\"\\n[[project_rules]]\\nid = \\\"diff-literal\\\"\\nlevel = \\\"deny\\\"\\npaths = [\\\"**\\\"]\\nforbid_literals = [\\\"FORBIDDEN_DIFF_TOKEN\\\"]\\nintent = \\\"\\\"\\ndo_not = \\\"\\\"\\n"
             write(joinpath(dir, $cfg_file), cfg)
             write(joinpath(dir,"old.jl"), "x = \\\"FORBIDDEN_DIFF_TOKEN\\\"\\n")
