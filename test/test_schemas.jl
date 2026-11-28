@@ -521,13 +521,10 @@ end
         for (label, body, _why) in loader_only
             _validate_config_toml!(body, cfg_validator)
             raw = AgentRuleLint.load_toml_string(body, "fixture")
-            err = try
-                AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml"))
-                nothing
-            catch e
-                e
-            end
-            @test err isa AgentRuleLint.ConfigError
+            @test_throws AgentRuleLint.ConfigError AgentRuleLint.policy_from_dict(
+                raw,
+                joinpath(ROOT, ".AgentRuleLint.jl.toml"),
+            )
             @test !isempty(label)
             @test !isempty(_why)
         end
