@@ -13,10 +13,10 @@ run_source_mutation(;
         using AgentRuleLint
         try
             AgentRuleLint.parse_allow_paths_cli("a,,b")
-            exit(0)
+            exit($_DETECT)
         catch err
             err isa AgentRuleLint.ConfigError &&
-                err.msg == "--allow-paths: empty glob at position 2 in \\"a,,b\\"" ? exit($_DETECT) :
+                err.msg == "--allow-paths: empty glob at position 2 in \\"a,,b\\"" ? exit(0) :
                 rethrow(err)
         end
         """
