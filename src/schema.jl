@@ -26,7 +26,16 @@ function schema_overrides(::Type{HeaderRecord})
     return Dict(
         :type => Dict{String, Any}("const" => "header"),
         :position_encoding => Dict{String, Any}("const" => "utf8-codepoint-1based"),
-        :parser => Dict{String, Any}("description" => "Unstable in 0.1.0."),
+        :parser => Dict{String, Any}(
+            "pattern" => PARSER_IDENTITY_PATTERN,
+            "description" =>
+                "Loaded JuliaSyntax identity: JuliaSyntax@<package version>+<git-tree-sha1 prefix or unknown>. Identifies the parser package on disk, not the running Julia (see julia_version).",
+        ),
+        :syntax_version => Dict{String, Any}(
+            "pattern" => SYNTAX_VERSION_HEADER_PATTERN,
+            "description" =>
+                "Julia language version string passed to JuliaSyntax parseall for this check run (MAJOR.MINOR). One value per run until per-file versioning (#57).",
+        ),
     )
 end
 
