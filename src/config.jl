@@ -51,9 +51,9 @@ const INTEGRITY_FORBID_RULES = Set(
     ]
 )
 const DEFAULT_PROJECT_TOML_POLICY = "semantic"
-const KNOWN_PRESET_NAMES = Set(map(first, ACTIVE_PRESET_REGISTRY))
-const SHELL_SAFETY_PRESET_ID = last(ACTIVE_PRESET_REGISTRY[1])
-const UNSAFE_BOUNDARY_STRICT_PRESET_ID = last(ACTIVE_PRESET_REGISTRY[2])
+const KNOWN_PRESET_NAMES = Set(keys(PRESET_RULE_TABLE_IDS))
+const SHELL_SAFETY_PRESET_ID = preset_rule_table_id("shell-safety")
+const UNSAFE_BOUNDARY_STRICT_PRESET_ID = preset_rule_table_id("unsafe-boundary/strict")
 
 function _reject_unknown_keys!(dict::Dict, allowed::Set{String}, label::String)
     for k in keys(dict)
@@ -73,7 +73,7 @@ function _parse_rule_level(raw, label::String)
         return parse_enum(Level.T, s)
     catch err
         err isa ConfigError || rethrow()
-        valid = join(wire_name.(instances(Level.T)), "|")
+        valid = config_enum_wire_names(Level.T)
         throw(ConfigError("unknown rule level '$raw' in $label (expected $valid)"))
     end
 end
@@ -90,7 +90,7 @@ function _parse_on_allow_rule(raw, label::String)
         return parse_enum(Level.T, s)
     catch err
         err isa ConfigError || rethrow()
-        valid = join(wire_name.(instances(Level.T)), "|")
+        valid = config_enum_wire_names(Level.T)
         throw(
             ConfigError(
                 "unknown on_allow_rule '$raw' in $label (expected $valid)",
@@ -105,7 +105,7 @@ function _parse_default_format(raw, label::String)
         return parse_enum(OutputFormat.T, s)
     catch err
         err isa ConfigError || rethrow()
-        valid = join(wire_name.(instances(OutputFormat.T)), "|")
+        valid = config_enum_wire_names(OutputFormat.T)
         throw(ConfigError("unknown default_format '$raw' in $label (expected $valid)"))
     end
 end

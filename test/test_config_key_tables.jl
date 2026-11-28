@@ -1,4 +1,6 @@
-@testset "config key tables (pinned loader behavior)" begin
+include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
+
+@testset "config key table contracts" begin
     function pkg_ver()
         return string(pkgversion(AgentRuleLint))
     end
@@ -19,186 +21,197 @@
         end
     end
 
-    _LEVEL_WIRE = AgentRuleLint.config_enum_wire_names(AgentRuleLint.Level.T)
-    _FORMAT_WIRE = AgentRuleLint.config_enum_wire_names(AgentRuleLint.OutputFormat.T)
-    _EXIT_WIRE = AgentRuleLint.config_exit_severity_wire_names()
-
-    @testset "top level" begin
-        @test load_cfg("") isa AgentRuleLint.PolicyBundle
-        @test config_msg("nope = 1\n") ==
-            "unknown config key 'nope' in .AgentRuleLint.jl.toml"
-        @test config_msg("default_format = \"xml\"\n") ==
-            "unknown default_format 'xml' in .AgentRuleLint.jl.toml (expected $_FORMAT_WIRE)"
-        @test config_msg("max_hits_per_rule = \"twenty\"\n") == "max_hits_per_rule must be an integer"
-        @test config_msg("exit_severity = \"allow\"\n") ==
-            "unknown exit_severity 'allow' in .AgentRuleLint.jl.toml (expected $_EXIT_WIRE)"
-        @test config_msg("presets = [\"nope\"]\n") == "unknown preset 'nope' in presets"
-        @test load_cfg(
-            """
-            default_format = \"json\"
-            exit_severity = \"deny\"
-            max_hits_per_rule = 5
-            presets = [\"shell-safety\"]
-            project_rules = []
-            """,
-        ) isa AgentRuleLint.PolicyBundle
+    function all_config_key_entries()
+        out = AgentRuleLint.ConfigKeyEntry[]
+        for entry in AgentRuleLint.TOP_LEVEL_CONFIG_TABLE
+            push!(out, entry)
+        end
+        for entry in AgentRuleLint.PROJECT_RULE_CONFIG_TABLE
+            push!(out, entry)
+        end
+        for entry in AgentRuleLint.PROTECTED_PATH_ENTRY_TABLE
+            push!(out, entry)
+        end
+        for (_, extras) in AgentRuleLint.RULE_EXTRA_CONFIG_TABLE
+            append!(out, extras)
+        end
+        for entry in AgentRuleLint.RULE_COMMON_CONFIG_TABLE
+            push!(out, entry)
+        end
+        return out
     end
 
-    @testset "rules common (manifest-sync)" begin
-        @test load_cfg("[rules.manifest-sync]\nlevel = \"warn\"\n") isa AgentRuleLint.PolicyBundle
-        @test config_msg("[rules.manifest-sync]\nlevel = \"deny\"\nbad = 1\n") ==
-            "unknown key 'bad' in rules.manifest-sync"
-        @test config_msg("[rules.manifest-sync]\nlevel = \"mystery\"\n") ==
-            "unknown rule level 'mystery' in rules.manifest-sync.level (expected $_LEVEL_WIRE)"
+    @testset "preset ids keyed by name" begin
+        @test AgentRuleLint.SHELL_SAFETY_PRESET_ID ==
+            AgentRuleLint.preset_rule_table_id("shell-safety")
+        @test AgentRuleLint.UNSAFE_BOUNDARY_STRICT_PRESET_ID ==
+            AgentRuleLint.preset_rule_table_id("unsafe-boundary/strict")
+        @test AgentRuleLint.KNOWN_PRESET_NAMES == Set(keys(AgentRuleLint.PRESET_RULE_TABLE_IDS))
+        for (name, rid) in AgentRuleLint.PRESET_RULE_TABLE_IDS
+            @test rid == AgentRuleLint.preset_rule_table_id(name)
+        end
     end
 
-    @testset "rules expect-audit" begin
-        @test load_cfg(
-            """
-            [rules.expect-audit]
-            level = \"forbid\"
-            on_allow_rule = \"warn\"
-            """,
-        ) isa AgentRuleLint.PolicyBundle
-        @test config_msg("[rules.expect-audit]\nlevel = \"forbid\"\ntypo = 1\n") ==
-            "unknown key 'typo' in rules.expect-audit"
-        @test config_msg("[rules.expect-audit]\nlevel = \"forbid\"\non_allow_rule = \"nope\"\n") ==
-            "unknown on_allow_rule 'nope' in rules.expect-audit.on_allow_rule (expected $_LEVEL_WIRE)"
+    function config_msg_body(body::AbstractString)
+        try
+            raw = AgentRuleLint.load_toml_string(body, "fixture")
+            AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml"))
+            return nothing
+        catch err
+            err isa AgentRuleLint.ConfigError && return err.msg
+            rethrow()
+        end
     end
 
-    @testset "rules silent-catch" begin
-        @test load_cfg(
-            """
-            [rules.silent-catch]
-            level = \"deny\"
-            warn_counts_as_handling = true
-            """,
-        ) isa AgentRuleLint.PolicyBundle
-        @test config_msg("[rules.silent-catch]\nlevel = \"deny\"\ntypo = 1\n") ==
-            "unknown key 'typo' in rules.silent-catch"
-        @test config_msg(
-            "[rules.silent-catch]\nlevel = \"deny\"\nwarn_counts_as_handling = 1\n",
-        ) == "expected boolean for rules.silent-catch.warn_counts_as_handling (got Int64)"
-    end
-
-    @testset "rules unsafe-boundary" begin
-        @test load_cfg(
-            """
-            [rules.unsafe-boundary]
-            level = \"deny\"
-            allow_modules = [\"Foo\"]
-            allow_globs = [\"src/*.jl\"]
-            """,
-        ) isa AgentRuleLint.PolicyBundle
-        @test config_msg("[rules.unsafe-boundary]\nlevel = \"deny\"\ntypo = 1\n") ==
-            "unknown key 'typo' in rules.unsafe-boundary"
-        @test config_msg(
-            "[rules.unsafe-boundary]\nlevel = \"deny\"\nallow_modules = \"x\"\n",
-        ) == "rules.unsafe-boundary.allow_modules must be an array"
-    end
-
-    @testset "rules protected-paths and paths[]" begin
-        @test load_cfg(
-            """
-            [rules.protected-paths]
-            level = \"forbid\"
-            project_toml_policy = \"semantic\"
-            [[rules.protected-paths.paths]]
-            glob = \"x.toml\"
-            reason = \"test\"
-            on = [\"modified\"]
-            """,
-        ) isa AgentRuleLint.PolicyBundle
-        @test config_msg("[rules.protected-paths]\nlevel = \"forbid\"\nextra = 1\n") ==
-            "unknown key 'extra' in rules.protected-paths"
-        @test config_msg(
-            """
-            [rules.protected-paths]
-            level = \"forbid\"
-            [[rules.protected-paths.paths]]
-            glob = \"x\"
-            reason = \"r\"
-            bogus = 1
-            """,
-        ) == "unknown key 'bogus' in rules.protected-paths.paths[1]"
-        @test config_msg(
-            """
-            [rules.protected-paths]
-            level = \"forbid\"
-            project_toml_policy = \"strict\"
-            """,
-        ) == "unknown project_toml_policy 'strict' in rules.protected-paths (expected semantic)"
-        @test config_msg(
-            """
-            [rules.protected-paths]
-            level = \"forbid\"
-            [[rules.protected-paths.paths]]
-            glob = \"x\"
-            reason = \"r\"
-            on = [\"bogus\"]
-            """,
-        ) ==
-            "unknown protected-paths change type 'bogus' in rules.protected-paths.paths[1].on[1]"
-    end
-
-    @testset "preset rule tables" begin
-        @test load_cfg(
-            """
-            presets = [\"shell-safety\"]
-            [rules.\"shell-safety/process-pattern\"]
-            level = \"deny\"
-            intent = \"i\"
-            """,
-        ) isa AgentRuleLint.PolicyBundle
-        @test config_msg(
-            """
-            presets = [\"unsafe-boundary/strict\"]
-            [rules.\"unsafe-boundary/strict\"]
-            level = \"warn\"
-            bad = 1
-            """,
-        ) == "unknown key 'bad' in rules.unsafe-boundary/strict"
-        @test config_msg(
-            """
-            presets = [\"shell-safety\"]
-            [rules.\"shell-safety/process-pattern\"]
-            level = \"nope\"
-            """,
-        ) ==
-            "unknown rule level 'nope' in rules.shell-safety/process-pattern.level (expected $_LEVEL_WIRE)"
-    end
-
-    @testset "project_rules" begin
-        @test load_cfg(
-            """
-            [[project_rules]]
-            id = \"my-rule\"
-            level = \"deny\"
-            paths = [\"src/**\"]
-            forbid_literals = [\"SECRET\"]
-            intent = \"i\"
-            do_not = \"d\"
-            """,
-        ) isa AgentRuleLint.PolicyBundle
+    @testset "required keys reject omission" begin
+        try
+            raw = AgentRuleLint.load_toml_string("", "fixture")
+            AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml"))
+            @test false
+        catch err
+            @test err isa AgentRuleLint.ConfigError
+            @test err.msg == "missing key 'agentrulelint_version' in .AgentRuleLint.jl.toml"
+        end
         @test config_msg(
             """
             [[project_rules]]
-            id = \"my-rule\"
-            level = \"deny\"
-            paths = []
-            forbid_literals = []
-            extra = 1
-            """,
-        ) == "unknown key 'extra' in project_rules[1]"
-        @test config_msg(
-            """
-            [[project_rules]]
-            id = \"MyRule\"
             level = \"deny\"
             paths = []
             forbid_literals = []
             """,
-        ) == "project_rules[1]: invalid kebab-case id (MyRule)"
+        ) == "missing key 'id' in project_rules[1]"
+        @test config_msg(
+            """
+            [rules.protected-paths]
+            level = \"forbid\"
+            [[rules.protected-paths.paths]]
+            reason = \"r\"
+            """,
+        ) == "missing key 'glob' in rules.protected-paths.paths[1]"
+        @test config_msg(
+            """
+            [rules.protected-paths]
+            level = \"forbid\"
+            [[rules.protected-paths.paths]]
+            glob = \"a\"
+            """,
+        ) == "missing key 'reason' in rules.protected-paths.paths[1]"
+    end
+
+    @testset "optional keys accept omission" begin
+        @test load_cfg("[rules.manifest-sync]\n") isa AgentRuleLint.PolicyBundle
+        @test load_cfg("[rules.expect-audit]\nlevel = \"forbid\"\n") isa AgentRuleLint.PolicyBundle
+        @test load_cfg("[rules.silent-catch]\nlevel = \"deny\"\n") isa AgentRuleLint.PolicyBundle
+        @test load_cfg("[rules.unsafe-boundary]\nlevel = \"deny\"\n") isa AgentRuleLint.PolicyBundle
+        @test load_cfg(
+            """
+            [rules.protected-paths]
+            level = \"forbid\"
+            """,
+        ) isa AgentRuleLint.PolicyBundle
+        @test load_cfg(
+            """
+            [[project_rules]]
+            id = \"x\"
+            paths = []
+            forbid_literals = []
+            """,
+        ) isa AgentRuleLint.PolicyBundle
+    end
+
+    @testset "wrong kind per table entry (loader)" begin
+        _CASES = Pair{AgentRuleLint.ConfigValueKind.T, Tuple{String, String}}[
+            AgentRuleLint.ConfigValueKind.STRING =>
+                ("[rules.manifest-sync]\nintent = 1\n", "expected string for 'intent'"),
+            AgentRuleLint.ConfigValueKind.LEVEL =>
+                (
+                    "[rules.manifest-sync]\nlevel = \"mystery\"\n",
+                    "unknown rule level 'mystery' in rules.manifest-sync.level",
+                ),
+            AgentRuleLint.ConfigValueKind.OUTPUT_FORMAT =>
+                (
+                    "default_format = \"xml\"\n",
+                    "unknown default_format 'xml' in .AgentRuleLint.jl.toml",
+                ),
+            AgentRuleLint.ConfigValueKind.EXIT_SEVERITY =>
+                (
+                    "exit_severity = \"allow\"\n",
+                    "unknown exit_severity 'allow' in .AgentRuleLint.jl.toml",
+                ),
+            AgentRuleLint.ConfigValueKind.INTEGER =>
+                ("max_hits_per_rule = \"twenty\"\n", "max_hits_per_rule must be an integer"),
+            AgentRuleLint.ConfigValueKind.BOOL => (
+                "[rules.silent-catch]\nlevel = \"deny\"\nwarn_counts_as_handling = 1\n",
+                "expected boolean for rules.silent-catch.warn_counts_as_handling",
+            ),
+            AgentRuleLint.ConfigValueKind.STRING_ARRAY => (
+                "[rules.unsafe-boundary]\nlevel = \"deny\"\nallow_modules = \"x\"\n",
+                "rules.unsafe-boundary.allow_modules must be an array",
+            ),
+            AgentRuleLint.ConfigValueKind.VERSION_PIN => (
+                "agentrulelint_version = 1\n",
+                "expected string for 'agentrulelint_version' in .AgentRuleLint.jl.toml",
+            ),
+            AgentRuleLint.ConfigValueKind.PRESET_LIST => (
+                "presets = \"shell-safety\"\n",
+                "presets must be an array",
+            ),
+            AgentRuleLint.ConfigValueKind.PROJECT_RULES => (
+                "project_rules = \"no\"\n",
+                "project_rules must be an array",
+            ),
+            AgentRuleLint.ConfigValueKind.ON_ALLOW_RULE => (
+                "[rules.expect-audit]\nlevel = \"forbid\"\non_allow_rule = \"nope\"\n",
+                "unknown on_allow_rule 'nope' in rules.expect-audit.on_allow_rule",
+            ),
+            AgentRuleLint.ConfigValueKind.WARN_COUNTS_AS_HANDLING => (
+                "[rules.silent-catch]\nlevel = \"deny\"\nwarn_counts_as_handling = 1\n",
+                "expected boolean for rules.silent-catch.warn_counts_as_handling",
+            ),
+            AgentRuleLint.ConfigValueKind.PROJECT_TOML_POLICY => (
+                "[rules.protected-paths]\nlevel = \"forbid\"\nproject_toml_policy = \"strict\"\n",
+                "unknown project_toml_policy 'strict' in rules.protected-paths",
+            ),
+            AgentRuleLint.ConfigValueKind.PROTECTED_PATHS_ARRAY => (
+                "[rules.protected-paths]\nlevel = \"forbid\"\npaths = \"x\"\n",
+                "protected-paths.paths must be an array",
+            ),
+            AgentRuleLint.ConfigValueKind.PROTECTED_PATH_ON => (
+                """
+                [rules.protected-paths]
+                level = \"forbid\"
+                [[rules.protected-paths.paths]]
+                glob = \"a\"
+                reason = \"r\"
+                on = \"added\"
+                """,
+                "rules.protected-paths.paths[1].on must be an array",
+            ),
+            AgentRuleLint.ConfigValueKind.RULE_ID => (
+                "[[project_rules]]\nid = 1\npaths = []\nforbid_literals = []\n",
+                "expected string for 'id' in project_rules[1]",
+            ),
+        ]
+        covered = Set{AgentRuleLint.ConfigValueKind.T}()
+        for (kind, (fragment, needle)) in _CASES
+            push!(covered, kind)
+            msg = if kind == AgentRuleLint.ConfigValueKind.VERSION_PIN
+                config_msg_body(fragment)
+            else
+                config_msg(fragment)
+            end
+            msg === nothing && error("expected ConfigError for kind $kind")
+            @test occursin(needle, msg)
+        end
+        for kind in instances(AgentRuleLint.ConfigValueKind.T)
+            @test kind in covered
+        end
+        seen = Set{AgentRuleLint.ConfigValueKind.T}()
+        for entry in all_config_key_entries()
+            entry.kind in seen && continue
+            push!(seen, entry.kind)
+            @test entry.kind in covered
+        end
     end
 
     @testset "every table key is loadable in some config" begin
@@ -288,14 +301,6 @@
             @test "level" in names
             id in keys(AgentRuleLint.RULE_EXTRA_CONFIG_TABLE) &&
                 @test !isempty(AgentRuleLint.RULE_EXTRA_CONFIG_TABLE[id])
-        end
-    end
-
-    @testset "preset registry matches KNOWN_PRESET_NAMES" begin
-        expected = Set(map(first, AgentRuleLint.ACTIVE_PRESET_REGISTRY))
-        @test AgentRuleLint.KNOWN_PRESET_NAMES == expected
-        for name in AgentRuleLint.KNOWN_PRESET_NAMES
-            @test load_cfg("presets = [\"$name\"]\n") isa AgentRuleLint.PolicyBundle
         end
     end
 end
