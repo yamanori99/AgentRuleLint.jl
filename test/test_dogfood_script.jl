@@ -19,6 +19,10 @@
                   exit 0
                 fi
                 if [[ "$*" == *"--version"* ]]; then
+                  if [[ "${STUB_FAIL_VERSION:-}" == "1" ]]; then
+                    echo "stub: version probe failed" >&2
+                    exit 1
+                  fi
                   echo "julia version 1.13.4"
                   exit 0
                 fi
@@ -39,27 +43,31 @@
                     *) shift ;;
                   esac
                 done
-                [[ -n "${fmt}" ]] || { echo "missing --format" >&2; exit 125; }
-                if [[ -n "${diff_arg}" ]]; then
-                  if [[ -z "${DOGFOOD_STUB_EXPECT_DIFF:-}" ]]; then
-                    echo "stub: --diff passed but DOGFOOD_STUB_EXPECT_DIFF unset" >&2
-                    exit 125
-                  fi
-                  [[ "${diff_arg}" == "${DOGFOOD_STUB_EXPECT_DIFF}" ]] || {
-                    echo "stub: --diff expected ${DOGFOOD_STUB_EXPECT_DIFF}, got ${diff_arg}" >&2
-                    exit 125
-                  }
+                [[ -n "${fmt}" ]] || { echo "stub: missing --format" >&2; exit 125; }
+                if [[ -z "${diff_arg}" ]]; then
+                  echo "stub: missing --diff" >&2
+                  exit 125
                 fi
-                if [[ -n "${cfg_arg}" ]]; then
-                  if [[ -z "${DOGFOOD_STUB_EXPECT_CONFIG_FROM:-}" ]]; then
-                    echo "stub: --config-from passed but DOGFOOD_STUB_EXPECT_CONFIG_FROM unset" >&2
-                    exit 125
-                  fi
-                  [[ "${cfg_arg}" == "${DOGFOOD_STUB_EXPECT_CONFIG_FROM}" ]] || {
-                    echo "stub: --config-from expected ${DOGFOOD_STUB_EXPECT_CONFIG_FROM}, got ${cfg_arg}" >&2
-                    exit 125
-                  }
+                if [[ -z "${DOGFOOD_STUB_EXPECT_DIFF:-}" ]]; then
+                  echo "stub: --diff passed but DOGFOOD_STUB_EXPECT_DIFF unset" >&2
+                  exit 125
                 fi
+                [[ "${diff_arg}" == "${DOGFOOD_STUB_EXPECT_DIFF}" ]] || {
+                  echo "stub: --diff expected ${DOGFOOD_STUB_EXPECT_DIFF}, got ${diff_arg}" >&2
+                  exit 125
+                }
+                if [[ -z "${cfg_arg}" ]]; then
+                  echo "stub: missing --config-from" >&2
+                  exit 125
+                fi
+                if [[ -z "${DOGFOOD_STUB_EXPECT_CONFIG_FROM:-}" ]]; then
+                  echo "stub: --config-from passed but DOGFOOD_STUB_EXPECT_CONFIG_FROM unset" >&2
+                  exit 125
+                fi
+                [[ "${cfg_arg}" == "${DOGFOOD_STUB_EXPECT_CONFIG_FROM}" ]] || {
+                  echo "stub: --config-from expected ${DOGFOOD_STUB_EXPECT_CONFIG_FROM}, got ${cfg_arg}" >&2
+                  exit 125
+                }
                 if [[ "${fmt}" == "human" ]]; then
                   exit_code="${STUB_HUMAN_EXIT:-${STUB_EXIT:-0}}"
                   line="${STUB_HUMAN_LINE:-ok}"
@@ -141,6 +149,30 @@
     function _install_fake_julia_bin()
         bindir = mktempdir()
         _write_fake_julia!(joinpath(bindir, "julia"))
+        return bindir
+    end
+
+    function _install_julia_shim_bin()
+        bindir = _install_fake_julia_bin()
+        shim = joinpath(bindir, "dogfood-shim")
+        open(shim, "w") do io
+            write(
+                io,
+                raw"""#!/usr/bin/env bash
+                set -euo pipefail
+                if [[ -n "${DOGFOOD_JULIA_ASSERT_LOG:-}" ]]; then
+                  printf '%s\n' "$*" >> "${DOGFOOD_JULIA_ASSERT_LOG}"
+                fi
+                [[ "${1:-}" == "+1.13" ]] || {
+                  echo "dogfood-shim: expected +1.13 as first argument" >&2
+                  exit 125
+                }
+                shift
+                exec "$(dirname "$0")/julia" "$@"
+                """,
+            )
+        end
+        chmod(shim, 0o755)
         return bindir
     end
 
@@ -370,6 +402,39 @@
         end
     end
 
+    @testset "stub fails closed when EXPECT config-from unset" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            script = joinpath(repo, "scripts", "dogfood.sh")
+            cmd = `bash $script $_BASE_REF $out human,json`
+            stdout = IOBuffer()
+            stderr = IOBuffer()
+            proc = withenv(
+                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                "DOGFOOD_STUB_EXPECT_DIFF" => _merge_base(repo),
+                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => nothing,
+                "HOME" => nothing,
+                "GIT_CONFIG_GLOBAL" => nothing,
+                "GIT_CONFIG_NOSYSTEM" => nothing,
+            ) do
+                return run(
+                    ignorestatus(
+                        pipeline(setenv(cmd; dir = repo); stdout, stderr),
+                    ),
+                    wait = true,
+                )
+            end
+            combined = String(take!(stdout)) * String(take!(stderr))
+            @test proc.exitcode == 125
+            @test occursin("DOGFOOD_STUB_EXPECT_CONFIG_FROM unset", combined)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
     @testset "stub fails closed when EXPECT diff unset" begin
         repo = _two_commit_repo()
         bindir = _install_fake_julia_bin()
@@ -560,6 +625,206 @@
             @test occursin("1.13.4", meta["julia_version_raw"])
         finally
             rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "empty FORMATS two-arg exits 125" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        try
+            proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                formats = "",
+            )
+            @test proc.exitcode == 125
+            @test occursin("FORMATS is empty", stderr)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "empty FORMATS three-arg exits 125 before mkdir side effects" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        victim = joinpath(repo, "scripts", "FORMATS_VICTIM_DIR")
+        try
+            proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = victim,
+                formats = "",
+            )
+            @test proc.exitcode == 125
+            @test occursin("FORMATS is empty", stderr)
+            @test !isdir(victim)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "too many arguments exits 125" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            script = joinpath(repo, "scripts", "dogfood.sh")
+            cmd = `bash $script $_BASE_REF $out human,json extra-arg`
+            stderr = IOBuffer()
+            proc = withenv(
+                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                "HOME" => nothing,
+                "GIT_CONFIG_GLOBAL" => nothing,
+                "GIT_CONFIG_NOSYSTEM" => nothing,
+            ) do
+                run(
+                    ignorestatus(pipeline(setenv(cmd; dir = repo); stderr = stderr)),
+                    wait = true,
+                )
+            end
+            err = String(take!(stderr))
+            @test proc.exitcode == 125
+            @test occursin("too many arguments", err)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "duplicate FORMATS exits 125" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        try
+            proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                formats = "agent,agent",
+            )
+            @test proc.exitcode == 125
+            @test occursin("duplicate format", stderr)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "DOGFOOD_JULIA whitespace split passes channel to shim" begin
+        repo = _two_commit_repo()
+        bindir = _install_julia_shim_bin()
+        shim = joinpath(bindir, "dogfood-shim")
+        out = mktempdir()
+        argv_log = joinpath(out, "julia-argv.log")
+        try
+            proc, _stdout, _stderr, _out, _wt, meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                extra_env = [
+                    "DOGFOOD_JULIA" => "$shim +1.13",
+                    "DOGFOOD_JULIA_ASSERT_LOG" => argv_log,
+                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                ],
+            )
+            @test proc.exitcode == 0
+            @test meta !== nothing
+            @test meta["julia_command"] == "$shim +1.13"
+            logged = read(argv_log, String)
+            @test occursin("+1.13", logged)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "julia --version failure exits 125" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        try
+            proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                extra_env = ["STUB_FAIL_VERSION" => "1"],
+            )
+            @test proc.exitcode == 125
+            @test occursin("--version failed", stderr)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "DOGFOOD_JULIA newline exits 125" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        try
+            proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                extra_env = ["DOGFOOD_JULIA" => "julia\n+nope"],
+            )
+            @test proc.exitcode == 125
+            @test occursin("must not contain a newline", stderr)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "stub rejects check missing --diff" begin
+        bindir = _install_fake_julia_bin()
+        fake = joinpath(bindir, "julia")
+        try
+            stderr = IOBuffer()
+            proc = withenv(
+                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                "DOGFOOD_STUB_EXPECT_DIFF" => "abc",
+                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => "origin/main",
+            ) do
+                run(
+                    ignorestatus(
+                        pipeline(
+                            `$fake --startup-file=no -m AgentRuleLint check --config-from origin/main --format human`;
+                            stderr,
+                        ),
+                    ),
+                    wait = true,
+                )
+            end
+            err = String(take!(stderr))
+            @test proc.exitcode == 125
+            @test occursin("missing --diff", err)
+        finally
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "stub rejects check missing --config-from" begin
+        bindir = _install_fake_julia_bin()
+        fake = joinpath(bindir, "julia")
+        try
+            stderr = IOBuffer()
+            proc = withenv(
+                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                "DOGFOOD_STUB_EXPECT_DIFF" => "abc",
+                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => "origin/main",
+            ) do
+                run(
+                    ignorestatus(
+                        pipeline(
+                            `$fake --startup-file=no -m AgentRuleLint check --diff abc --format human`;
+                            stderr,
+                        ),
+                    ),
+                    wait = true,
+                )
+            end
+            err = String(take!(stderr))
+            @test proc.exitcode == 125
+            @test occursin("missing --config-from", err)
+        finally
             rm(bindir; force = true, recursive = true)
         end
     end

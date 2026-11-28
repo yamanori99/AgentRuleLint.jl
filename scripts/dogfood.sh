@@ -59,6 +59,7 @@ validate_formats_csv() {
   local -a tokens=()
   IFS=',' read -ra tokens <<< "${trimmed}"
   local t allowed found=0
+  declare -A _seen_fmt=()
   for t in "${tokens[@]}"; do
     t="${t#"${t%%[![:space:]]*}"}"
     t="${t%"${t##*[![:space:]]}"}"
@@ -72,6 +73,10 @@ validate_formats_csv() {
       fi
     done
     [[ "${allowed}" -eq 1 ]] || die_setup "unknown format in FORMATS: ${t} (allowed: human, json, agent)"
+    if [[ -n "${_seen_fmt[${t}]:-}" ]]; then
+      die_setup "duplicate format in FORMATS: ${t}"
+    fi
+    _seen_fmt["${t}"]=1
   done
   [[ "${found}" -eq 1 ]] || die_setup "FORMATS must include at least one allowed format"
 }
@@ -81,40 +86,9 @@ root="$(
 )"
 cd "$root"
 
-BASE_REF="${1:-origin/main}"
-OUTPUT_DIR_SUPPLIED=0
-if [[ -n "${3:-}" ]]; then
-  OUTPUT_DIR_SUPPLIED=1
-  OUTPUT_DIR="$2"
-  mkdir -p "${OUTPUT_DIR}"
-  FORMATS_CSV="$3"
-elif [[ -n "${2:-}" ]]; then
-  OUTPUT_DIR="$(mktemp -d)"
-  FORMATS_CSV="$2"
-else
-  OUTPUT_DIR="$(mktemp -d)"
-  FORMATS_CSV="human,json"
-fi
-
-DOGFOOD_JULIA_CMD=(julia)
-if [[ -n "${DOGFOOD_JULIA:-}" ]]; then
-  read -r -a DOGFOOD_JULIA_CMD <<< "${DOGFOOD_JULIA}"
-fi
-[[ ${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] || die_setup "DOGFOOD_JULIA is empty"
-if ! command -v "${DOGFOOD_JULIA_CMD[0]}" >/dev/null 2>&1; then
-  die_setup "julia command not found: ${DOGFOOD_JULIA_CMD[*]}"
-fi
-if ! julia_version_raw="$("${DOGFOOD_JULIA_CMD[@]}" --version 2>&1)"; then
-  die_setup "julia --version failed for: ${DOGFOOD_JULIA_CMD[*]}"
-fi
-julia_version="$(sed -n 's/^julia version \([^ ]*\).*/\1/p' <<< "${julia_version_raw}")"
-[[ -n "${julia_version}" ]] || die_setup "could not parse julia version from: ${julia_version_raw}"
-julia_command="${DOGFOOD_JULIA_CMD[*]}"
-
-validate_formats_csv "${FORMATS_CSV}"
-
 WORKTREE_PARENT=""
 LINTER_WT=""
+OUTPUT_DIR=""
 
 # shellcheck disable=SC2154
 trap '
@@ -136,6 +110,55 @@ trap '
     exit "${ec}"
   fi
 ' EXIT
+
+if [[ $# -gt 3 ]]; then
+  die_setup "too many arguments (expected at most 3: BASE_REF [OUTPUT_DIR [FORMATS]])"
+fi
+
+BASE_REF="${1:-origin/main}"
+OUTPUT_DIR_SUPPLIED=0
+FORMATS_CSV="human,json"
+
+case $# in
+  0 | 1)
+    ;;
+  2)
+    FORMATS_CSV="$2"
+    ;;
+  3)
+    OUTPUT_DIR_SUPPLIED=1
+    OUTPUT_DIR="$2"
+    FORMATS_CSV="$3"
+    ;;
+esac
+
+validate_formats_csv "${FORMATS_CSV}"
+
+DOGFOOD_JULIA_CMD=(julia)
+if [[ -n "${DOGFOOD_JULIA:-}" ]]; then
+  if [[ "${DOGFOOD_JULIA}" == *$'\n'* || "${DOGFOOD_JULIA}" == *$'\r'* ]]; then
+    die_setup "DOGFOOD_JULIA must not contain a newline"
+  fi
+  read -r -a DOGFOOD_JULIA_CMD <<< "${DOGFOOD_JULIA}"
+fi
+[[ ${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] || die_setup "DOGFOOD_JULIA is empty"
+if ! command -v "${DOGFOOD_JULIA_CMD[0]}" >/dev/null 2>&1; then
+  die_setup "julia command not found: ${DOGFOOD_JULIA_CMD[*]}"
+fi
+if ! julia_version_raw="$("${DOGFOOD_JULIA_CMD[@]}" --version 2>&1)"; then
+  die_setup "julia --version failed for: ${DOGFOOD_JULIA_CMD[*]}"
+fi
+julia_version="$(sed -n 's/^julia version \([^ ]*\).*/\1/p' <<< "${julia_version_raw}")"
+[[ -n "${julia_version}" ]] || die_setup "could not parse julia version from: ${julia_version_raw}"
+julia_command="${DOGFOOD_JULIA_CMD[*]}"
+
+if [[ -z "${OUTPUT_DIR}" ]]; then
+  OUTPUT_DIR="$(mktemp -d)"
+fi
+
+if [[ "${OUTPUT_DIR_SUPPLIED}" -eq 1 ]]; then
+  mkdir -p "${OUTPUT_DIR}"
+fi
 
 refuse_existing_output_artifacts() {
   local name
