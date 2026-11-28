@@ -3,7 +3,7 @@
 # 42 = named testset failed (mutation detected)
 # any other code = crash (load/syntax/unexpected)
 
-const _DETECT = 42
+include(joinpath(@__DIR__, "..", "mutation_lib.jl"))
 
 _strip_ansi(s::AbstractString) = replace(s, r"\e\[[0-9;]*m" => "")
 
@@ -25,18 +25,6 @@ function _testset_failed_in_log(log::AbstractString, testset::AbstractString)
         m !== nothing && return true
     end
     return false
-end
-
-function _julia_project_cmd(project::AbstractString, args::AbstractString...)
-    return Cmd(
-        [
-            Base.julia_cmd().exec...,
-            "--compiled-modules=no",
-            "--startup-file=no",
-            "--project=$(project)",
-            args...,
-        ],
-    )
 end
 
 function _run_manifest_sync_tests(root::AbstractString)
@@ -72,7 +60,7 @@ function main()
     testset = ARGS[2]
     log = _run_manifest_sync_tests(root)
     _log_has_load_or_syntax_error(log) && exit(1)
-    _testset_failed_in_log(log, testset) && exit(_DETECT)
+    _testset_failed_in_log(log, testset) && exit(_MUTATION_VERIFY_DETECTED_EXIT)
     return exit(0)
 end
 
