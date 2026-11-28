@@ -101,12 +101,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - id: files
-        run: echo "list=$(./.github/jetls-check.sh --print-files)" >> "$GITHUB_OUTPUT"
+      - name: CI Julia baseline
+        id: julia-ci
+        run: |
+          set -euo pipefail
+          ver="$(tr -d '[:space:]' < .github/julia-ci-version)"
+          if [[ ! "${ver}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            echo "jetls job: invalid .github/julia-ci-version: ${ver:-<empty>}" >&2
+            exit 1
+          fi
+          echo "version=${ver}" >> "${GITHUB_OUTPUT}"
 
       - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
         with:
-          version: "1.13"
+          version: ${{ steps.julia-ci.outputs.version }}
 
       - name: Log runner CPU
         id: runner
@@ -147,7 +155,6 @@ jobs:
 
       - uses: ./.github/actions/jetls-check # zizmor: ignore[self-repository]
         with:
-          files: ${{ steps.files.outputs.list }}
           depot-cache-exact: ${{ steps.jetls-depot-cache.outputs.cache-hit == 'true' }}
 
       - name: Save JETLS depot cache
