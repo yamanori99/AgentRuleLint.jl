@@ -49,7 +49,7 @@
                 continue
             end
             if occursin(r"\$\{#ALLOWED_FORMATS\[@\]\}", line) ||
-               occursin(r"\$\{ALLOWED_FORMATS\[@\]\}", line)
+                    occursin(r"\$\{ALLOWED_FORMATS\[@\]\}", line)
                 continue
             end
             error(
