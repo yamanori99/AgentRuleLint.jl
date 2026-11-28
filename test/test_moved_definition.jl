@@ -1,10 +1,10 @@
 @testset "moved-definition" begin
-    ver = string(pkgversion(AgentRuleLint))
+    ver = agentrulelint_version_pin()
     root = abspath(joinpath(@__DIR__, ".."))
 
     function moved_def_cfg(level::String = "deny"; preset_only::Bool = false)
         base = """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$(ver)\"
         presets = [\"moved-definition\"]
         """
         preset_only && return base
@@ -135,7 +135,7 @@
             write(
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
                 """
-                agentrulelint_version = \"=$(ver)\"
+                agentrulelint_version = \"$(ver)\"
 
                 [rules.moved-definition]
                 level = \"deny\"
@@ -611,7 +611,7 @@
             (
                 "function f(x::T) where {T}\n    return x\nend",
                 "function f(x::U) where {U}\n    return x\nend",
-            ),
+            ),  # where type params: prebind is not revert-probed; α-binding already aligns T/U
         ]
         for (a, b) in pairs
             @test _fingerprint_pair(a, b) |> x -> x[1] == x[2]
@@ -633,22 +633,24 @@
                 orig = replace(orig, needle => replacement; count = 1)
             end
             write(path, orig)
-            cmd = Cmd([
-                Base.julia_cmd().exec...,
-                "--startup-file=no",
-                "--compiled-modules=no",
-                "--project=$(tmp)",
-                "-e",
-                """
-                using AgentRuleLint
-                fp(s) = begin
-                    t = AgentRuleLint.parse_source(s)
-                    d = AgentRuleLint.collect_toplevel_definitions(t, AgentRuleLint.normalize_source(s))
-                    AgentRuleLint.definition_fingerprint(d[1])
-                end
-                exit(fp($(repr(src_a))) == fp($(repr(src_b))) ? 1 : 0)
-                """,
-            ])
+            cmd = Cmd(
+                [
+                    Base.julia_cmd().exec...,
+                    "--startup-file=no",
+                    "--compiled-modules=no",
+                    "--project=$(tmp)",
+                    "-e",
+                    """
+                    using AgentRuleLint
+                    fp(s) = begin
+                        t = AgentRuleLint.parse_source(s)
+                        d = AgentRuleLint.collect_toplevel_definitions(t, AgentRuleLint.normalize_source(s))
+                        AgentRuleLint.definition_fingerprint(d[1])
+                    end
+                    exit(fp($(repr(src_a))) == fp($(repr(src_b))) ? 1 : 0)
+                    """,
+                ],
+            )
             proc = run(ignorestatus(cmd))
             proc.exitcode == 0
         finally
@@ -781,7 +783,7 @@
             write(
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
                 """
-                agentrulelint_version = \"=$(ver)\"
+                agentrulelint_version = \"$(ver)\"
                 """,
             )
             mkpath(joinpath(dir, "src"))

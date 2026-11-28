@@ -14,9 +14,10 @@ run_source_mutation(;
         using Test
         const FORBIDDEN = "MUT_DIFF_POLICY_LIT"
         function cfg(level)
-            ver = string(pkgversion(AgentRuleLint))
+            pkg = AgentRuleLint.AGENTRULELINT_VERSION
+            ver = string(pkg.major, ".", pkg.minor)
             return \"\"\"
-            agentrulelint_version = \\\"=\$(ver)\\\"
+            agentrulelint_version = \\\"\$(ver)\\\"
 
             [[project_rules]]
             id = \\\"mut-policy\\\"

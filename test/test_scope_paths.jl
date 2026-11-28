@@ -4,9 +4,9 @@ SCOPE_RULE = "scope-paths"
     scope_root = dirname(@__DIR__)
 
     function minimal_cfg()
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         return """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$(ver)\"
         """
     end
 

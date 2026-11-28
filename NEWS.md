@@ -15,6 +15,13 @@ level is `warn` when only the preset is set.
 presets = ["moved-definition"]
 ```
 
+### **[CI-breaking]** `agentrulelint_version` pin is `"MAJOR.MINOR"`
+
+The config pin must be `"MAJOR.MINOR"` (for example `"0.1"`), meaning any patch release
+in that minor series. The old `"=X.Y.Z"` spelling is rejected with a message naming the
+accepted form. Other forms (patch-only strings, prefixes, ranges, and non-strings) are
+`ConfigError` (exit 2).
+
 ### **[CI-breaking]** `check --diff` loads policy from the diff base by default
 
 Under `--diff`, AgentRuleLint loads `.AgentRuleLint.jl.toml` from the same git ref

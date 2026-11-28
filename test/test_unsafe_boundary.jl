@@ -39,11 +39,11 @@
     end
 
     function _minimal_config_with_unsafe(extra::AbstractString = "")
-        v = string(pkgversion(AgentRuleLint))
+        v = agentrulelint_version_pin()
         globs = occursin("allow_globs", extra) ? "" : "allow_globs = []\n"
         mods = occursin("allow_modules", extra) ? "" : "allow_modules = []\n"
         return """
-        agentrulelint_version = \"=$(v)\"
+        agentrulelint_version = \"$(v)\"
         default_format = \"human\"
         [rules.expect-audit]
         level = \"forbid\"
@@ -55,11 +55,11 @@
     end
 
     function _minimal_config_with_unsafe_strict(extra::AbstractString = "")
-        v = string(pkgversion(AgentRuleLint))
+        v = agentrulelint_version_pin()
         globs = occursin("allow_globs", extra) ? "" : "allow_globs = []\n"
         mods = occursin("allow_modules", extra) ? "" : "allow_modules = []\n"
         return """
-        agentrulelint_version = \"=$(v)\"
+        agentrulelint_version = \"$(v)\"
         default_format = \"human\"
         presets = [\"unsafe-boundary/strict\"]
         [rules.expect-audit]
@@ -183,11 +183,11 @@
         root = mktempdir()
         try
             cp(repo_root, root; force = true)
-            v = string(pkgversion(AgentRuleLint))
+            v = agentrulelint_version_pin()
             write(
                 joinpath(root, ".AgentRuleLint.jl.toml"),
                 """
-                agentrulelint_version = \"=$(v)\"
+                agentrulelint_version = \"$(v)\"
                 default_format = \"human\"
                 presets = [\"unsafe-boundary/strict\"]
                 [rules.expect-audit]
@@ -209,11 +209,11 @@
     @testset "strict rule table without preset is ConfigError" begin
         root = mktempdir()
         try
-            v = string(pkgversion(AgentRuleLint))
+            v = agentrulelint_version_pin()
             write(
                 joinpath(root, ".AgentRuleLint.jl.toml"),
                 """
-                agentrulelint_version = \"=$(v)\"
+                agentrulelint_version = \"$(v)\"
                 default_format = \"human\"
                 [rules.expect-audit]
                 level = \"forbid\"
@@ -406,9 +406,9 @@
                         rule_id = strict ? AgentRuleLint.UNSAFE_BOUNDARY_STRICT_PRESET_ID :
                             "unsafe-boundary"
                         strict_config = if strict
-                            v = string(pkgversion(AgentRuleLint))
+                            v = agentrulelint_version_pin()
                             """
-                            agentrulelint_version = \"=$(v)\"
+                            agentrulelint_version = \"$(v)\"
                             default_format = \"human\"
                             presets = [\"unsafe-boundary/strict\"]
                             [rules.expect-audit]

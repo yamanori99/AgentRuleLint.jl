@@ -16,7 +16,8 @@ function _moved_definition_detector_body()
         run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
         run_git_cmd(dir, "config", "user.email", "mut@test"; cwd = dir)
         run_git_cmd(dir, "config", "user.name", "mut"; cwd = dir)
-        ver = string(pkgversion(AgentRuleLint))
+        v = AgentRuleLint.AGENTRULELINT_VERSION
+        ver = "$(v.major).$(v.minor)"
         mkpath(joinpath(dir, "src"))
         write(
             joinpath(dir, "src", "from.jl"),
@@ -31,7 +32,7 @@ function _moved_definition_detector_body()
         write(
             joinpath(dir, ".AgentRuleLint.jl.toml"),
             """
-            agentrulelint_version = \"=$(ver)\"
+            agentrulelint_version = \"$(ver)\"
             presets = [\"moved-definition\"]
 
             [rules.moved-definition]

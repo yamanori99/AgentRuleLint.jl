@@ -26,10 +26,11 @@ end
 
 function render_init_config()::String
     ver = AGENTRULELINT_VERSION
+    pin = "$(ver.major).$(ver.minor)"
     return string(
         CONFIG_FILE_HEADER,
         """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$pin\"
 
         [rules.protected-paths]
         level = \"forbid\"
@@ -143,8 +144,38 @@ end
 
 function _parse_version_pin(raw::AbstractString)
     s = strip(raw)
-    startswith(s, "=") && return VersionNumber(s[2:end])
-    return VersionNumber(s)
+    if isempty(s)
+        throw(
+            ConfigError(
+                "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got empty value",
+            ),
+        )
+    end
+    if startswith(s, "=")
+        throw(
+            ConfigError(
+                "agentrulelint_version \"=X.Y.Z\" is no longer accepted; write \"MAJOR.MINOR\" (for example \"0.1\")",
+            ),
+        )
+    end
+    m = match(r"^(\d+)\.(\d+)$", s)
+    if m !== nothing
+        major_s = m[1]::AbstractString
+        minor_s = m[2]::AbstractString
+        return VersionNumber(parse(Int, major_s), parse(Int, minor_s), 0)
+    end
+    if occursin(r"^\d+\.\d+\.\d+", s)
+        throw(
+            ConfigError(
+                "agentrulelint_version only checks major.minor; write \"MAJOR.MINOR\" (for example \"0.1\") instead of a patch version",
+            ),
+        )
+    end
+    throw(
+        ConfigError(
+            "agentrulelint_version must be \"MAJOR.MINOR\" (for example \"0.1\"); got invalid value $(repr(s))",
+        ),
+    )
 end
 
 function validate_agentrulelint_version!(toml_version::VersionNumber, pkg::VersionNumber)
