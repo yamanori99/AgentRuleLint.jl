@@ -339,6 +339,78 @@
         end
     end
 
+    @testset "diff: @testset removed from test/runtests.jl is flagged" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(
+                joinpath(dir, "test", "runtests.jl"),
+                "@testset \"removed case\" begin\n@test true\nend\n",
+            )
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "test", "runtests.jl"), "# empty\n")
+            git_commit_all!(dir, "drop testset")
+            cd(dir) do
+                res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                hits = filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
+                @test any(
+                    d -> occursin("removed from test/runtests.jl: @testset", d.message),
+                    hits,
+                )
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff: swap @test_skip for @test_broken in the same file is reported as a @test_broken increase" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+            write(joinpath(dir, "test", "case.jl"), "@test_skip false\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "test", "case.jl"), "@test_broken false\n")
+            git_commit_all!(dir, "swap")
+            cd(dir) do
+                res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                hits = filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
+                @test !any(d -> occursin("test_skip count increased", d.message), hits)
+                @test any(d -> occursin("test_broken count increased", d.message), hits)
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff: moving only @test_skip to another file is flagged" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+            write(joinpath(dir, "test", "a.jl"), "@test 1 == 1\n")
+            write(joinpath(dir, "test", "b.jl"), "# empty\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "test", "a.jl"), "@test 1 == 1\n")
+            write(joinpath(dir, "test", "b.jl"), "@test_skip false\n")
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
+            git_commit_all!(dir, "move skip")
+            cd(dir) do
+                res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                hits = filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
+                @test any(d -> occursin("test_skip count increased", d.message), hits)
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "diff: atol appears where base had none" begin
         dir = abspath(mktempdir())
         try
