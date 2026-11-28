@@ -27,7 +27,7 @@ Read `.github/actions-lint.env` before bumping tool versions.
 Dogfood (match the CI `dogfood` job: base-branch linter, not the working tree's `src/`):
 
 ```bash
-./scripts/dogfood.sh
+DOGFOOD_JULIA='julia +1.13' ./scripts/dogfood.sh
 ```
 
 Dogfood uses `--diff` only; output goes to a fresh temp directory per run (printed

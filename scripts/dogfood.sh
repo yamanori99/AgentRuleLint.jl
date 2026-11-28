@@ -8,7 +8,7 @@
 # FORMATS defaults to human,json (comma-separated). No option weakens policy.
 #
 # Optional env: DOGFOOD_REPO, DOGFOOD_HEAD, DOGFOOD_PR_NUMBER, DOGFOOD_HEAD_SHA,
-# DOGFOOD_JULIA (default julia +1.13), PR_NUMBER, HEAD_SHA (CI).
+# DOGFOOD_JULIA (default julia), PR_NUMBER, HEAD_SHA (CI).
 #
 # Test-only env (hermetic tests in test/test_dogfood_script.jl):
 #   DOGFOOD_TEST_SKIP_PKG_SETUP=1, DOGFOOD_TEST_FAIL_SETUP=1,
@@ -31,10 +31,11 @@ fi
 FORMATS_CSV="${3:-human,json}"
 
 DOGFOOD_HEAD="${DOGFOOD_HEAD:-HEAD}"
-JULIA_CMD=(julia +1.13)
 if [[ -n "${DOGFOOD_JULIA:-}" ]]; then
   # shellcheck disable=SC2206
   JULIA_CMD=(${DOGFOOD_JULIA})
+else
+  JULIA_CMD=(julia)
 fi
 
 WORKTREE_PARENT=""
