@@ -365,7 +365,7 @@
         end
     end
 
-    @testset "diff: swap @test_skip for @test_broken in the same file is not flagged" begin
+    @testset "diff: swap @test_skip for @test_broken in the same file is reported as a @test_broken increase" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
