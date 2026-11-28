@@ -1,7 +1,7 @@
 @testset "mutation harness shard" begin
     include(joinpath(@__DIR__, "mutation", "run_all_lib.jl"))
 
-    function assert_mutation_partition(scripts::Vector{String}, n::Int)
+    function assert_mutation_partition(scripts::Vector{String}, n::Int; check_load_balance::Bool = false)
         collected = String[]
         sizes = Int[]
         for i in 1:n
@@ -13,18 +13,16 @@
         @test length(unique(collected)) == length(scripts)
         @test isempty(setdiff(scripts, collected))
         @test isempty(setdiff(collected, scripts))
-        if !isempty(sizes)
-            @test maximum(sizes) - minimum(sizes) <= 1
-        end
+        loads = Int[]
         for i in 1:n
             shard = select_mutation_shard(scripts, i, n)
-            prev_idx = 0
-            for s in shard
-                idx = findfirst(==(s), scripts)
-                @test idx !== nothing
-                @test idx > prev_idx
-                prev_idx = idx
-            end
+            isempty(shard) && continue
+            push!(loads, sum(shard_item_weight, shard))
+        end
+        if check_load_balance && length(loads) >= 2
+            mx, mn = maximum(loads), minimum(loads)
+            @test mn > 0
+            @test mx <= mn + max(1, mn ÷ 5)
         end
     end
 
@@ -38,7 +36,7 @@
     full = discover_mutation_scripts()
     @test !isempty(full)
     for n in 1:4
-        assert_mutation_partition(full, n)
+        assert_mutation_partition(full, n; check_load_balance = true)
     end
 
     withenv("AGENTRULELINT_MUTATION_SHARD" => nothing) do

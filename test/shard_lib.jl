@@ -1,4 +1,6 @@
-# Shared i/N shard parse and round-robin selection (Pkg.test + mutation runner).
+# Shared i/N shard parse and cost-balanced selection (Pkg.test + mutation runner).
+
+Base.include(@__MODULE__, joinpath(@__DIR__, "shard_assignment.jl"))
 
 const AGENTRULELINT_MUTATION_SHARD_ENV = "AGENTRULELINT_MUTATION_SHARD"
 
@@ -23,7 +25,7 @@ function parse_mutation_shard()
 end
 
 function select_mutation_shard(items::AbstractVector, i::Int, n::Int)
-    return [s for (k, s) in enumerate(items) if (k - 1) % n == i - 1]
+    return select_balanced_shard(items, i, n)
 end
 
 function apply_mutation_shard(items::Vector{String})

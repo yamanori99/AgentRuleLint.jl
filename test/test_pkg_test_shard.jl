@@ -6,7 +6,7 @@
         @test !isdefined(probe, :detector_disabled)
     end
 
-    function assert_pkg_test_partition(names::Vector{String}, n::Int)
+    function assert_pkg_test_partition(names::Vector{String}, n::Int; check_load_balance::Bool = false)
         collected = String[]
         sizes = Int[]
         for i in 1:n
@@ -18,18 +18,16 @@
         @test length(unique(collected)) == length(names)
         @test isempty(setdiff(names, collected))
         @test isempty(setdiff(collected, names))
-        if !isempty(sizes)
-            @test maximum(sizes) - minimum(sizes) <= 1
-        end
+        loads = Int[]
         for i in 1:n
             shard = select_mutation_shard(names, i, n)
-            prev_idx = 0
-            for s in shard
-                idx = findfirst(==(s), names)
-                @test idx !== nothing
-                @test idx > prev_idx
-                prev_idx = idx
-            end
+            isempty(shard) && continue
+            push!(loads, sum(shard_item_weight, shard))
+        end
+        if check_load_balance && length(loads) >= 2
+            mx, mn = maximum(loads), minimum(loads)
+            @test mn > 0
+            @test mx <= mn + max(1, mn ÷ 5)
         end
     end
 
@@ -37,7 +35,7 @@
     @test !isempty(full)
     @test full == sort(full)
     for n in 1:4
-        assert_pkg_test_partition(full, n)
+        assert_pkg_test_partition(full, n; check_load_balance = (n >= 3))
     end
 
     withenv("AGENTRULELINT_TEST_SHARD" => nothing) do
@@ -54,8 +52,7 @@
         @test parse_test_shard() == (2, 3)
         sel = select_mutation_shard(full, 2, 3)
         n = 3
-        lo, hi = length(full) ÷ n, length(full) ÷ n + 1
-        @test length(sel) in (lo, hi)
+        @test !isempty(sel)
         for other in 1:n
             other == 2 && continue
             @test isempty(intersect(sel, select_mutation_shard(full, other, n)))
