@@ -6,7 +6,7 @@ const CONFIG_SCHEMA_ID =
     "https://github.com/yamanori99/AgentRuleLint.jl/schemas/config.schema.json"
 const JSON_SCHEMA_DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
-const CONFIG_SCHEMA_RULE_ID_PATTERN = raw"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+const CONFIG_SCHEMA_RULE_ID_PATTERN = KEBAB_ID.pattern
 const CONFIG_SCHEMA_VERSION_PIN_PATTERN = raw"^[0-9]+\.[0-9]+$"
 
 """Cross-field config rules enforced only by the loader; listed in `config_schema` description."""

@@ -61,6 +61,161 @@ function _config_schema_covers_level_enum!()
     return true
 end
 
+const _INTEGRITY_RULE_IDS = Set(
+    [
+        "analysis-incomplete",
+        "protected-paths",
+        "ceiling-ratchet",
+        "scope-paths",
+    ]
+)
+
+struct _ConfigSchemaKeySite
+    path::Vector{String}
+    key::String
+    prop_schema::Dict{String, Any}
+end
+
+function _schema_properties(node::Dict)
+    return get(node, "properties", nothing)
+end
+
+function _collect_config_schema_key_sites!(
+        sites::Vector{_ConfigSchemaKeySite},
+        node::Dict,
+        path::Vector{String},
+    )
+    props = _schema_properties(node)
+    props === nothing && return
+    for (key, sub) in props
+        k = String(key)
+        push!(sites, _ConfigSchemaKeySite(copy(path), k, sub))
+        if _schema_properties(sub) !== nothing
+            _collect_config_schema_key_sites!(sites, sub, vcat(path, [k]))
+        end
+        items = get(sub, "items", nothing)
+        items isa Dict || continue
+        item_props = _schema_properties(items)
+        item_props === nothing && continue
+        for (ik, iv) in item_props
+            push!(sites, _ConfigSchemaKeySite(vcat(path, [k, "[]"]), String(ik), iv))
+        end
+    end
+    return nothing
+end
+
+function _schema_at_path(root::Dict, path::Vector{String})
+    node = root
+    for p in path
+        node = node["properties"][p]
+    end
+    return node
+end
+
+function _array_items_schema(root::Dict, path::Vector{String})
+    length(path) >= 1 && path[end] == "[]" || return nothing
+    parent = _schema_at_path(root, path[1:(end - 1)])
+    items = get(parent, "items", nothing)
+    return items isa Dict ? items : nothing
+end
+
+function _minimal_schema_example_value(schema::Dict{String, Any})
+    haskey(schema, "enum") && return schema["enum"][1]
+    if haskey(schema, "pattern")
+        pat = String(schema["pattern"])
+        pat == AgentRuleLint.CONFIG_SCHEMA_RULE_ID_PATTERN && return "schema-key"
+        pat == AgentRuleLint.CONFIG_SCHEMA_VERSION_PIN_PATTERN && return _agentrulelint_version_pin()
+        return "x"
+    end
+    t = get(schema, "type", nothing)
+    t == "integer" && return 1
+    t == "boolean" && return false
+    t == "string" && return "x"
+    t == "object" && return Dict{String, Any}()
+    if t == "array"
+        items = get(schema, "items", Dict{String, Any}())
+        if get(items, "type", "") == "string"
+            haskey(items, "enum") && return [items["enum"][1]]
+            return String[]
+        end
+        item_props = _schema_properties(items)
+        item_props === nothing && return []
+        req = get(items, "required", String[])
+        d = Dict{String, Any}()
+        for rk in req
+            d[rk] = _minimal_schema_example_value(item_props[rk])
+        end
+        return [d]
+    end
+    error("unhandled schema fragment for minimal value: $schema")
+end
+
+function _apply_config_schema_site!(raw::Dict{String, Any}, site::_ConfigSchemaKeySite, items_schema::Union{Dict, Nothing})
+    value = _minimal_schema_example_value(site.prop_schema)
+    isempty(site.path) && return (raw[site.key] = value)
+    site.path[1] == "rules" || error("unexpected schema site path $(site.path)")
+    rules = get!(raw, "rules", Dict{String, Any}())
+    rid = site.path[2]
+    rt = get!(rules, rid, Dict{String, Any}())
+    rid == "shell-safety/process-pattern" && (raw["presets"] = ["shell-safety"])
+    rid == "unsafe-boundary/strict" && (raw["presets"] = ["unsafe-boundary/strict"])
+    rid in _INTEGRITY_RULE_IDS && (rt["level"] = "forbid")
+    if !(rid in _INTEGRITY_RULE_IDS) &&
+            !haskey(rt, "level") &&
+            !(length(site.path) == 2 && site.key == "level")
+        rt["level"] = "deny"
+    end
+    if length(site.path) == 2
+        rt[site.key] = value
+        rid in _INTEGRITY_RULE_IDS && (rt["level"] = "forbid")
+        return nothing
+    end
+    site.path[3] == "paths" && site.path[4] == "[]" || error("unexpected rules path depth $(site.path)")
+    paths = get!(rt, "paths", Vector{Dict{String, Any}}())
+    isempty(paths) && push!(paths, Dict{String, Any}())
+    entry = paths[1]
+    items_schema !== nothing || error("missing paths[] items schema")
+    for rk in get(items_schema, "required", String[])
+        rk == site.key && continue
+        haskey(entry, rk) && continue
+        entry[rk] = _minimal_schema_example_value(items_schema["properties"][rk])
+    end
+    entry[site.key] = value
+    rid in _INTEGRITY_RULE_IDS && (rt["level"] = "forbid")
+    return nothing
+end
+
+function _apply_project_rules_site!(raw::Dict{String, Any}, site::_ConfigSchemaKeySite, items_schema::Dict)
+    value = _minimal_schema_example_value(site.prop_schema)
+    entries = get!(raw, "project_rules", Vector{Dict{String, Any}}())
+    isempty(entries) && push!(entries, Dict{String, Any}())
+    entry = entries[1]
+    for rk in get(items_schema, "required", String[])
+        rk == site.key && continue
+        haskey(entry, rk) && continue
+        entry[rk] = _minimal_schema_example_value(items_schema["properties"][rk])
+    end
+    entry[site.key] = value
+    return nothing
+end
+
+function _build_loader_dict_for_site(root::Dict, site::_ConfigSchemaKeySite)
+    raw = Dict{String, Any}("agentrulelint_version" => _agentrulelint_version_pin())
+    isempty(site.path) && return (raw[site.key] = _minimal_schema_example_value(site.prop_schema); raw)
+    if site.path == ["project_rules", "[]"]
+        items = _array_items_schema(root, site.path)
+        items === nothing && error("missing project_rules items schema")
+        _apply_project_rules_site!(raw, site, items)
+        return raw
+    end
+    if site.path[1] == "rules"
+        items = _array_items_schema(root, site.path)
+        _apply_config_schema_site!(raw, site, items)
+        return raw
+    end
+    error("unhandled config schema site path $(site.path) key $(site.key)")
+end
+
 const _LOADER_ONLY_REJECT_CASES = Tuple{String, String, String}[
     (
         "integrity rule level below forbid",
@@ -353,71 +508,21 @@ end
         _validate_config_toml!("agentrulelint_version = \"$pin\"\n", cfg_validator)
     end
 
-    @testset "every schema key accepted by loader" begin
-        for entry in AgentRuleLint.TOP_LEVEL_CONFIG_TABLE
-            entry.key == "agentrulelint_version" && continue
-            entry.key == "project_rules" && continue
-            extra = if entry.key == "default_format"
-                "default_format = \"human\"\n"
-            elseif entry.key == "exit_severity"
-                "exit_severity = \"warn\"\n"
-            elseif entry.key == "max_hits_per_rule"
-                "max_hits_per_rule = 3\n"
-            elseif entry.key == "presets"
-                "presets = [\"shell-safety\"]\n"
-            else
-                ""
-            end
-            load = joinpath(ROOT, ".AgentRuleLint.jl.toml")
-            raw = AgentRuleLint.load_toml_string(cfg(extra), "fixture")
-            @test AgentRuleLint.policy_from_dict(raw, load) isa AgentRuleLint.PolicyBundle
-        end
-        raw = AgentRuleLint.load_toml_string(
-            cfg(
-                """
-                [[project_rules]]
-                id = \"schema-key\"
-                level = \"warn\"
-                paths = [\"a.jl\"]
-                forbid_literals = [\"x\"]
-                intent = \"i\"
-                do_not = \"d\"
-                """,
-            ),
-            "fixture",
-        )
-        @test AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml")) isa
-            AgentRuleLint.PolicyBundle
-        for (id, extras) in AgentRuleLint.RULE_EXTRA_CONFIG_TABLE
-            for extra in extras
-                frag = if extra.key == "on_allow_rule"
-                    "[rules.$id]\nlevel = \"forbid\"\non_allow_rule = \"warn\"\n"
-                elseif extra.key == "warn_counts_as_handling"
-                    "[rules.$id]\nlevel = \"deny\"\nwarn_counts_as_handling = false\n"
-                elseif extra.key == "allow_modules"
-                    "[rules.$id]\nlevel = \"deny\"\nallow_modules = []\n"
-                elseif extra.key == "allow_globs"
-                    "[rules.$id]\nlevel = \"deny\"\nallow_globs = []\n"
-                elseif extra.key == "project_toml_policy"
-                    "[rules.$id]\nlevel = \"forbid\"\nproject_toml_policy = \"semantic\"\n"
-                elseif extra.key == "paths"
-                    """
-                    [rules.$id]
-                    level = \"forbid\"
-                    [[rules.$id.paths]]
-                    glob = \"a\"
-                    reason = \"r\"
-                    on = [\"added\"]
-                    """
-                else
-                    error("unhandled extra key $(extra.key)")
-                end
-                raw = AgentRuleLint.load_toml_string(cfg(frag), "fixture")
-                @test AgentRuleLint.policy_from_dict(
-                    raw,
-                    joinpath(ROOT, ".AgentRuleLint.jl.toml"),
-                ) isa AgentRuleLint.PolicyBundle
-            end
+    @testset "rule id schema pattern matches loader KEBAB_ID" begin
+        @test AgentRuleLint.CONFIG_SCHEMA_RULE_ID_PATTERN == AgentRuleLint.KEBAB_ID.pattern
+    end
+
+    @testset "every schema property key accepted by loader (generated from schema)" begin
+        root = full_cfg
+        sites = _ConfigSchemaKeySite[]
+        _collect_config_schema_key_sites!(sites, root, String[])
+        @test length(sites) >= length(AgentRuleLint.TOP_LEVEL_CONFIG_TABLE) + 10
+        cfg_path = joinpath(ROOT, ".AgentRuleLint.jl.toml")
+        for site in sites
+            site.key == "agentrulelint_version" && continue
+            length(site.path) == 1 && site.path[1] == "rules" && continue
+            raw = _build_loader_dict_for_site(root, site)
+            @test AgentRuleLint.policy_from_dict(raw, cfg_path) isa AgentRuleLint.PolicyBundle
         end
     end
 
