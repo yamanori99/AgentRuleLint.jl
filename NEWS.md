@@ -4,6 +4,17 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Preset `moved-definition` (opt-in, `--diff`)
+
+Enable with `presets = ["moved-definition"]`. Under `--diff`, reports `function`,
+`const`, and `macro` definitions removed on the base side that reappear on the head
+side with the same alpha-renamed syntax tree when the name or path differs. Default
+level is `warn` when only the preset is set.
+
+```toml
+presets = ["moved-definition"]
+```
+
 ### `protected-paths` optional `on` change-type filter
 
 Each `[rules.protected-paths].paths[]` entry may set `on = ["added", …]` to report only

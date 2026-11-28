@@ -1,10 +1,14 @@
 @testset "moved-definition" begin
     ver = string(pkgversion(AgentRuleLint))
+    root = abspath(joinpath(@__DIR__, ".."))
 
-    function moved_def_cfg(level::String = "deny")
-        return """
+    function moved_def_cfg(level::String = "deny"; preset_only::Bool = false)
+        base = """
         agentrulelint_version = \"=$(ver)\"
         presets = [\"moved-definition\"]
+        """
+        preset_only && return base
+        return base * """
 
         [rules.moved-definition]
         level = \"$level\"
@@ -17,22 +21,112 @@
     end
     """
 
-    @testset "identifier-normalized fingerprint is deterministic" begin
-        src_a = "function foo(a)\n    return a + 1\nend"
-        src_b = "function bar(b)\n    return b + 1\nend"
+    function _fingerprint_pair(src_a::String, src_b::String)
         tree_a = AgentRuleLint.parse_source(src_a)
         tree_b = AgentRuleLint.parse_source(src_b)
         da = AgentRuleLint.collect_toplevel_definitions(tree_a, AgentRuleLint.normalize_source(src_a))
         db = AgentRuleLint.collect_toplevel_definitions(tree_b, AgentRuleLint.normalize_source(src_b))
         @test length(da) == 1
         @test length(db) == 1
-        fp_a = AgentRuleLint.definition_fingerprint(da[1])
-        fp_b = AgentRuleLint.definition_fingerprint(db[1])
+        return AgentRuleLint.definition_fingerprint(da[1]), AgentRuleLint.definition_fingerprint(db[1])
+    end
+
+    @testset "alpha fingerprint: rename-only functions match" begin
+        fp_a, fp_b = _fingerprint_pair(
+            "function foo(a)\n    return a + 1\nend",
+            "function bar(b)\n    return b + 1\nend",
+        )
         @test fp_a == fp_b
-        src_c = "function baz(c)\n    return c + 2\nend"
-        tree_c = AgentRuleLint.parse_source(src_c)
-        dc = AgentRuleLint.collect_toplevel_definitions(tree_c, AgentRuleLint.normalize_source(src_c))
-        @test AgentRuleLint.definition_fingerprint(dc[1]) != fp_a
+        fp_c = _fingerprint_pair(
+            "function baz(c)\n    return c + 2\nend",
+            "function baz(c)\n    return c + 2\nend",
+        )[1]
+        @test fp_c != fp_a
+    end
+
+    @testset "alpha fingerprint false positives: free names and const names differ" begin
+        fp_sin, fp_cos = _fingerprint_pair(
+            "function f(x)\n    return sin(x)\nend",
+            "function f(x)\n    return cos(x)\nend",
+        )
+        @test fp_sin != fp_cos
+
+        fp_f, fp_g = _fingerprint_pair(
+            "function f(x, y)\n    return x\nend",
+            "function g(x, y)\n    return y\nend",
+        )
+        @test fp_f != fp_g
+
+        fp_i, fp_s = _fingerprint_pair(
+            "function f(x::Int)\n    return x\nend",
+            "function f(x::String)\n    return x\nend",
+        )
+        @test fp_i != fp_s
+
+        fp_foo, fp_bar = _fingerprint_pair("const FOO = 1", "const BAR = 1")
+        @test fp_foo != fp_bar
+    end
+
+    @testset "method overloads stay distinct" begin
+        src = """
+        function duo(x)
+            return x
+        end
+        function duo(y::Int)
+            return y
+        end
+        """
+        tree = AgentRuleLint.parse_source(src)
+        defs = AgentRuleLint.collect_toplevel_definitions(tree, AgentRuleLint.normalize_source(src))
+        @test length(defs) == 2
+        @test defs[1].name == "duo" && defs[2].name == "duo"
+        @test AgentRuleLint.definition_fingerprint(defs[1]) != AgentRuleLint.definition_fingerprint(defs[2])
+    end
+
+    @testset "corpus fixtures are exercised" begin
+        observed = read(joinpath(root, "test/corpus/moved_definition_observed_json_helper.jl"), String)
+        similar = read(joinpath(root, "test/corpus/moved_definition_similar_body.jl"), String)
+        fp_obs, fp_alt = _fingerprint_pair(
+            observed,
+            """
+            function _report_json_str(x)
+                return JSON.json(x)
+            end
+            """,
+        )
+        @test fp_obs == fp_alt
+        fp_sim = _fingerprint_pair(similar, similar)[1]
+        @test fp_sim != fp_obs
+    end
+
+    @testset "module and testset definitions are collected" begin
+        mod_src = """
+        module M
+        function wrapped(x)
+            return x
+        end
+        end
+        """
+        mod_defs = AgentRuleLint.collect_toplevel_definitions(
+            AgentRuleLint.parse_source(mod_src),
+            AgentRuleLint.normalize_source(mod_src),
+        )
+        @test length(mod_defs) == 1
+        @test mod_defs[1].name == "wrapped"
+
+        ts_src = """
+        @testset "box" begin
+            function in_ts(x)
+                return x
+            end
+        end
+        """
+        ts_defs = AgentRuleLint.collect_toplevel_definitions(
+            AgentRuleLint.parse_source(ts_src),
+            AgentRuleLint.normalize_source(ts_src),
+        )
+        @test length(ts_defs) == 1
+        @test ts_defs[1].name == "in_ts"
     end
 
     @testset "config without preset is fail-closed" begin
@@ -48,6 +142,40 @@
                 """,
             )
             @test_throws AgentRuleLint.ConfigError AgentRuleLint.load_policy(dir)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "preset only enables rule at default warn level" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg(; preset_only = true))
+            mkpath(joinpath(dir, "src"))
+            write(joinpath(dir, "src", "json.jl"), _HELPER_BODY)
+            mkpath(joinpath(dir, "src", "format"))
+            write(joinpath(dir, "src", "format", "report.jl"), "# empty\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "src", "json.jl"), "# removed\n")
+            write(
+                joinpath(dir, "src", "format", "report.jl"),
+                """
+                function _report_json_str(x)
+                    return JSON.json(x)
+                end
+                """,
+            )
+            git_commit_all!(dir, "move")
+            res = cd(dir) do
+                AgentRuleLint.check(dir; diff_base = "HEAD^1")
+            end
+            hits = filter(
+                d -> d.rule_id == "moved-definition",
+                AgentRuleLint.active_violations(res.violations),
+            )
+            @test length(hits) == 1
+            @test hits[1].level == AgentRuleLint.Level.WARN
         finally
             rm(dir, recursive = true, force = true)
         end
@@ -154,7 +282,7 @@
         end
     end
 
-    @testset "false positive: in-file rename only" begin
+    @testset "same-file rename is reported" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
@@ -178,6 +306,50 @@
                 """,
             )
             git_commit_all!(dir, "rename")
+            res = cd(dir) do
+                AgentRuleLint.check(dir; diff_base = "HEAD^1")
+            end
+            hits = filter(
+                d -> d.rule_id == "moved-definition",
+                AgentRuleLint.active_violations(res.violations),
+            )
+            @test length(hits) == 1
+            @test occursin("same file, renamed", hits[1].message)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "editing one overload does not treat the other as moved" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg())
+            mkpath(joinpath(dir, "src"))
+            write(
+                joinpath(dir, "src", "mix.jl"),
+                """
+                function pair(x)
+                    return x
+                end
+                function pair(y::Int)
+                    return y
+                end
+                """,
+            )
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "src", "mix.jl"),
+                """
+                function pair(x)
+                    return x
+                end
+                function pair(y::Int)
+                    return y + 1
+                end
+                """,
+            )
+            git_commit_all!(dir, "tweak")
             res = cd(dir) do
                 AgentRuleLint.check(dir; diff_base = "HEAD^1")
             end

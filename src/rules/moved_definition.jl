@@ -1,9 +1,9 @@
-# Opt-in preset `moved-definition`: cross-file definition relocation under --diff.
+# Opt-in preset `moved-definition`: definition relocation under --diff.
 
 const _MOVED_DEFINITION_EXPLAIN_ANCHOR = """
-Under `--diff`, compares top-level `function`, `const`, and `macro` definitions removed
-on the base side with definitions added on the head side. A hit means the identifier-normalized
-syntax tree of the whole definition matches, the paths differ, and the name may differ.
+Under `--diff`, compares `function`, `const`, and `macro` definitions removed on the base
+side with definitions added on the head side. A hit means the alpha-renamed syntax tree
+of the whole definition matches and the definition name or path differs.
 """
 
 const _MOVED_DEFINITION_EXPLAIN_CONFIG = """
@@ -12,15 +12,16 @@ Opt-in via `presets = ["moved-definition"]` in `$CONFIG_FILENAME`.
 """
 
 const _MOVED_DEFINITION_EXPLAIN_DETAIL = """
-Identifiers normalized: in a deterministic preorder walk of the definition statement,
-every JuliaSyntax `Identifier` and `macro_name` leaf becomes the fixed token `§ID§`;
-other leaves keep trimmed source text; internal nodes record their JuliaSyntax kind;
-trivia is omitted. Two definitions match only when those fingerprints are identical
-(heuristic near-matches do not count).
+Alpha-renaming: function and macro names, parameters, and locally bound identifiers
+(`local`, assignment, `let`, `for`) map to `§αN§` by first binding occurrence in the
+definition statement; `const` binding names stay literal; callees, types, and other
+free names keep trimmed source text. Trivia is omitted from fingerprints.
 
-In-file rename with the same path is not reported (legitimate refactor).
-Cross-file reappearance after deletion is reported; when the deleted definition was
-under a protected path (per `protected-paths` policy), the message says so.
+Scanned sites: file top level, `module` bodies, and `@testset` blocks. `struct` / `mutable struct`
+definitions are not compared (known limit).
+
+Cross-file and in-file reappearances after deletion are reported. When the deleted
+definition was under a protected path (per `protected-paths` policy), the message says so.
 """
 
 function moved_definition_explain_extra()
@@ -35,7 +36,7 @@ const MOVED_DEFINITION_RULE_DEF = RuleDef(
     MOVED_DEFINITION_RULE,
     Origin.PRESET,
     Level.WARN,
-    "Flag top-level definitions removed in a diff that reappear elsewhere with the same normalized body.",
+    "Flag definitions removed in a diff that reappear elsewhere with the same normalized body.",
     "Move helper implementations to another file or rename them to hide deletions from review.",
     Dict{Symbol, String}(),
     "moved_definition.jl",
@@ -51,7 +52,7 @@ function _moved_definition_docs(policy::PolicyBundle)
     spec = get(policy.rules, MOVED_DEFINITION_RULE, nothing)
     intent = isempty(cfg.intent) ? MOVED_DEFINITION_RULE_DEF.intent : cfg.intent
     do_not = isempty(cfg.do_not) ? MOVED_DEFINITION_RULE_DEF.do_not : cfg.do_not
-    level = spec === nothing ? MOVED_DEFINITION_RULE_DEF.default_level : spec.level
+    level = spec === nothing ? cfg.level : spec.level
     eff = _effective_rule_level(policy, level)
     return intent, do_not, eff
 end
@@ -63,26 +64,38 @@ function _defs_from_source(text::AbstractString, path::AbstractString)
     return defs, src
 end
 
+function _definition_unchanged(
+        base_defs::Vector{ToplevelDefinition},
+        head_defs::Vector{ToplevelDefinition},
+        d::ToplevelDefinition,
+    )
+    fp = definition_fingerprint(d)
+    for h in head_defs
+        h.name == d.name && definition_fingerprint(h) == fp && return true
+    end
+    return false
+end
+
+function _definition_newly_added(
+        base_defs::Vector{ToplevelDefinition},
+        head_defs::Vector{ToplevelDefinition},
+        d::ToplevelDefinition,
+    )
+    fp = definition_fingerprint(d)
+    for b in base_defs
+        b.name == d.name && definition_fingerprint(b) == fp && return false
+    end
+    return true
+end
+
 function _diff_definition_pools(base_defs::Vector{ToplevelDefinition}, head_defs::Vector{ToplevelDefinition})
-    base_by_name = Dict(d.name => d for d in base_defs)
-    head_by_name = Dict(d.name => d for d in head_defs)
     removed = ToplevelDefinition[]
     added = ToplevelDefinition[]
     for d in base_defs
-        h = get(head_by_name, d.name, nothing)
-        fp_d = definition_fingerprint(d)
-        fp_h = h === nothing ? "" : definition_fingerprint(h)
-        if h === nothing || fp_d != fp_h
-            push!(removed, d)
-        end
+        _definition_unchanged(base_defs, head_defs, d) || push!(removed, d)
     end
     for d in head_defs
-        b = get(base_by_name, d.name, nothing)
-        fp_d = definition_fingerprint(d)
-        fp_b = b === nothing ? "" : definition_fingerprint(b)
-        if b === nothing || fp_d != fp_b
-            push!(added, d)
-        end
+        _definition_newly_added(base_defs, head_defs, d) && push!(added, d)
     end
     return removed, added
 end
@@ -98,9 +111,16 @@ function _moved_definition_jl_paths(path_events::Vector{DiffPathEvent})
     return sort!(collect(out))
 end
 
-function _moved_definition_message(deleted_path::String, deleted_name::String, added::ToplevelDefinition, protected_deleted::Bool)
+function _moved_definition_message(
+        deleted_path::String,
+        deleted_name::String,
+        added_path::String,
+        added_name::String,
+        protected_deleted::Bool,
+    )
     core =
-        "definition `$deleted_name` removed from $deleted_path reappears as `$(added.name)` with the same normalized syntax tree"
+        "definition `$deleted_name` removed from $deleted_path reappears as `$added_name` with the same normalized syntax tree"
+    deleted_path == added_path && deleted_name != added_name && (core *= " (same file, renamed)")
     protected_deleted && (core *= " (deleted side was a protected path)")
     return core
 end
@@ -112,8 +132,6 @@ function enforce_moved_definitions(
     )
     cfg = policy.moved_definition
     !cfg.active && return Violation[]
-    spec = get(policy.rules, MOVED_DEFINITION_RULE, nothing)
-    spec === nothing && return Violation[]
     intent, do_not, eff = _moved_definition_docs(policy)
     eff == Level.ALLOW && return Violation[]
 
@@ -153,12 +171,11 @@ function enforce_moved_definitions(
         cands = get(removed_by_fp, fp, nothing)
         cands === nothing && continue
         for (del_path, deleted) in cands
-            del_path == add_path && continue
             key = (add_path, added.byte_start)
             key in reported && continue
             push!(reported, key)
             protected, _ = classify_protected_path(del_path, policy)
-            msg = _moved_definition_message(del_path, deleted.name, added, protected)
+            msg = _moved_definition_message(del_path, deleted.name, add_path, added.name, protected)
             _push_builtin_violation!(
                 diags,
                 MOVED_DEFINITION_RULE,
