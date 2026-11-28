@@ -13,12 +13,11 @@ end
 
 mutable struct _FingerprintCtx
     scope::Dict{String, String}
-    counter::Ref{Int}
+    counter::Int
     in_const_root::Bool
 end
 
-_FingerprintCtx(in_const_root::Bool) =
-    _FingerprintCtx(Dict{String, String}(), Ref(0), in_const_root)
+_FingerprintCtx(in_const_root::Bool) = _FingerprintCtx(Dict{String, String}(), 0, in_const_root)
 
 function _syntax_kind_name(node::GreenNode)
     return string(syntax_kind(node))
@@ -168,33 +167,26 @@ function _alpha_placeholder(counter::Int)
     return _ALPHA_PLACEHOLDER_PREFIX * string(counter) * "§"
 end
 
-function _bind_alpha!(scope::Dict{String, String}, counter::Ref{Int}, name::AbstractString)
+function _bind_alpha!(ctx::_FingerprintCtx, name::AbstractString)
     name = String(name)
-    haskey(scope, name) && return scope[name]
-    counter[] += 1
-    ph = _alpha_placeholder(counter[])
-    scope[name] = ph
+    haskey(ctx.scope, name) && return ctx.scope[name]
+    ctx.counter += 1
+    ph = _alpha_placeholder(ctx.counter)
+    ctx.scope[name] = ph
     return ph
 end
 
-function _id_fingerprint_text(
-        name::String,
-        role::Symbol,
-        scope::Dict{String, String},
-        counter::Ref{Int},
-    )
+function _id_fingerprint_text(name::String, role::Symbol, ctx::_FingerprintCtx)
     role == :literal && return name
-    role == :bind && return _bind_alpha!(scope, counter, name)
-    return get(scope, name, name)
+    role == :bind && return _bind_alpha!(ctx, name)
+    return get(ctx.scope, name, name)
 end
 
 function _resolve_identifier_role(
         parent::Union{GreenNode, Nothing},
         parent_pos::Int,
         gparent::Union{GreenNode, Nothing},
-        gparent_pos::Int,
         child::GreenNode,
-        child_pos::Int,
         region::Symbol,
         in_const::Bool,
     )
@@ -250,15 +242,14 @@ function _fingerprint_emit_identifier!(
         parent::Union{GreenNode, Nothing},
         parent_pos::Int,
         gparent::Union{GreenNode, Nothing},
-        gparent_pos::Int,
         region::Symbol,
         in_const::Bool,
     )
     k = syntax_kind(node)
     k == KIdentifier || k == KMacroName || return nothing
     name = String(strip(_node_text(src, pos, node)))
-    role = _resolve_identifier_role(parent, parent_pos, gparent, gparent_pos, node, pos, region, in_const)
-    text = _id_fingerprint_text(name, role, ctx.scope, ctx.counter)
+    role = _resolve_identifier_role(parent, parent_pos, gparent, node, region, in_const)
+    text = _id_fingerprint_text(name, role, ctx)
     push!(parts, string(k))
     push!(parts, text)
     return nothing
@@ -277,7 +268,6 @@ function definition_normalized_fingerprint(node::GreenNode, src::AbstractString,
         nothing,
         0,
         nothing,
-        0,
         syntax_kind(node) in (KFunction, KMacro) ? :header : :body,
         ctx.in_const_root,
     )
@@ -293,7 +283,6 @@ function _definition_fingerprint_walk!(
         parent::Union{GreenNode, Nothing},
         parent_pos::Int,
         gparent::Union{GreenNode, Nothing},
-        gparent_pos::Int,
         region::Symbol,
         in_const::Bool,
     )
@@ -308,7 +297,6 @@ function _definition_fingerprint_walk!(
             parent,
             parent_pos,
             gparent,
-            gparent_pos,
             region,
             in_const,
         )
@@ -335,7 +323,6 @@ function _definition_fingerprint_walk!(
                     node,
                     pos,
                     parent,
-                    parent_pos,
                     :body,
                     child_in_const,
                 )
@@ -349,7 +336,6 @@ function _definition_fingerprint_walk!(
                     node,
                     pos,
                     parent,
-                    parent_pos,
                     :header,
                     child_in_const,
                 )
@@ -367,7 +353,7 @@ function _definition_fingerprint_walk!(
                 syntax_is_trivia(cc) && continue
                 if syntax_kind(cc) == KIdentifier
                     name = String(strip(_node_text(src, cpp, cc)))
-                    ph = _id_fingerprint_text(name, :bind, ctx.scope, ctx.counter)
+                    ph = _id_fingerprint_text(name, :bind, ctx)
                     push!(parts, string(syntax_kind(cc)))
                     push!(parts, ph)
                 else
@@ -380,7 +366,6 @@ function _definition_fingerprint_walk!(
                         c,
                         cp,
                         node,
-                        pos,
                         child_region,
                         child_in_const,
                     )
@@ -396,7 +381,6 @@ function _definition_fingerprint_walk!(
                 node,
                 pos,
                 parent,
-                parent_pos,
                 child_region,
                 child_in_const,
             )
