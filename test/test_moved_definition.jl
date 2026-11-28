@@ -397,6 +397,226 @@
         end
     end
 
+    function _moved_diff_hits!(dir::String)
+        res = cd(dir) do
+            AgentRuleLint.check(dir; diff_base = "HEAD^1")
+        end
+        return filter(
+            d -> d.rule_id == "moved-definition",
+            AgentRuleLint.active_violations(res.violations),
+        )
+    end
+
+    @testset "fingerprint: interface literals must not match" begin
+        for (a, b) in (
+                (
+                    read(joinpath(root, "test/corpus/moved_definition_fp_field_access.jl"), String),
+                    """
+                    function b(p)
+                        return cs.p
+                    end
+                    """,
+                ),
+                (
+                    read(joinpath(root, "test/corpus/moved_definition_fp_call_kwarg.jl"), String),
+                    """
+                    function h(x)
+                        return g(; p = 1)
+                    end
+                    """,
+                ),
+                (
+                    read(joinpath(root, "test/corpus/moved_definition_fp_named_tuple.jl"), String),
+                    """
+                    function f()
+                        return (p = 1,)
+                    end
+                    """,
+                ),
+                (
+                    read(joinpath(root, "test/corpus/moved_definition_fp_qualified_callee.jl"), String),
+                    """
+                    function f(bar)
+                        return Base.bar(bar)
+                    end
+                    """,
+                ),
+                (
+                    read(joinpath(root, "test/corpus/moved_definition_fp_signature_kwarg.jl"), String),
+                    """
+                    function f(x; other = true)
+                        return x
+                    end
+                    """,
+                ),
+                (
+                    read(joinpath(root, "test/corpus/moved_definition_fp_global_name.jl"), String),
+                    """
+                    function f()
+                        global G2 = 1
+                        return G2
+                    end
+                    """,
+                ),
+            )
+            fp_a, fp_b = _fingerprint_pair(a, b)
+            @test fp_a != fp_b
+        end
+    end
+
+    @testset "diff: interface literal shapes produce 0 moved-definition hits" begin
+        scenarios = [
+            (
+                "field access",
+                "src/a.jl",
+                read(joinpath(root, "test/corpus/moved_definition_fp_field_access.jl"), String),
+                "src/b.jl",
+                """
+                function b(p)
+                    return cs.p
+                end
+                """,
+            ),
+            (
+                "call keyword",
+                "src/a.jl",
+                read(joinpath(root, "test/corpus/moved_definition_fp_call_kwarg.jl"), String),
+                "src/b.jl",
+                """
+                function h(x)
+                    return g(; p = 1)
+                end
+                """,
+            ),
+            (
+                "signature keyword",
+                "src/a.jl",
+                read(joinpath(root, "test/corpus/moved_definition_fp_signature_kwarg.jl"), String),
+                "src/b.jl",
+                """
+                function f(x; other = true)
+                    return x
+                end
+                """,
+            ),
+        ]
+        for (_, path_a, body_a, path_b, body_b) in scenarios
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg())
+                mkpath(joinpath(dir, "src"))
+                write(joinpath(dir, path_a), body_a)
+                write(joinpath(dir, path_b), "# placeholder\n")
+                git_commit_all!(dir, "base")
+                write(joinpath(dir, path_a), "# removed\n")
+                write(joinpath(dir, path_b), body_b)
+                git_commit_all!(dir, "head")
+                @test isempty(_moved_diff_hits!(dir))
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "binding sites rename consistently" begin
+        pairs = [
+            (
+                "function f(xs)\n    for u in xs\n        return u\n    end\nend",
+                "function f(xs)\n    for v in xs\n        return v\n    end\nend",
+            ),
+            (
+                "function f(xs)\n    return map(x -> x, xs)\nend",
+                "function f(xs)\n    return map(y -> y, xs)\nend",
+            ),
+            (
+                "function f(p)\n    open(p, \"w\") do io\n        return io\n    end\nend",
+                "function f(p)\n    open(p, \"w\") do h\n        return h\n    end\nend",
+            ),
+            (
+                "function f()\n    try\n    catch err\n        return err\n    end\nend",
+                "function f()\n    try\n    catch e\n        return e\n    end\nend",
+            ),
+            (
+                "function f(a)\n    u, v = a\n    return u\nend",
+                "function f(a)\n    x, y = a\n    return x\nend",
+            ),
+            (
+                "function f(xs)\n    return [x for x in xs]\nend",
+                "function f(xs)\n    return [y for y in xs]\nend",
+            ),
+            (
+                "function foo(x::T) where T\n    return x\nend",
+                "function bar(x::T) where T\n    return x\nend",
+            ),
+        ]
+        for (a, b) in pairs
+            @test _fingerprint_pair(a, b) |> x -> x[1] == x[2]
+        end
+    end
+
+    @testset "known limit: renamed const is not matched on diff" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg())
+            mkpath(joinpath(dir, "src"))
+            write(joinpath(dir, "src", "c.jl"), "const FOO = 1\n")
+            write(joinpath(dir, "src", "d.jl"), "# pad\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "src", "c.jl"), "# gone\n")
+            write(joinpath(dir, "src", "d.jl"), "const BAR = 1\n")
+            git_commit_all!(dir, "head")
+            @test isempty(_moved_diff_hits!(dir))
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "overload moves across files while sibling overload stays" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg())
+            mkpath(joinpath(dir, "src"))
+            write(
+                joinpath(dir, "src", "a.jl"),
+                """
+                function foo(x::String)
+                    return x
+                end
+                function foo(x::Int)
+                    return x
+                end
+                """,
+            )
+            write(joinpath(dir, "src", "b.jl"), "# pad\n")
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "src", "a.jl"),
+                """
+                function foo(x::String)
+                    return x
+                end
+                """,
+            )
+            write(
+                joinpath(dir, "src", "b.jl"),
+                """
+                function foo(x::Int)
+                    return x
+                end
+                """,
+            )
+            git_commit_all!(dir, "head")
+            hits = _moved_diff_hits!(dir)
+            @test length(hits) == 1
+            @test occursin("foo", hits[1].message)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "preset inactive: no hits" begin
         dir = abspath(mktempdir())
         try

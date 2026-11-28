@@ -11,17 +11,55 @@ struct ToplevelDefinition
     byte_end::Int
 end
 
+mutable struct _FingerprintCtx
+    scope::Dict{String, String}
+    counter::Ref{Int}
+    in_const_root::Bool
+end
+
+_FingerprintCtx(in_const_root::Bool) =
+    _FingerprintCtx(Dict{String, String}(), Ref(0), in_const_root)
+
+function _syntax_kind_name(node::GreenNode)
+    return string(syntax_kind(node))
+end
+
+function _child_nontrivia_index(parent::GreenNode, parent_pos::Int, child::GreenNode)
+    idx = 0
+    for (c, _) in _child_positions(parent, parent_pos)[1]
+        syntax_is_trivia(c) && continue
+        idx += 1
+        c === child && return idx
+    end
+    return 0
+end
+
+function _def_fingerprint_call_callee_ident(node::GreenNode, src::AbstractString, pos::Int)
+    syntax_kind(node) == KCall || return ""
+    for (cc, cpp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(cc) && continue
+        if syntax_kind(cc) == KIdentifier || syntax_kind(cc) == KMacroName
+            return String(strip(_node_text(src, cpp, cc)))
+        end
+        break
+    end
+    return ""
+end
+
 function _definition_stmt_callee_name(node::GreenNode, src::AbstractString, pos::Int)
     for (c, cp) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
-        syntax_kind(c) == KCall || continue
-        kids, _ = _child_positions(c, cp)
-        for (cc, cpp) in kids
-            syntax_is_trivia(cc) && continue
-            if syntax_is_leaf(cc) || syntax_kind(cc) == KIdentifier
-                return strip(_node_text(src, cpp, cc))
+        k = syntax_kind(c)
+        if k == KCall
+            n = _def_fingerprint_call_callee_ident(c, src, cp)
+            n != "" && return n
+        elseif _syntax_kind_name(c) == "where"
+            for (wc, wcp) in _child_positions(c, cp)[1]
+                syntax_is_trivia(wc) && continue
+                syntax_kind(wc) == KCall || continue
+                n = _def_fingerprint_call_callee_ident(wc, src, wcp)
+                n != "" && return n
             end
-            break
         end
     end
     return ""
@@ -139,142 +177,111 @@ function _bind_alpha!(scope::Dict{String, String}, counter::Ref{Int}, name::Abst
     return ph
 end
 
-function _bind_signature_param!(scope::Dict{String, String}, counter::Ref{Int}, node::GreenNode, src::AbstractString, pos::Int)
-    k = syntax_kind(node)
-    if k == KIdentifier || k == KMacroName
-        _bind_alpha!(scope, counter, strip(_node_text(src, pos, node)))
-        return nothing
-    end
-    # `x::Int` or `x::Int = 1`
-    if string(k) == "::"
-        for (c, cp) in _child_positions(node, pos)[1]
-            syntax_is_trivia(c) && continue
-            syntax_kind(c) == KIdentifier && _bind_alpha!(scope, counter, strip(_node_text(src, cp, c)))
-            break
-        end
-        return nothing
-    end
-    if k == KAssign
-        for (c, cp) in _child_positions(node, pos)[1]
-            syntax_is_trivia(c) && continue
-            syntax_kind(c) == KIdentifier && _bind_alpha!(scope, counter, strip(_node_text(src, cp, c)))
-            break
-        end
-        return nothing
-    end
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_is_trivia(c) && continue
-        _bind_signature_param!(scope, counter, c, src, cp)
-    end
-    return nothing
-end
-
-function _bind_function_macro_header!(scope::Dict{String, String}, counter::Ref{Int}, node::GreenNode, src::AbstractString, pos::Int)
-    k = syntax_kind(node)
-    k == KFunction || k == KMacro || return nothing
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_is_trivia(c) && continue
-        if syntax_kind(c) == KCall
-            seen_callee = false
-            for (cc, cpp) in _child_positions(c, cp)[1]
-                syntax_is_trivia(cc) && continue
-                if !seen_callee
-                    if syntax_kind(cc) == KIdentifier || syntax_kind(cc) == KMacroName
-                        _bind_alpha!(scope, counter, strip(_node_text(src, cpp, cc)))
-                    end
-                    seen_callee = true
-                    continue
-                end
-                syntax_kind(cc) == KParameters && break
-                syntax_kind(cc) == KBlock && break
-                _bind_signature_param!(scope, counter, cc, src, cpp)
-            end
-            break
-        end
-    end
-    return nothing
-end
-
-function _bind_local_decl_id!(scope::Dict{String, String}, counter::Ref{Int}, node::GreenNode, src::AbstractString, pos::Int)
-    k = syntax_kind(node)
-    if k == KIdentifier || k == KMacroName
-        _bind_alpha!(scope, counter, strip(_node_text(src, pos, node)))
-        return nothing
-    end
-    if k == KAssign
-        for (c, cp) in _child_positions(node, pos)[1]
-            syntax_is_trivia(c) && continue
-            syntax_kind(c) == KIdentifier && _bind_alpha!(scope, counter, strip(_node_text(src, cp, c)))
-            break
-        end
-        return nothing
-    end
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_is_trivia(c) && continue
-        _bind_local_decl_id!(scope, counter, c, src, cp)
-    end
-    return nothing
-end
-
-function _maybe_bind_before_children!(
+function _id_fingerprint_text(
+        name::String,
+        role::Symbol,
         scope::Dict{String, String},
         counter::Ref{Int},
+    )
+    role == :literal && return name
+    role == :bind && return _bind_alpha!(scope, counter, name)
+    return get(scope, name, name)
+end
+
+function _resolve_identifier_role(
+        parent::Union{GreenNode, Nothing},
+        parent_pos::Int,
+        gparent::Union{GreenNode, Nothing},
+        gparent_pos::Int,
+        child::GreenNode,
+        child_pos::Int,
+        region::Symbol,
+        in_const::Bool,
+    )
+    parent === nothing && return :ref
+    pk = _syntax_kind_name(parent)
+    idx = _child_nontrivia_index(parent, parent_pos, child)
+    gk = gparent === nothing ? "" : _syntax_kind_name(gparent)
+
+    # Field / property name after `.` (e.g. `cs.path`).
+    pk == "." && idx == 2 && return :literal
+
+    # `catch err` binding.
+    pk == "catch" && syntax_kind(child) == KIdentifier && return :bind
+
+    # `for x in xs` / comprehension: `x` in `in` node.
+    pk == "in" && idx == 1 && return :bind
+    pk == "generator" && idx == 1 && return :bind
+
+    # Type parameters in `where {T}`.
+    pk == "braces" && gk == "where" && return :bind
+
+    # Destructuring `(u, v) = a`.
+    syntax_kind(parent) == KTuple && gk == "=" && return :bind
+
+    # Keyword / default names in signatures and at call sites stay literal.
+    if pk == "=" || syntax_kind(parent) == KAssign
+        idx == 1 || return :ref
+        gk == "parameters" && return :literal
+        gk == "global" && return :literal
+        syntax_kind(gparent) == KTuple && return :literal
+        gk == "call" && region == :header && return :literal
+        in_const && return :literal
+        return :bind
+    end
+
+    pk == "::" && idx == 1 && return :bind
+
+    # Function / macro header call: callee and positional parameters bind.
+    if region == :header && pk == "call"
+        idx == 1 && syntax_kind(child) == KIdentifier && return :bind
+        idx >= 2 && syntax_kind(child) == KIdentifier && return :bind
+    end
+
+    return :ref
+end
+
+function _fingerprint_emit_identifier!(
         node::GreenNode,
         src::AbstractString,
         pos::Int,
+        parts::Vector{String},
+        ctx::_FingerprintCtx,
+        parent::Union{GreenNode, Nothing},
+        parent_pos::Int,
+        gparent::Union{GreenNode, Nothing},
+        gparent_pos::Int,
+        region::Symbol,
         in_const::Bool,
     )
     k = syntax_kind(node)
-    if k == KFunction || k == KMacro
-        _bind_function_macro_header!(scope, counter, node, src, pos)
-    elseif k == KAssign && !in_const
-        for (c, cp) in _child_positions(node, pos)[1]
-            syntax_is_trivia(c) && continue
-            syntax_kind(c) == KIdentifier && _bind_alpha!(scope, counter, strip(_node_text(src, cp, c)))
-            break
-        end
-    elseif string(k) == "local" || string(k) == "let"
-        _bind_local_decl_id!(scope, counter, node, src, pos)
-    elseif string(k) == "for"
-        for (c, cp) in _child_positions(node, pos)[1]
-            syntax_is_trivia(c) && continue
-            syntax_kind(c) == KIdentifier && _bind_alpha!(scope, counter, strip(_node_text(src, cp, c)))
-            break
-        end
-    end
+    k == KIdentifier || k == KMacroName || return nothing
+    name = String(strip(_node_text(src, pos, node)))
+    role = _resolve_identifier_role(parent, parent_pos, gparent, gparent_pos, node, pos, region, in_const)
+    text = _id_fingerprint_text(name, role, ctx.scope, ctx.counter)
+    push!(parts, string(k))
+    push!(parts, text)
     return nothing
 end
 
-"""Deterministic fingerprint: preorder walk with alpha-renaming of bound names.
-
-Function and macro names, parameters, and locally bound identifiers (assignment,
-`local`, `let`, `for`) map to `§αN§` by first binding occurrence. `const` names
-stay literal. Callees, types, and other free names keep trimmed source text.
-"""
+"""Deterministic fingerprint: alpha-renaming at binding sites and value references only."""
 function definition_normalized_fingerprint(node::GreenNode, src::AbstractString, pos::Int)
-    scope = Dict{String, String}()
-    counter = Ref(0)
+    ctx = _FingerprintCtx(syntax_kind(node) == KConst)
     parts = String[]
-    root_const = syntax_kind(node) == KConst
-    _definition_fingerprint_walk!(node, src, pos, parts, scope, counter, root_const)
-    return join(parts, '\0')
-end
-
-function _definition_fingerprint_leaf_text(
-        node::GreenNode,
-        src::AbstractString,
-        pos::Int,
-        scope::Dict{String, String},
+    _definition_fingerprint_walk!(
+        node,
+        src,
+        pos,
+        parts,
+        ctx,
+        nothing,
+        0,
+        nothing,
+        0,
+        syntax_kind(node) in (KFunction, KMacro) ? :header : :body,
+        ctx.in_const_root,
     )
-    k = syntax_kind(node)
-    if k == KIdentifier || k == KMacroName
-        name = strip(_node_text(src, pos, node))
-        ph = get(scope, name, nothing)
-        ph !== nothing && return ph
-        return name
-    end
-    syntax_is_leaf(node) || return string(k)
-    return strip(_node_text(src, pos, node))
+    return join(parts, '\0')
 end
 
 function _definition_fingerprint_walk!(
@@ -282,20 +289,118 @@ function _definition_fingerprint_walk!(
         src::AbstractString,
         pos::Int,
         parts::Vector{String},
-        scope::Dict{String, String},
-        counter::Ref{Int},
+        ctx::_FingerprintCtx,
+        parent::Union{GreenNode, Nothing},
+        parent_pos::Int,
+        gparent::Union{GreenNode, Nothing},
+        gparent_pos::Int,
+        region::Symbol,
         in_const::Bool,
     )
-    _maybe_bind_before_children!(scope, counter, node, src, pos, in_const)
-    push!(parts, string(syntax_kind(node)))
+    k = syntax_kind(node)
+    if k == KIdentifier || k == KMacroName
+        return _fingerprint_emit_identifier!(
+            node,
+            src,
+            pos,
+            parts,
+            ctx,
+            parent,
+            parent_pos,
+            gparent,
+            gparent_pos,
+            region,
+            in_const,
+        )
+    end
+
+    push!(parts, string(k))
     if syntax_is_leaf(node)
-        push!(parts, _definition_fingerprint_leaf_text(node, src, pos, scope))
+        push!(parts, strip(_node_text(src, pos, node)))
         return nothing
     end
-    child_in_const = in_const || syntax_kind(node) == KConst
+
+    child_in_const = in_const || k == KConst
+    child_region = region
+    if k == KFunction || k == KMacro
+        for (c, cp) in _child_positions(node, pos)[1]
+            syntax_is_trivia(c) && continue
+            if syntax_kind(c) == KBlock
+                _definition_fingerprint_walk!(
+                    c,
+                    src,
+                    cp,
+                    parts,
+                    ctx,
+                    node,
+                    pos,
+                    parent,
+                    parent_pos,
+                    :body,
+                    child_in_const,
+                )
+            else
+                _definition_fingerprint_walk!(
+                    c,
+                    src,
+                    cp,
+                    parts,
+                    ctx,
+                    node,
+                    pos,
+                    parent,
+                    parent_pos,
+                    :header,
+                    child_in_const,
+                )
+            end
+        end
+        return nothing
+    end
+
+    pk = _syntax_kind_name(node)
+    bind_container = pk == "do" || pk == "->"
     for (c, cp) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
-        _definition_fingerprint_walk!(c, src, cp, parts, scope, counter, child_in_const)
+        if bind_container && syntax_kind(c) == KTuple
+            for (cc, cpp) in _child_positions(c, cp)[1]
+                syntax_is_trivia(cc) && continue
+                if syntax_kind(cc) == KIdentifier
+                    name = String(strip(_node_text(src, cpp, cc)))
+                    ph = _id_fingerprint_text(name, :bind, ctx.scope, ctx.counter)
+                    push!(parts, string(syntax_kind(cc)))
+                    push!(parts, ph)
+                else
+                    _definition_fingerprint_walk!(
+                        cc,
+                        src,
+                        cpp,
+                        parts,
+                        ctx,
+                        c,
+                        cp,
+                        node,
+                        pos,
+                        child_region,
+                        child_in_const,
+                    )
+                end
+            end
+        else
+            _definition_fingerprint_walk!(
+                c,
+                src,
+                cp,
+                parts,
+                ctx,
+                node,
+                pos,
+                parent,
+                parent_pos,
+                child_region,
+                child_in_const,
+            )
+        end
     end
     return nothing
 end

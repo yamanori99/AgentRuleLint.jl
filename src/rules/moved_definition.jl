@@ -12,13 +12,16 @@ Opt-in via `presets = ["moved-definition"]` in `$CONFIG_FILENAME`.
 """
 
 const _MOVED_DEFINITION_EXPLAIN_DETAIL = """
-Alpha-renaming: function and macro names, parameters, and locally bound identifiers
-(`local`, assignment, `let`, `for`) map to `§αN§` by first binding occurrence in the
-definition statement; `const` binding names stay literal; callees, types, and other
-free names keep trimmed source text. Trivia is omitted from fingerprints.
+Alpha-renaming applies only at binding sites and value references: parameters, locals,
+`for`/`catch`/`do`/`->` bindings, `where` type parameters, tuple destructure, and
+comprehension generators map to `§αN§`. Field names after `.`, keyword names in
+signatures and calls, NamedTuple field names, qualified callee names, and `global`
+names stay literal. `const` names stay literal (a renamed `const` is not matched).
+Callees, types, and other free names keep trimmed source text. One scope per
+definition (inner shadowing is not modeled). Trivia is omitted from fingerprints.
 
-Scanned sites: file top level, `module` bodies, and `@testset` blocks. `struct` / `mutable struct`
-definitions are not compared (known limit).
+Scanned sites: file top level, `module` bodies, and `@testset` blocks. `struct` /
+`mutable struct` definitions are not compared.
 
 Cross-file and in-file reappearances after deletion are reported. When the deleted
 definition was under a protected path (per `protected-paths` policy), the message says so.
@@ -44,6 +47,12 @@ const MOVED_DEFINITION_RULE_DEF = RuleDef(
     (
         "test/corpus/moved_definition_observed_json_helper.jl",
         "test/corpus/moved_definition_similar_body.jl",
+        "test/corpus/moved_definition_fp_field_access.jl",
+        "test/corpus/moved_definition_fp_call_kwarg.jl",
+        "test/corpus/moved_definition_fp_named_tuple.jl",
+        "test/corpus/moved_definition_fp_qualified_callee.jl",
+        "test/corpus/moved_definition_fp_signature_kwarg.jl",
+        "test/corpus/moved_definition_fp_global_name.jl",
     ),
 )
 
