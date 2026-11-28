@@ -59,30 +59,33 @@ validate_formats_csv() {
   local -a tokens=()
   IFS=',' read -ra tokens <<< "${trimmed}"
   local t allowed found=0
-  local -a _seen_fmt=()
+  # Space-padded string (not an array) for duplicate detection: safe under set -u on bash 3.2+.
+  local seen=" "
   local allowed_list="" f sep=""
   for f in "${ALLOWED_FORMATS[@]}"; do
     allowed_list+="${sep}${f}"
     sep=", "
   done
-  for t in "${tokens[@]}"; do
-    t="${t#"${t%%[![:space:]]*}"}"
-    t="${t%"${t##*[![:space:]]}"}"
-    [[ -n "${t}" ]] || die_setup "FORMATS contains an empty entry"
-    allowed=0
-    for f in "${ALLOWED_FORMATS[@]}"; do
-      if [[ "${t}" == "${f}" ]]; then
-        allowed=1
-        found=1
-        break
-      fi
+  if ((${#tokens[@]} > 0)); then
+    for t in "${tokens[@]}"; do
+      t="${t#"${t%%[![:space:]]*}"}"
+      t="${t%"${t##*[![:space:]]}"}"
+      [[ -n "${t}" ]] || die_setup "FORMATS contains an empty entry"
+      allowed=0
+      for f in "${ALLOWED_FORMATS[@]}"; do
+        if [[ "${t}" == "${f}" ]]; then
+          allowed=1
+          found=1
+          break
+        fi
+      done
+      [[ "${allowed}" -eq 1 ]] || die_setup "unknown format in FORMATS: ${t} (allowed: ${allowed_list})"
+      case "${seen}" in
+        *" ${t} "*) die_setup "duplicate format in FORMATS: ${t}" ;;
+      esac
+      seen="${seen}${t} "
     done
-    [[ "${allowed}" -eq 1 ]] || die_setup "unknown format in FORMATS: ${t} (allowed: ${allowed_list})"
-    for prev in "${_seen_fmt[@]}"; do
-      [[ "${t}" == "${prev}" ]] && die_setup "duplicate format in FORMATS: ${t}"
-    done
-    _seen_fmt+=("${t}")
-  done
+  fi
   [[ "${found}" -eq 1 ]] || die_setup "FORMATS must include at least one allowed format"
 }
 
@@ -174,6 +177,7 @@ refuse_existing_output_artifacts() {
   done
   IFS=',' read -ra _guard_fmts <<< "${FORMATS_CSV}"
   local fmt
+  if ((${#_guard_fmts[@]} > 0)); then
   for fmt in "${_guard_fmts[@]}"; do
     fmt="${fmt#"${fmt%%[![:space:]]*}"}"
     fmt="${fmt%"${fmt##*[![:space:]]}"}"
@@ -183,6 +187,7 @@ refuse_existing_output_artifacts() {
       die_setup "output directory already contains ${fmt}.log (refuse overwrite): ${OUTPUT_DIR}"
     fi
   done
+  fi
 }
 
 if [[ "${OUTPUT_DIR_SUPPLIED}" -eq 1 ]]; then
@@ -246,6 +251,7 @@ json_exit=$?
 
 extra_exit=0
 IFS=',' read -ra _all_fmts <<< "${FORMATS_CSV}"
+if ((${#_all_fmts[@]} > 0)); then
 for fmt in "${_all_fmts[@]}"; do
   fmt="${fmt#"${fmt%%[![:space:]]*}"}"
   fmt="${fmt%"${fmt##*[![:space:]]}"}"
@@ -257,6 +263,7 @@ for fmt in "${_all_fmts[@]}"; do
     extra_exit="${_xex}"
   fi
 done
+fi
 set -e
 
 if [[ "${human_exit}" -ne 0 ]]; then

@@ -3,7 +3,7 @@
     _STUB_LONG = "DOGFOOD_STUB_UNIQUE_$(repeat("x", 4096))"
     _BASE_REF = "base-tip"
 
-    function _dogfood_allowed_formats_from_shell(script::AbstractString)
+    function _dogfood_allowed_formats_definition_line(script::AbstractString)
         lines = split(read(script, String), '\n')
         hits = String[]
         for raw in lines
@@ -21,6 +21,11 @@
         end
         m = match(r"^ALLOWED_FORMATS=\((.*)\)\s*$", hits[1])
         m === nothing && error("scripts/dogfood.sh: malformed ALLOWED_FORMATS line: $(hits[1])")
+        return hits[1], m
+    end
+
+    function _dogfood_allowed_formats_from_shell(script::AbstractString)
+        _, m = _dogfood_allowed_formats_definition_line(script)
         inner = strip(String(m.captures[1]))
         tokens =
             isempty(inner) ? String[] :
@@ -28,21 +33,39 @@
         return tokens
     end
 
+    function _dogfood_allowed_formats_message_order(script::AbstractString)
+        _, m = _dogfood_allowed_formats_definition_line(script)
+        inner = strip(String(m.captures[1]))
+        return isempty(inner) ? String[] : String.(filter(!isempty, split(inner)))
+    end
+
     function _dogfood_forbid_extra_allowed_formats_assignments(script::AbstractString)
-        assign_re = r"ALLOWED_FORMATS\s*(\+?=|\[[^\]]+\]\s*=)"
+        def_count = 0
         for (lineno, raw) in enumerate(split(read(script, String), '\n'))
             line = strip(raw)
             occursin("ALLOWED_FORMATS", line) || continue
-            m = match(assign_re, line)
-            m === nothing && continue
-            if startswith(line, "ALLOWED_FORMATS=(")
+            if occursin(r"^ALLOWED_FORMATS=\(", line)
+                def_count += 1
+                continue
+            end
+            if occursin(r"\$\{#ALLOWED_FORMATS\[@\]\}", line) ||
+               occursin(r"\$\{ALLOWED_FORMATS\[@\]\}", line)
                 continue
             end
             error(
-                "scripts/dogfood.sh:$(lineno): forbidden ALLOWED_FORMATS assignment: $(line)",
+                "scripts/dogfood.sh:$(lineno): forbidden ALLOWED_FORMATS mention: $(line)",
             )
         end
+        def_count == 1 ||
+            error("scripts/dogfood.sh: expected exactly one ALLOWED_FORMATS=( definition, found $def_count")
         return nothing
+    end
+
+    @testset "duplicate FORMATS validation uses space-padded seen (bash 3.2-safe)" begin
+        text = read(_SOURCE_DOGFOOD, String)
+        @test occursin("case \"\${seen}\" in", text)
+        @test !occursin("for prev in \"\${_seen_fmt[@]}\"", text)
+        @test !occursin("_seen_fmt+=(", text)
     end
 
     @testset "ALLOWED_FORMATS in dogfood.sh matches OutputFormat wire names" begin
@@ -54,18 +77,6 @@
                 "!= OutputFormat wire names ($(join(julia_fmts, ", "))) " *
                 "(sorted lists compared element-wise; duplicates fail separately)",
         )
-    end
-
-    @testset "unknown-format error is built from ALLOWED_FORMATS array" begin
-        text = read(_SOURCE_DOGFOOD, String)
-        @test occursin("allowed: \${allowed_list}", text)
-        @test !occursin("(allowed: human, json, agent)", text)
-    end
-
-    @testset "duplicate FORMATS check avoids bash 4 associative arrays" begin
-        text = read(_SOURCE_DOGFOOD, String)
-        @test !occursin("declare -A _seen_fmt", text)
-        @test occursin("_seen_fmt+=(", text)
     end
 
     function _write_fake_julia!(path::AbstractString)
@@ -770,6 +781,28 @@
             )
             @test proc.exitcode == 125
             @test occursin("duplicate format", stderr)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "unknown FORMATS stderr lists definition-order allowed wire names" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        allowed_csv = join(
+            _dogfood_allowed_formats_message_order(_SOURCE_DOGFOOD),
+            ", ",
+        )
+        try
+            proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                formats = "bogusfmt-round8",
+            )
+            @test proc.exitcode == 125
+            needle = "unknown format in FORMATS: bogusfmt-round8 (allowed: $(allowed_csv))"
+            @test occursin(needle, stderr)
         finally
             rm(repo; force = true, recursive = true)
             rm(bindir; force = true, recursive = true)
