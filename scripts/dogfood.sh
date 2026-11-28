@@ -59,7 +59,12 @@ validate_formats_csv() {
   local -a tokens=()
   IFS=',' read -ra tokens <<< "${trimmed}"
   local t allowed found=0
-  declare -A _seen_fmt=()
+  local -a _seen_fmt=()
+  local allowed_list="" f sep=""
+  for f in "${ALLOWED_FORMATS[@]}"; do
+    allowed_list+="${sep}${f}"
+    sep=", "
+  done
   for t in "${tokens[@]}"; do
     t="${t#"${t%%[![:space:]]*}"}"
     t="${t%"${t##*[![:space:]]}"}"
@@ -72,11 +77,11 @@ validate_formats_csv() {
         break
       fi
     done
-    [[ "${allowed}" -eq 1 ]] || die_setup "unknown format in FORMATS: ${t} (allowed: human, json, agent)"
-    if [[ -n "${_seen_fmt[${t}]:-}" ]]; then
-      die_setup "duplicate format in FORMATS: ${t}"
-    fi
-    _seen_fmt["${t}"]=1
+    [[ "${allowed}" -eq 1 ]] || die_setup "unknown format in FORMATS: ${t} (allowed: ${allowed_list})"
+    for prev in "${_seen_fmt[@]}"; do
+      [[ "${t}" == "${prev}" ]] && die_setup "duplicate format in FORMATS: ${t}"
+    done
+    _seen_fmt+=("${t}")
   done
   [[ "${found}" -eq 1 ]] || die_setup "FORMATS must include at least one allowed format"
 }

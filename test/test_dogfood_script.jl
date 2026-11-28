@@ -28,13 +28,44 @@
         return tokens
     end
 
+    function _dogfood_forbid_extra_allowed_formats_assignments(script::AbstractString)
+        assign_re = r"ALLOWED_FORMATS\s*(\+?=|\[[^\]]+\]\s*=)"
+        for (lineno, raw) in enumerate(split(read(script, String), '\n'))
+            line = strip(raw)
+            occursin("ALLOWED_FORMATS", line) || continue
+            m = match(assign_re, line)
+            m === nothing && continue
+            if startswith(line, "ALLOWED_FORMATS=(")
+                continue
+            end
+            error(
+                "scripts/dogfood.sh:$(lineno): forbidden ALLOWED_FORMATS assignment: $(line)",
+            )
+        end
+        return nothing
+    end
+
     @testset "ALLOWED_FORMATS in dogfood.sh matches OutputFormat wire names" begin
+        _dogfood_forbid_extra_allowed_formats_assignments(_SOURCE_DOGFOOD)
         shell_fmts = _dogfood_allowed_formats_from_shell(_SOURCE_DOGFOOD)
         julia_fmts = sort(collect(AgentRuleLint.wire_name.(instances(AgentRuleLint.OutputFormat.T))))
         @test shell_fmts == julia_fmts || error(
             "ALLOWED_FORMATS in scripts/dogfood.sh ($(join(shell_fmts, ", "))) " *
-                "!= OutputFormat wire names ($(join(julia_fmts, ", ")))",
+                "!= OutputFormat wire names ($(join(julia_fmts, ", "))) " *
+                "(sorted lists compared element-wise; duplicates fail separately)",
         )
+    end
+
+    @testset "unknown-format error is built from ALLOWED_FORMATS array" begin
+        text = read(_SOURCE_DOGFOOD, String)
+        @test occursin("allowed: \${allowed_list}", text)
+        @test !occursin("(allowed: human, json, agent)", text)
+    end
+
+    @testset "duplicate FORMATS check avoids bash 4 associative arrays" begin
+        text = read(_SOURCE_DOGFOOD, String)
+        @test !occursin("declare -A _seen_fmt", text)
+        @test occursin("_seen_fmt+=(", text)
     end
 
     function _write_fake_julia!(path::AbstractString)
