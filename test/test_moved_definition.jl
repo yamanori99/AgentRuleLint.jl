@@ -609,6 +609,10 @@
                 "function f(xs)\n    return [k * 2 for k in xs]\nend",
             ),
             (
+                "function f(a)\n    return [[i * j for j in a] for i in a]\nend",
+                "function f(a)\n    return [[p * q for q in a] for p in a]\nend",
+            ),
+            (
                 "function f(x::Vector{T}) where {T}\n    return T\nend",
                 "function f(x::Vector{U}) where {U}\n    return U\nend",
             ),
@@ -723,6 +727,17 @@
                 "function f(xs)\n    return [k * 2 for k in xs]\nend",
             ),
             (
+                "nested comprehension loop",
+                [
+                    (
+                        "pk == \"generator\" && _prebind_generator_loop_var!(node, pos, src, ctx)",
+                        "# generator prebind disabled",
+                    ),
+                ],
+                "function f(a)\n    return [[i * j for j in a] for i in a]\nend",
+                "function f(a)\n    return [[p * q for q in a] for p in a]\nend",
+            ),
+            (
                 "where prebind (type in body)",
                 [
                     (
@@ -760,6 +775,32 @@
             @testset "$label" begin
                 @test _binding_rule_patch_mismatch(patches, src_a, src_b)
             end
+        end
+    end
+
+    @testset "nested comprehension move across files" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg())
+            mkpath(joinpath(dir, "src"))
+            write(
+                joinpath(dir, "src", "a.jl"),
+                "function f(a)\n    return [[i * j for j in a] for i in a]\nend\n",
+            )
+            write(joinpath(dir, "src", "b.jl"), "# pad\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "src", "a.jl"), "# gone\n")
+            write(
+                joinpath(dir, "src", "b.jl"),
+                "function f(a)\n    return [[p * q for q in a] for p in a]\nend\n",
+            )
+            git_commit_all!(dir, "head")
+            hits = _moved_diff_hits!(dir)
+            @test length(hits) == 1
+            @test occursin("f", hits[1].message)
+        finally
+            rm(dir, recursive = true, force = true)
         end
     end
 
