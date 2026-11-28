@@ -123,21 +123,18 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
         _CASES = Pair{AgentRuleLint.ConfigValueKind.T, Tuple{String, String}}[
             AgentRuleLint.ConfigValueKind.STRING =>
                 ("[rules.manifest-sync]\nintent = 1\n", "expected string for 'intent'"),
-            AgentRuleLint.ConfigValueKind.LEVEL =>
-                (
-                    "[rules.manifest-sync]\nlevel = \"mystery\"\n",
-                    "unknown rule level 'mystery' in rules.manifest-sync.level",
-                ),
-            AgentRuleLint.ConfigValueKind.OUTPUT_FORMAT =>
-                (
-                    "default_format = \"xml\"\n",
-                    "unknown default_format 'xml' in .AgentRuleLint.jl.toml",
-                ),
-            AgentRuleLint.ConfigValueKind.EXIT_SEVERITY =>
-                (
-                    "exit_severity = \"allow\"\n",
-                    "unknown exit_severity 'allow' in .AgentRuleLint.jl.toml",
-                ),
+            AgentRuleLint.ConfigValueKind.LEVEL => (
+                "[rules.manifest-sync]\nlevel = \"mystery\"\n",
+                "unknown rule level 'mystery' in rules.manifest-sync.level",
+            ),
+            AgentRuleLint.ConfigValueKind.OUTPUT_FORMAT => (
+                "default_format = \"xml\"\n",
+                "unknown default_format 'xml' in .AgentRuleLint.jl.toml",
+            ),
+            AgentRuleLint.ConfigValueKind.EXIT_SEVERITY => (
+                "exit_severity = \"allow\"\n",
+                "unknown exit_severity 'allow' in .AgentRuleLint.jl.toml",
+            ),
             AgentRuleLint.ConfigValueKind.INTEGER =>
                 ("max_hits_per_rule = \"twenty\"\n", "max_hits_per_rule must be an integer"),
             AgentRuleLint.ConfigValueKind.BOOL => (

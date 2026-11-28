@@ -10,8 +10,4 @@
     @test isempty(sym_kinds) || error(
         "config_keys.jl: Symbol kind literal(s): $(join(sym_kinds, ", "))",
     )
-    for m in eachmatch(r"ConfigValueKind\.([A-Z_]+)", text)
-        # every enum member reference is valid
-        @test true
-    end
 end
