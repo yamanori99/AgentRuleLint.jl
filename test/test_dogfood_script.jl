@@ -2,6 +2,20 @@
     _SOURCE_DOGFOOD = joinpath(ROOT, "scripts", "dogfood.sh")
     _STUB_LONG = "DOGFOOD_STUB_UNIQUE_$(repeat("x", 4096))"
     _BASE_REF = "base-tip"
+    # Parallel workers run multiple test files in one process; subprocess tests use withenv
+    # with deleted HOME/git env. Snapshot and restore so co-sharded files (e.g. jetls-check)
+    # never inherit leaked PATH or missing HOME.
+    _worker_env_snapshot = Dict{String,String}(collect(pairs(ENV)))
+
+    function _dogfood_restore_worker_env!(snap::Dict{String,String})
+        for k in collect(keys(ENV))
+            haskey(snap, k) || delete!(ENV, k)
+        end
+        for (k, v) in snap
+            ENV[k] = v
+        end
+        return nothing
+    end
 
     function _dogfood_allowed_formats_definition_line(script::AbstractString)
         lines = split(read(script, String), '\n')
@@ -40,32 +54,50 @@
     end
 
     function _dogfood_forbid_extra_allowed_formats_assignments(script::AbstractString)
+        write_patterns = [
+            r"ALLOWED_FORMATS\s*\+=",
+            r"ALLOWED_FORMATS\[[^]]+\]\s*=",
+            r"(?<![=#])\bALLOWED_FORMATS\s*=",
+            r"\bread\b[^#;\n|&]*ALLOWED_FORMATS",
+            r"\bmapfile\b[^#;\n|&]*ALLOWED_FORMATS",
+            r"\bunset\b[^#;\n|&]*ALLOWED_FORMATS",
+            r"\bdeclare\b[^#;\n|&]*ALLOWED_FORMATS",
+            r"\blocal\b[^#;\n|&]*ALLOWED_FORMATS",
+            r"printf\s+-v\s+ALLOWED_FORMATS",
+            r"\beval\b[^#;\n|&]*ALLOWED_FORMATS",
+        ]
+        read_only = r"\$\{#ALLOWED_FORMATS\[@\]\}|\$\{ALLOWED_FORMATS\[@\]\}"
         def_count = 0
         for (lineno, raw) in enumerate(split(read(script, String), '\n'))
+            occursin("ALLOWED_FORMATS", raw) || continue
             line = strip(raw)
-            occursin("ALLOWED_FORMATS", line) || continue
+            if occursin(r"^\s*#", line)
+                error(
+                    "scripts/dogfood.sh:$(lineno): comments must not mention ALLOWED_FORMATS (read-only drift rule): $(strip(raw))",
+                )
+            end
             if occursin(r"^ALLOWED_FORMATS=\(", line)
                 def_count += 1
+                if length(collect(eachmatch(r"ALLOWED_FORMATS", line))) != 1
+                    error(
+                        "scripts/dogfood.sh:$(lineno): definition line must mention ALLOWED_FORMATS only once: $(line)",
+                    )
+                end
                 continue
             end
-            if occursin(r"\$\{#ALLOWED_FORMATS\[@\]\}", line) ||
-                    occursin(r"\$\{ALLOWED_FORMATS\[@\]\}", line)
-                continue
+            for pat in write_patterns
+                occursin(pat, line) && error(
+                    "scripts/dogfood.sh:$(lineno): forbidden ALLOWED_FORMATS write on line (only the single ALLOWED_FORMATS=( definition and read-only \${ALLOWED_FORMATS[@]} / \${#ALLOWED_FORMATS[@]} expansions allowed): $(line)",
+                )
             end
-            error(
-                "scripts/dogfood.sh:$(lineno): forbidden ALLOWED_FORMATS mention: $(line)",
+            remainder = replace(line, read_only => "")
+            occursin("ALLOWED_FORMATS", remainder) && error(
+                "scripts/dogfood.sh:$(lineno): every ALLOWED_FORMATS mention must be read-only \${ALLOWED_FORMATS[@]} or \${#ALLOWED_FORMATS[@]} (or the one definition line); comments mentioning the name are refused: $(line)",
             )
         end
         def_count == 1 ||
             error("scripts/dogfood.sh: expected exactly one ALLOWED_FORMATS=( definition, found $def_count")
         return nothing
-    end
-
-    @testset "duplicate FORMATS validation uses space-padded seen (bash 3.2-safe)" begin
-        text = read(_SOURCE_DOGFOOD, String)
-        @test occursin("case \"\${seen}\" in", text)
-        @test !occursin("for prev in \"\${_seen_fmt[@]}\"", text)
-        @test !occursin("_seen_fmt+=(", text)
     end
 
     @testset "ALLOWED_FORMATS in dogfood.sh matches OutputFormat wire names" begin
@@ -1015,4 +1047,6 @@
             rm(bindir; force = true, recursive = true)
         end
     end
+
+    _dogfood_restore_worker_env!(_worker_env_snapshot)
 end

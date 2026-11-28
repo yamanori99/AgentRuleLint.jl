@@ -178,15 +178,15 @@ refuse_existing_output_artifacts() {
   IFS=',' read -ra _guard_fmts <<< "${FORMATS_CSV}"
   local fmt
   if ((${#_guard_fmts[@]} > 0)); then
-  for fmt in "${_guard_fmts[@]}"; do
-    fmt="${fmt#"${fmt%%[![:space:]]*}"}"
-    fmt="${fmt%"${fmt##*[![:space:]]}"}"
-    [[ -z "${fmt}" ]] && continue
-    [[ "${fmt}" == "human" || "${fmt}" == "json" ]] && continue
-    if [[ -e "${OUTPUT_DIR}/${fmt}.log" ]]; then
-      die_setup "output directory already contains ${fmt}.log (refuse overwrite): ${OUTPUT_DIR}"
-    fi
-  done
+    for fmt in "${_guard_fmts[@]}"; do
+      fmt="${fmt#"${fmt%%[![:space:]]*}"}"
+      fmt="${fmt%"${fmt##*[![:space:]]}"}"
+      [[ -z "${fmt}" ]] && continue
+      [[ "${fmt}" == "human" || "${fmt}" == "json" ]] && continue
+      if [[ -e "${OUTPUT_DIR}/${fmt}.log" ]]; then
+        die_setup "output directory already contains ${fmt}.log (refuse overwrite): ${OUTPUT_DIR}"
+      fi
+    done
   fi
 }
 
@@ -252,17 +252,17 @@ json_exit=$?
 extra_exit=0
 IFS=',' read -ra _all_fmts <<< "${FORMATS_CSV}"
 if ((${#_all_fmts[@]} > 0)); then
-for fmt in "${_all_fmts[@]}"; do
-  fmt="${fmt#"${fmt%%[![:space:]]*}"}"
-  fmt="${fmt%"${fmt##*[![:space:]]}"}"
-  [[ -z "${fmt}" ]] && continue
-  [[ "${fmt}" == "human" || "${fmt}" == "json" ]] && continue
-  run_check "${fmt}"
-  _xex=$?
-  if [[ "${_xex}" -ne 0 ]]; then
-    extra_exit="${_xex}"
-  fi
-done
+  for fmt in "${_all_fmts[@]}"; do
+    fmt="${fmt#"${fmt%%[![:space:]]*}"}"
+    fmt="${fmt%"${fmt##*[![:space:]]}"}"
+    [[ -z "${fmt}" ]] && continue
+    [[ "${fmt}" == "human" || "${fmt}" == "json" ]] && continue
+    run_check "${fmt}"
+    _xex=$?
+    if [[ "${_xex}" -ne 0 ]]; then
+      extra_exit="${_xex}"
+    fi
+  done
 fi
 set -e
 
