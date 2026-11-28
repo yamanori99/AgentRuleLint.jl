@@ -226,7 +226,11 @@ function _protected_paths_diag(
         del_lines = _protected_paths_base_line_count(root, base, path)
         message = message * "; changed lines (+0 -$del_lines)"
     elseif !_protected_path_in_diff(root, base, path)
-        # Caller synthesized an event for a path outside the git diff (repository tests).
+        throw(
+            InternalError(
+                "protected-paths: head path $(path) missing from git diff for base=$(base)",
+            ),
+        )
     else
         path_status, diff_path, old_path = _protected_paths_diff_status(ev, path, word)
         detail = git_diff_protected_path_detail(
