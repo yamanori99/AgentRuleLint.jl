@@ -15,6 +15,15 @@ level is `warn` when only the preset is set.
 presets = ["moved-definition"]
 ```
 
+### **[CI-breaking]** `check --diff` loads policy from the diff base by default
+
+Under `--diff`, AgentRuleLint loads `.AgentRuleLint.jl.toml` from the same git ref
+that bounds the diff (default `HEAD^1`), not from the working tree. A PR cannot
+relax the policy that judges it unless you opt in with `--worktree-config`
+(library: `worktree_config = true`) or an explicit `--config` / `--config-from`.
+If that ref has no config file, the built-in policy applies and a notice is printed;
+there is no silent fallback to the working-tree config.
+
 ### `protected-paths` optional `on` change-type filter
 
 Each `[rules.protected-paths].paths[]` entry may set `on = ["added", …]` to report only
