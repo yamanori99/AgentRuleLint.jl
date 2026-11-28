@@ -120,6 +120,7 @@ SCOPE_RULE = "scope-paths"
             base.shell_safety,
             base.unsafe_boundary,
             base.unsafe_boundary_strict,
+            base.moved_definition,
             base.config_path,
             base.config_source,
             base.project_toml_policy,

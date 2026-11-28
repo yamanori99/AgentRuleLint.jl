@@ -246,6 +246,15 @@ end
 
 UnsafeBoundaryStrictConfig() = UnsafeBoundaryStrictConfig(false, Level.WARN, "", "")
 
+struct MovedDefinitionConfig
+    active::Bool
+    level::Level.T
+    intent::String
+    do_not::String
+end
+
+MovedDefinitionConfig() = MovedDefinitionConfig(false, Level.WARN, "", "")
+
 struct ProjectRule
     id::String
     level::Level.T
@@ -285,6 +294,7 @@ struct PolicyBundle
     shell_safety::ShellSafetyConfig
     unsafe_boundary::UnsafeBoundaryConfig
     unsafe_boundary_strict::UnsafeBoundaryStrictConfig
+    moved_definition::MovedDefinitionConfig
     config_path::String
     config_source::ConfigSource
     project_toml_policy::String

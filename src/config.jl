@@ -77,7 +77,8 @@ const PROJECT_RULE_KEYS = Set(
         "do_not",
     ]
 )
-const KNOWN_PRESET_NAMES = Set(["shell-safety", "unsafe-boundary/strict"])
+const KNOWN_PRESET_NAMES = Set(["moved-definition", "shell-safety", "unsafe-boundary/strict"])
+const MOVED_DEFINITION_RULE = "moved-definition"
 const SHELL_SAFETY_PRESET_ID = "shell-safety/process-pattern"
 const UNSAFE_BOUNDARY_STRICT_PRESET_ID = "unsafe-boundary/strict"
 
@@ -233,6 +234,16 @@ function _validate_shell_safety_preset!(presets::Vector{String}, rules::Dict{Str
     )
 end
 
+function _validate_moved_definition_preset!(presets::Vector{String}, rules::Dict{String, RuleSpec})
+    haskey(rules, MOVED_DEFINITION_RULE) || return
+    MOVED_DEFINITION_RULE in presets && return
+    throw(
+        ConfigError(
+            "rules.$MOVED_DEFINITION_RULE requires presets = [\"moved-definition\"] (preset table without active preset)",
+        ),
+    )
+end
+
 function _validate_unsafe_boundary_strict_preset!(presets::Vector{String}, rules::Dict{String, RuleSpec})
     haskey(rules, UNSAFE_BOUNDARY_STRICT_PRESET_ID) || return
     UNSAFE_BOUNDARY_STRICT_PRESET_ID in presets && return
@@ -251,6 +262,16 @@ function _load_shell_safety_config(presets::Vector{String}, rules::Dict{String, 
     intent = spec === nothing ? "" : spec.intent
     do_not = spec === nothing ? "" : spec.do_not
     return ShellSafetyConfig(true, level, intent, do_not)
+end
+
+function _load_moved_definition_config(presets::Vector{String}, rules::Dict{String, RuleSpec})
+    active = MOVED_DEFINITION_RULE in presets
+    !active && return MovedDefinitionConfig()
+    spec = get(rules, MOVED_DEFINITION_RULE, nothing)
+    level = spec === nothing ? Level.WARN : spec.level
+    intent = spec === nothing ? "" : spec.intent
+    do_not = spec === nothing ? "" : spec.do_not
+    return MovedDefinitionConfig(true, level, intent, do_not)
 end
 
 function _load_unsafe_boundary_strict_config(presets::Vector{String}, rules::Dict{String, RuleSpec})
@@ -344,7 +365,7 @@ end
 function _load_rules_table(raw::Dict)
     rules = Dict{String, RuleSpec}()
     for (id, content) in _collect_rule_tables(raw)
-        id in (SHELL_SAFETY_PRESET_ID, UNSAFE_BOUNDARY_STRICT_PRESET_ID) ||
+        id in (MOVED_DEFINITION_RULE, SHELL_SAFETY_PRESET_ID, UNSAFE_BOUNDARY_STRICT_PRESET_ID) ||
             validate_kebab_rule_id(id, "rules.$id")
         allowed = if id == "expect-audit"
             EXPECT_AUDIT_RULE_KEYS
@@ -370,7 +391,11 @@ function _load_rules_table(raw::Dict)
         intent = _opt_string(content, "intent")
         do_not = _opt_string(content, "do_not")
         origin =
-            id in (SHELL_SAFETY_PRESET_ID, UNSAFE_BOUNDARY_STRICT_PRESET_ID) ? Origin.PRESET :
+            id in (
+                MOVED_DEFINITION_RULE,
+                SHELL_SAFETY_PRESET_ID,
+                UNSAFE_BOUNDARY_STRICT_PRESET_ID,
+            ) ? Origin.PRESET :
             Origin.AGENTRULELINT
         extra = Dict{Symbol, String}()
         if id == "silent-catch" && haskey(content, "warn_counts_as_handling")
@@ -511,6 +536,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     rules = _load_rules_table(raw)
     _inject_builtin_rules!(rules)
     _validate_shell_safety_preset!(presets, rules)
+    _validate_moved_definition_preset!(presets, rules)
     _validate_unsafe_boundary_strict_preset!(presets, rules)
     pr_raw = get(raw, "project_rules", [])
     pr_raw isa AbstractVector || throw(ConfigError("project_rules must be an array"))
@@ -523,6 +549,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     shell = _load_shell_safety_config(presets, rules)
     unsafe = _load_unsafe_boundary_config(raw, rules)
     unsafe_strict = _load_unsafe_boundary_strict_config(presets, rules)
+    moved_def = _load_moved_definition_config(presets, rules)
     ptp, pglobs = _protected_paths_config(raw, rules)
     return PolicyBundle(
         ver,
@@ -537,6 +564,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
         shell,
         unsafe,
         unsafe_strict,
+        moved_def,
         config_path,
         config_source,
         ptp,
@@ -665,6 +693,7 @@ function default_policy(root::AbstractString)
         ShellSafetyConfig(),
         UnsafeBoundaryConfig(),
         UnsafeBoundaryStrictConfig(),
+        MovedDefinitionConfig(),
         cfg,
         cs,
         DEFAULT_PROJECT_TOML_POLICY,
