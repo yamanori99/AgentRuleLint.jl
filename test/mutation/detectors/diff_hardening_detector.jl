@@ -1,6 +1,7 @@
 # Exit contract: 0 = detector alive, 2 = disabled (do not use 1; harness treats 1 as crash).
 
 using AgentRuleLint
+include(joinpath(@__DIR__, "..", "..", "git_test_helpers.jl"))
 
 const run_git_cmd = AgentRuleLint.run_git_cmd
 
@@ -16,11 +17,11 @@ function _diff_hardening_detector_body()
         run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
         run_git_cmd(dir, "config", "user.email", "mut@test"; cwd = dir)
         run_git_cmd(dir, "config", "user.name", "mut"; cwd = dir)
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         write(
             joinpath(dir, ".AgentRuleLint.jl.toml"),
             """
-            agentrulelint_version = \"=$(ver)\"
+            agentrulelint_version = \"$(ver)\"
 
             [rules.protected-paths]
             level = \"forbid\"

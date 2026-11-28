@@ -39,7 +39,7 @@ end
         try
             mkpath(joinpath(remote, "deep"))
             conflict = """
-            agentrulelint_version = \"=99.99.99\"
+            agentrulelint_version = \"99.99\"
             default_format = \"json\"
             presets = [\"shell-safety\"]
             """
@@ -75,9 +75,9 @@ end
     end
 
     @testset "strict-only policy keeps unsafe-boundary/strict in all formats" begin
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         cfg = """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$(ver)\"
         presets = [\"unsafe-boundary/strict\"]
 
         [rules.\"unsafe-boundary/strict\"]

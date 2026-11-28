@@ -1,8 +1,8 @@
 @testset "exit_severity" begin
     function _pin_config(extra::AbstractString = "")
-        v = string(pkgversion(AgentRuleLint))
+        v = agentrulelint_version_pin()
         return """
-        agentrulelint_version = \"=$(v)\"
+        agentrulelint_version = \"$(v)\"
         default_format = \"human\"
         $extra
         [rules.expect-audit]

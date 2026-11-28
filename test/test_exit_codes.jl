@@ -18,7 +18,7 @@ end
         write(
             joinpath(root, ".AgentRuleLint.jl.toml"),
             """
-            agentrulelint_version = \"=$(AgentRuleLint.AGENTRULELINT_VERSION)\"
+            agentrulelint_version = \"$(agentrulelint_version_pin())\"
             [rules.expect-audit]
             level = \"forbid\"
             on_allow_rule = \"forbid\"
@@ -29,7 +29,7 @@ end
         write(
             joinpath(root, ".AgentRuleLint.jl.toml"),
             """
-            agentrulelint_version = \"=$(AgentRuleLint.AGENTRULELINT_VERSION)\"
+            agentrulelint_version = \"$(agentrulelint_version_pin())\"
             [rules.expect-audit]
             level = \"forbid\"
             on_allow_rule = \"error\"

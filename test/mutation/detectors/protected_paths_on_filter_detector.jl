@@ -1,6 +1,7 @@
 # Exit contract: 0 = detector alive (modify correctly ignored), 2 = disabled.
 
 using AgentRuleLint
+include(joinpath(@__DIR__, "..", "..", "git_test_helpers.jl"))
 
 const run_git_cmd = AgentRuleLint.run_git_cmd
 
@@ -16,13 +17,13 @@ function _protected_paths_on_filter_detector_body()
         run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
         run_git_cmd(dir, "config", "user.email", "mut@test"; cwd = dir)
         run_git_cmd(dir, "config", "user.name", "mut"; cwd = dir)
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         mkpath(joinpath(dir, "guard"))
         write(joinpath(dir, "guard", "x.jl"), "1\n")
         write(
             joinpath(dir, ".AgentRuleLint.jl.toml"),
             """
-            agentrulelint_version = \"=$(ver)\"
+            agentrulelint_version = \"$(ver)\"
 
             [rules.protected-paths]
             level = \"forbid\"

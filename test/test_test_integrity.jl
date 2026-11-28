@@ -38,7 +38,7 @@
         @test occursin("hollow or weakened tests", out)
         bad = abspath(mktempdir())
         try
-            write(joinpath(bad, ".AgentRuleLint.jl.toml"), "agentrulelint_version = \"=99.99.99\"\n")
+            write(joinpath(bad, ".AgentRuleLint.jl.toml"), "agentrulelint_version = \"99.99\"\n")
             cd(bad) do
                 @test AgentRuleLint.cli_main(["explain", "test-integrity"]) == 2
             end

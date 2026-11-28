@@ -267,4 +267,3 @@ function _ti_class_run_checks(root::AbstractString)
     end
     return nothing
 end
-
