@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Schema contract SemVer gate (test-only)
+
+`Pkg.test` compares `schemas/` and fingerprint generation at the last `v*` release
+tag with `HEAD` and fails when `Project.toml` is not bumped enough for compatible
+or breaking schema diffs ([#111](https://github.com/yamanori99/AgentRuleLint.jl/issues/111)).
+Before the first release tag, the check prints `skipped: no release tag`. Contract
+details: `docs/schema-contract.md`.
+
 ### `protected-paths` diff excerpts anchor on changed lines
 
 With `--diff`, each `protected-paths` finding on a head-side file now spans
