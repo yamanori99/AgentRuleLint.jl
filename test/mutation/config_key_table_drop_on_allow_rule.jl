@@ -2,8 +2,9 @@ include("mutation_lib.jl")
 
 const _EXPECT_AUDIT_ON_ALLOW_VERIFY = """
 using AgentRuleLint
-ver = string(pkgversion(AgentRuleLint))
-body = "agentrulelint_version = \\"=" * ver * "\\"\\n" *
+pkg = AgentRuleLint.AGENTRULELINT_VERSION
+ver = string(pkg.major, ".", pkg.minor)
+body = "agentrulelint_version = \\"" * ver * "\\"\\n" *
     "[rules.expect-audit]\\nlevel = \\"forbid\\"\\non_allow_rule = \\"warn\\"\\n"
 raw = AgentRuleLint.load_toml_string(body, "fixture")
 try

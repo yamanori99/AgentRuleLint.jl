@@ -6,7 +6,7 @@
     @testset "explain: invalid config exits 2" begin
         dir = mktempdir()
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), "agentrulelint_version = \"=99.99.99\"\n")
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), "agentrulelint_version = \"99.99\"\n")
             err_path = tempname()
             code = cd(dir) do
                 open(err_path, "w") do err_io
@@ -18,7 +18,7 @@
             err = read(err_path, String)
             rm(err_path; force = true)
             @test code == 2
-            @test occursin("99.99.99", err)
+            @test occursin("99.99", err)
             @test occursin("agentrulelint_version", err)
             @test !occursin("unknown rule id", err)
         finally

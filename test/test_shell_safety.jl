@@ -1,9 +1,9 @@
 # mutation_subprocess_helpers.jl is loaded via ParallelTestRunner init_code.
 
 function _shell_config(extra::AbstractString = "")
-    v = string(pkgversion(AgentRuleLint))
+    v = agentrulelint_version_pin()
     return """
-    agentrulelint_version = \"=$(v)\"
+    agentrulelint_version = \"$(v)\"
     default_format = \"human\"
     $extra
     [rules.expect-audit]
@@ -37,7 +37,7 @@ end
         return join(
             [
                 "using AgentRuleLint",
-                "v = string(pkgversion(AgentRuleLint))",
+                "pkg = AgentRuleLint.AGENTRULELINT_VERSION; v = string(pkg.major, \".\", pkg.minor)",
                 "write(joinpath($(repr(root)), \".AgentRuleLint.jl.toml\"), \"agentrulelint_version=\\\"\" * v * \"\\\"\\npresets=[\\\"shell-safety\\\"]\\n[rules.expect-audit]\\nlevel=\\\"forbid\\\"\\n\")",
                 "r = AgentRuleLint.check($(repr(root)); paths=[\"bad.jl\"])",
                 "h = filter(d -> d.rule_id==\"shell-safety/process-pattern\" && occursin($(repr(needle)), d.message), r.violations)",

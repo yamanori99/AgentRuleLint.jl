@@ -285,11 +285,11 @@ end
 
         dir = mktempdir()
         try
-            ver = string(pkgversion(AgentRuleLint))
+            ver = agentrulelint_version_pin()
             write(
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
                 """
-                agentrulelint_version = \"=$(ver)\"
+                agentrulelint_version = \"$(ver)\"
                 presets = [\"shell-safety\"]
 
                 [rules.\"shell-safety/process-pattern\"]

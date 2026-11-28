@@ -1,4 +1,4 @@
-agentrulelint_version = "=0.1.0-DEV"
+agentrulelint_version = "0.1"
 default_format = "human"
 max_hits_per_rule = 20
 presets = ["shell-safety"]

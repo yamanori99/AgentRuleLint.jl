@@ -1,6 +1,7 @@
 # Exit contract: 0 = detector alive (delete + rename-out reported), 2 = disabled.
 
 using AgentRuleLint
+include(joinpath(@__DIR__, "..", "..", "git_test_helpers.jl"))
 
 const run_git_cmd = AgentRuleLint.run_git_cmd
 
@@ -12,7 +13,7 @@ end
 
 function _guard_cfg(ver::AbstractString)
     return """
-    agentrulelint_version = \"=$(ver)\"
+    agentrulelint_version = \"$(ver)\"
 
     [rules.protected-paths]
     level = \"forbid\"
@@ -74,7 +75,7 @@ function _probe_rename_out(ver::AbstractString)
 end
 
 function _protected_paths_on_filter_delete_detector_body()
-    ver = string(pkgversion(AgentRuleLint))
+    ver = agentrulelint_version_pin()
     del_ok = _probe_delete(ver)
     out_ok = _probe_rename_out(ver)
     alive = del_ok && out_ok

@@ -2,9 +2,9 @@
     FIXTURES = joinpath(ROOT, "test", "corpus", "manifest_sync")
 
     function copy_config!(root::AbstractString)
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         cfg = """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$(ver)\"
 
         [rules.manifest-sync]
         level = \"deny\"

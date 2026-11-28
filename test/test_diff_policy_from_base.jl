@@ -3,9 +3,9 @@ const _DIFF_POLICY_FORBIDDEN = "POLICY_BASE_FORBIDDEN"
 @testset "diff policy from base ref" begin
 
     function strict_cfg()
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         return """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$(ver)\"
 
         [[project_rules]]
         id = \"policy-src\"
@@ -18,9 +18,9 @@ const _DIFF_POLICY_FORBIDDEN = "POLICY_BASE_FORBIDDEN"
     end
 
     function relaxed_cfg()
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         return """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$(ver)\"
 
         [[project_rules]]
         id = \"policy-src\"
