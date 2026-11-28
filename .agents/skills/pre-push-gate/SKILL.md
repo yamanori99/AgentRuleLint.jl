@@ -13,7 +13,9 @@ Run on the exact tree you will push, Julia **`+1.13`**, with no further edits af
 
 1. `runic --check --diff .` using the pin in `.github/runic/Project.toml`.
 2. `./scripts/whitespace-gate.sh` (tracked text files end with a single newline; `git diff --check` on the same commit range CI uses).
-3. `./.github/jetls-check.sh` (`jetls check --exit-severity=hint`).
+3. `JETLS_JULIA="julia +1.13" PATH="$HOME/.julia/bin:$PATH" ./.github/jetls-check.sh`
+   (`jetls check --exit-severity=hint`). The script prints the Julia version JETLS
+   uses and fails if it is not the CI baseline (`.github/julia-ci-version`).
 4. `git merge-tree --write-tree origin/main HEAD` must succeed with a clean tree.
 
 ## When scripts or workflows change
