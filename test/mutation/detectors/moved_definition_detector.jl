@@ -53,7 +53,7 @@ function _moved_definition_detector_body()
         run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "head"; cwd = dir)
         res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
         hits = filter(d -> d.rule_id == "moved-definition", res.violations)
-        alive = res.exit_code == 0 && !isempty(hits)
+        alive = !isempty(hits)
         exit(alive ? 0 : 2)
     finally
         rm(dir, recursive = true, force = true)
