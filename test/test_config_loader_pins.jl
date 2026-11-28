@@ -3,11 +3,11 @@
 
 @testset "config loader pins" begin
     function pkg_ver()
-        return string(pkgversion(AgentRuleLint))
+        return agentrulelint_version_pin()
     end
 
     function load_cfg(extra::AbstractString)
-        body = "agentrulelint_version = \"=$(pkg_ver())\"\n" * extra
+        body = "agentrulelint_version = \"$(pkg_ver())\"\n" * extra
         raw = AgentRuleLint.load_toml_string(body, "fixture")
         return AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml"))
     end
@@ -218,6 +218,6 @@
     @testset "required agentrulelint_version" begin
         ver = pkg_ver()
         @test config_msg_raw("") == "missing key 'agentrulelint_version' in .AgentRuleLint.jl.toml"
-        @test load_cfg_raw("agentrulelint_version = \"=$(ver)\"\n") isa AgentRuleLint.PolicyBundle
+        @test load_cfg_raw("agentrulelint_version = \"$(ver)\"\n") isa AgentRuleLint.PolicyBundle
     end
 end

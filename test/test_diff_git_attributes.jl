@@ -1,8 +1,8 @@
 @testset "diff gitattributes hardening" begin
     function hardening_cfg()
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         return """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$(ver)\"
 
         [rules.protected-paths]
         level = \"forbid\"
@@ -199,9 +199,9 @@
         end
 
         function path_scoped_literal_cfg()
-            ver = string(pkgversion(AgentRuleLint))
+            ver = agentrulelint_version_pin()
             return """
-            agentrulelint_version = \"=$(ver)\"
+            agentrulelint_version = \"$(ver)\"
 
             [rules.protected-paths]
             level = \"forbid\"

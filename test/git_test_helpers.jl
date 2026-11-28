@@ -46,10 +46,15 @@ function git_repo_status_porcelain(
     return git_read(repo, args...)
 end
 
+function agentrulelint_version_pin()
+    v = AgentRuleLint.AGENTRULELINT_VERSION
+    return "$(v.major).$(v.minor)"
+end
+
 function minimal_project_cfg()
-    ver = string(pkgversion(AgentRuleLint))
+    ver = agentrulelint_version_pin()
     return """
-    agentrulelint_version = \"=$(ver)\"
+    agentrulelint_version = \"$ver\"
 
     [[project_rules]]
     id = \"diff-literal\"

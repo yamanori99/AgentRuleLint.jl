@@ -4,8 +4,8 @@ using Test
 
 function tmp_repo(config_body::AbstractString)
     root = abspath(mktempdir())
-    ver = string(pkgversion(AgentRuleLint))
-    hdr = "agentrulelint_version = \"=$(ver)\"\n\n"
+    ver = agentrulelint_version_pin()
+    hdr = "agentrulelint_version = \"$(ver)\"\n\n"
     write(joinpath(root, ".AgentRuleLint.jl.toml"), hdr * config_body)
     return root
 end
