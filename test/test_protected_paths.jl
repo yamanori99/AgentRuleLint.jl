@@ -22,6 +22,21 @@ RULE = "protected-paths"
         )
     end
 
+    function init_repo_with_repository_config()
+        dir = abspath(mktempdir())
+        init_git_repo!(dir)
+        cp(joinpath(ROOT, ".AgentRuleLint.jl.toml"), joinpath(dir, ".AgentRuleLint.jl.toml"); force = true)
+        return dir
+    end
+
+    function write_stub_file(dir::AbstractString, relpath::AbstractString, body::AbstractString = "# stub\n")
+        ap = joinpath(dir, relpath)
+        parent = dirname(ap)
+        parent != ap && mkpath(parent)
+        write(ap, body)
+        return nothing
+    end
+
     @testset "no diff mode reports nothing" begin
         dir = abspath(mktempdir())
         try
@@ -455,84 +470,149 @@ RULE = "protected-paths"
         end
     end
 
-    @testset "paths glob copy and rename classification (synthetic)" begin
+    @testset "paths glob copy source only (synthetic)" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg(guard_paths_cfg()))
             git_commit_all!(dir, "base")
+            write_stub_file(dir, "guard/src.jl")
+            git_commit_all!(dir, "src")
+            policy = AgentRuleLint.resolve_policy(dir)
+            ev = AgentRuleLint.DiffPathEvent('C', "outside/x.jl", "guard/in.jl")
+            @test isempty(AgentRuleLint._handle_protected_event(dir, "HEAD^1", ev, policy))
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "paths glob copy destination only (synthetic)" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg(guard_paths_cfg()))
+            git_commit_all!(dir, "base")
+            write_stub_file(dir, "plain.jl")
+            write_stub_file(dir, "guard/in.jl")
+            git_commit_all!(dir, "add in")
             policy = AgentRuleLint.resolve_policy(dir)
             reason = "Guarded path."
-            run_ev(ev) = AgentRuleLint._handle_protected_event(dir, "HEAD", ev, policy)
+            ev = AgentRuleLint.DiffPathEvent('C', "guard/in.jl", "plain.jl")
+            diags = AgentRuleLint._handle_protected_event(dir, "HEAD^1", ev, policy)
+            @test length(diags) == 1
+            @test first(diags).path == "guard/in.jl"
+            @test occursin("added", first(diags).message)
+            @test occursin(reason, first(diags).message)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
 
-            @testset "copy source only" begin
-                ev = AgentRuleLint.DiffPathEvent('C', "outside/x.jl", "guard/in.jl")
-                @test isempty(run_ev(ev))
-            end
+    @testset "paths glob copy both in glob (synthetic)" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg(guard_paths_cfg()))
+            git_commit_all!(dir, "base")
+            write_stub_file(dir, "guard/src.jl")
+            git_commit_all!(dir, "src only")
+            write_stub_file(dir, "guard/dst.jl")
+            git_commit_all!(dir, "add dst")
+            policy = AgentRuleLint.resolve_policy(dir)
+            ev = AgentRuleLint.DiffPathEvent('C', "guard/dst.jl", "guard/src.jl")
+            diags = AgentRuleLint._handle_protected_event(dir, "HEAD^1", ev, policy)
+            @test length(diags) == 1
+            @test first(diags).path == "guard/dst.jl"
+            @test occursin("copied", first(diags).message)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
 
-            @testset "copy destination only" begin
-                ev = AgentRuleLint.DiffPathEvent('C', "guard/dst.jl", "plain.jl")
-                diags = run_ev(ev)
-                @test length(diags) == 1
-                @test first(diags).path == "guard/dst.jl"
-                @test occursin("added", first(diags).message)
-                @test occursin(reason, first(diags).message)
-            end
-
-            @testset "copy both in glob" begin
-                ev = AgentRuleLint.DiffPathEvent('C', "guard/dst.jl", "guard/src.jl")
-                diags = run_ev(ev)
-                @test length(diags) == 1
-                @test first(diags).path == "guard/dst.jl"
-                @test occursin("copied", first(diags).message)
-            end
-
-            @testset "copy with on filter" begin
-                write(
-                    joinpath(dir, ".AgentRuleLint.jl.toml"),
-                    base_cfg(guard_paths_cfg("""on = ["deleted", "renamed"]""")),
-                )
-                policy2 = AgentRuleLint.resolve_policy(dir)
-                ev = AgentRuleLint.DiffPathEvent('C', "guard/dst.jl", "plain.jl")
-                diags = AgentRuleLint._handle_protected_event(dir, "HEAD", ev, policy2)
-                @test isempty(diags)
-            end
+    @testset "paths glob copy with on filter (synthetic)" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(
+                joinpath(dir, ".AgentRuleLint.jl.toml"),
+                base_cfg(guard_paths_cfg("""on = ["deleted", "renamed"]""")),
+            )
+            git_commit_all!(dir, "base")
+            write_stub_file(dir, "plain2.jl")
+            write_stub_file(dir, "guard/from_plain.jl")
+            git_commit_all!(dir, "filtered add")
+            policy = AgentRuleLint.resolve_policy(dir)
+            ev = AgentRuleLint.DiffPathEvent('C', "guard/from_plain.jl", "plain2.jl")
+            @test isempty(AgentRuleLint._handle_protected_event(dir, "HEAD^1", ev, policy))
         finally
             rm(dir, recursive = true, force = true)
         end
     end
 
     @testset "mutation harness glob on filter (repository config)" begin
-        policy = AgentRuleLint.load_policy(ROOT; config_path = joinpath(ROOT, ".AgentRuleLint.jl.toml"))
-        sample = "test/mutation/exit_severity_forbid_always.jl"
-        ev = AgentRuleLint.DiffPathEvent('M', sample, "")
-        diags = AgentRuleLint._handle_protected_event(ROOT, "HEAD^1", ev, policy)
-        @test isempty(diags)
-        ev_d = AgentRuleLint.DiffPathEvent('D', sample, "")
-        diags_d = AgentRuleLint._handle_protected_event(ROOT, "HEAD^1", ev_d, policy)
-        @test length(diags_d) == 1
-        @test occursin("deleted", first(diags_d).message)
+        dir = init_repo_with_repository_config()
+        try
+            sample = "test/mutation/exit_severity_forbid_always.jl"
+            write_stub_file(dir, sample)
+            git_commit_all!(dir, "base")
+            write_stub_file(dir, sample, "# changed\n")
+            git_commit_all!(dir, "modify")
+            policy = AgentRuleLint.load_policy(dir; config_path = joinpath(dir, ".AgentRuleLint.jl.toml"))
+            diff_base = "HEAD^1"
+            ev = AgentRuleLint.DiffPathEvent('M', sample, "")
+            diags = AgentRuleLint._handle_protected_event(dir, diff_base, ev, policy)
+            @test isempty(diags)
+            write_stub_file(dir, sample)
+            git_commit_all!(dir, "restore")
+            rm(joinpath(dir, sample))
+            git_commit_all!(dir, "delete")
+            ev_d = AgentRuleLint.DiffPathEvent('D', sample, "")
+            diags_d = AgentRuleLint._handle_protected_event(dir, diff_base, ev_d, policy)
+            @test length(diags_d) == 1
+            @test occursin("deleted", first(diags_d).message)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
     end
 
     @testset "mutation detector glob on filter (repository config)" begin
-        policy = AgentRuleLint.load_policy(ROOT; config_path = joinpath(ROOT, ".AgentRuleLint.jl.toml"))
-        sample = "test/mutation/detectors/diff_hardening_detector.jl"
-        deep_glob = AgentRuleLint.compile_path_glob("test/mutation/**/*.jl", "probe")
-        shallow_glob = AgentRuleLint.compile_path_glob("test/mutation/*.jl", "probe")
-        norm = AgentRuleLint.normalize_path(sample)
-        @test occursin(deep_glob, norm)
-        @test !occursin(shallow_glob, norm)
-        matched, = AgentRuleLint.classify_protected_path(sample, policy)
-        @test matched
-        ev_m = AgentRuleLint.DiffPathEvent('M', sample, "")
-        @test isempty(AgentRuleLint._handle_protected_event(ROOT, "HEAD^1", ev_m, policy))
-        ev_d = AgentRuleLint.DiffPathEvent('D', sample, "")
-        diags_d = AgentRuleLint._handle_protected_event(ROOT, "HEAD^1", ev_d, policy)
-        @test length(diags_d) == 1
-        @test occursin("deleted", first(diags_d).message)
-        ev_r = AgentRuleLint.DiffPathEvent('R', "outside/detector.jl", sample)
-        diags_r = AgentRuleLint._handle_protected_event(ROOT, "HEAD^1", ev_r, policy)
-        @test any(d -> d.path == sample && occursin("deleted", d.message), diags_r)
+        dir = init_repo_with_repository_config()
+        try
+            sample = "test/mutation/detectors/diff_hardening_detector.jl"
+            policy = AgentRuleLint.load_policy(dir; config_path = joinpath(dir, ".AgentRuleLint.jl.toml"))
+            deep_glob = AgentRuleLint.compile_path_glob("test/mutation/**/*.jl", "probe")
+            shallow_glob = AgentRuleLint.compile_path_glob("test/mutation/*.jl", "probe")
+            norm = AgentRuleLint.normalize_path(sample)
+            @test occursin(deep_glob, norm)
+            @test !occursin(shallow_glob, norm)
+            matched, = AgentRuleLint.classify_protected_path(sample, policy)
+            @test matched
+            write_stub_file(dir, sample)
+            git_commit_all!(dir, "base")
+            write_stub_file(dir, sample, "# changed\n")
+            git_commit_all!(dir, "modify")
+            diff_base = "HEAD^1"
+            ev_m = AgentRuleLint.DiffPathEvent('M', sample, "")
+            @test isempty(AgentRuleLint._handle_protected_event(dir, diff_base, ev_m, policy))
+            write_stub_file(dir, sample)
+            git_commit_all!(dir, "restore")
+            rm(joinpath(dir, sample))
+            git_commit_all!(dir, "delete")
+            ev_d = AgentRuleLint.DiffPathEvent('D', sample, "")
+            diags_d = AgentRuleLint._handle_protected_event(dir, diff_base, ev_d, policy)
+            @test length(diags_d) == 1
+            @test occursin("deleted", first(diags_d).message)
+            write_stub_file(dir, sample)
+            git_commit_all!(dir, "detector")
+            mkpath(joinpath(dir, "outside"))
+            run_git_cmd(dir, "mv", sample, "outside/detector.jl"; cwd = dir)
+            git_commit_all!(dir, "rename out")
+            ev_r = AgentRuleLint.DiffPathEvent('R', "outside/detector.jl", sample)
+            diags_r = AgentRuleLint._handle_protected_event(dir, diff_base, ev_r, policy)
+            @test any(d -> d.path == sample && occursin("deleted", d.message), diags_r)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
     end
 
     @testset "mutation harness and shard selection (repository config)" begin
@@ -544,20 +624,55 @@ RULE = "protected-paths"
             "test/shard_select.jl",
             "test/parallel_testsuite_config.jl",
         )
-        repo_config = joinpath(ROOT, ".AgentRuleLint.jl.toml")
-        @test isfile(repo_config)
-        policy = AgentRuleLint.load_policy(ROOT; config_path = repo_config)
-        for rel in protected_infra
-            matched, reason = AgentRuleLint.classify_protected_path(rel, policy)
-            @test matched
-            @test !isempty(reason)
-            ev = AgentRuleLint.DiffPathEvent('M', rel, "")
-            diags = AgentRuleLint._handle_protected_event(ROOT, "HEAD^1", ev, policy)
-            @test length(diags) == 1
-            @test first(diags).rule_id == RULE
-            @test first(diags).path == rel
-            @test occursin("modified", first(diags).message)
-            @test occursin(reason, first(diags).message)
+        dir = init_repo_with_repository_config()
+        try
+            repo_config = joinpath(dir, ".AgentRuleLint.jl.toml")
+            @test isfile(repo_config)
+            policy = AgentRuleLint.load_policy(dir; config_path = repo_config)
+            for rel in protected_infra
+                write_stub_file(dir, rel)
+            end
+            git_commit_all!(dir, "base")
+            for rel in protected_infra
+                write_stub_file(dir, rel, "# changed\n")
+            end
+            git_commit_all!(dir, "modify infra")
+            diff_base = "HEAD^1"
+            for rel in protected_infra
+                matched, reason = AgentRuleLint.classify_protected_path(rel, policy)
+                @test matched
+                @test !isempty(reason)
+                ev = AgentRuleLint.DiffPathEvent('M', rel, "")
+                diags = AgentRuleLint._handle_protected_event(dir, diff_base, ev, policy)
+                @test length(diags) == 1
+                @test first(diags).rule_id == RULE
+                @test first(diags).path == rel
+                @test occursin("modified", first(diags).message)
+                @test occursin(reason, first(diags).message)
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "head path absent from diff throws InternalError" begin
+        dir = init_repo_with_repository_config()
+        try
+            write_stub_file(dir, "test/mutation/mutation_lib.jl")
+            write_stub_file(dir, "probe.jl", "# probe\n")
+            git_commit_all!(dir, "base")
+            write_stub_file(dir, "probe.jl", "# changed\n")
+            git_commit_all!(dir, "other only")
+            policy = AgentRuleLint.load_policy(dir; config_path = joinpath(dir, ".AgentRuleLint.jl.toml"))
+            ev = AgentRuleLint.DiffPathEvent('M', "test/mutation/mutation_lib.jl", "")
+            @test_throws AgentRuleLint.InternalError AgentRuleLint._handle_protected_event(
+                dir,
+                "HEAD^1",
+                ev,
+                policy,
+            )
+        finally
+            rm(dir, recursive = true, force = true)
         end
     end
 

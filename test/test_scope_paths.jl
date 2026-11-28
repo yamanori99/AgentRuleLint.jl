@@ -29,10 +29,55 @@ SCOPE_RULE = "scope-paths"
         end
     end
 
+    _EMPTY_LIST_MSG = "--allow-paths requires at least one non-empty glob"
+
+    function _config_msg(f)
+        err = @test_throws AgentRuleLint.ConfigError f()
+        return err.value.msg
+    end
+
     @testset "empty allow-paths usage error" begin
-        @test_throws AgentRuleLint.ConfigError AgentRuleLint.parse_allow_paths_cli("   ")
-        @test_throws AgentRuleLint.ConfigError AgentRuleLint.parse_allow_paths_cli(", ,")
+        @test _config_msg(() -> AgentRuleLint.parse_allow_paths_cli("   ")) == _EMPTY_LIST_MSG
+        @test _config_msg(() -> AgentRuleLint.parse_allow_paths_cli(" ")) == _EMPTY_LIST_MSG
         @test_throws AgentRuleLint.ConfigError AgentRuleLint.compile_allow_path_globs(["/abs"])
+        @test _config_msg(
+            () ->
+            AgentRuleLint.check(scope_root; diff_base = "HEAD^1", allow_paths = Regex[])
+        ) == _EMPTY_LIST_MSG
+    end
+
+    @testset "empty allow-paths items fail closed" begin
+        cases = [
+            ("a,,b", "--allow-paths: empty glob at position 2 in \"a,,b\""),
+            (",a", "--allow-paths: empty glob at position 1 in \",a\""),
+            ("a,", "--allow-paths: empty glob at position 2 in \"a,\""),
+            ("a, ,b", "--allow-paths: empty glob at position 2 in \"a, ,b\""),
+            (",", "--allow-paths: empty glob at position 1 in \",\""),
+        ]
+        for (raw, want) in cases
+            @test _config_msg(() -> AgentRuleLint.parse_allow_paths_cli(raw)) == want
+            @test AgentRuleLint.cli_main(["check", "--allow-paths=$raw"]) == 2
+        end
+        api_cases = [
+            (["a", ""], "--allow-paths: empty glob at position 2 in \"a,\""),
+            (["a", " "], "--allow-paths: empty glob at position 2 in \"a, \""),
+        ]
+        for (globs, want) in api_cases
+            @test _config_msg(() -> AgentRuleLint.compile_allow_path_globs(globs)) == want
+        end
+    end
+
+    @testset "non-empty allow-paths items accepted" begin
+        @test AgentRuleLint.parse_allow_paths_cli("a,b") == ["a", "b"]
+        @test AgentRuleLint.parse_allow_paths_cli("a, b") == ["a", "b"]
+        @test length(AgentRuleLint.compile_allow_path_globs(["a", "b"])) == 2
+    end
+
+    @testset "mutation harness empty-item filter (repository source)" begin
+        sample = joinpath(@__DIR__, "mutation", "scope_paths_allow_empty_filter.jl")
+        @test isfile(sample)
+        text = read(sample, String)
+        @test occursin("filter!(!isempty, raw_parts)", text)
     end
 
     @testset "duplicate --allow-paths is usage error" begin

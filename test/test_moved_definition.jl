@@ -730,17 +730,6 @@
                 "function f(x::Vector{U}) where {U}\n    return U\nend",
             ),
             (
-                "where prebind (signature type only)",
-                [
-                    (
-                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    for (c, cp) in _child_positions(node, pos)[1]",
-                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    return nothing\n    for (c, cp) in _child_positions(node, pos)[1]",
-                    ),
-                ],
-                "function f(x::T) where {T}\n    return 1\nend",
-                "function f(x::U) where {U}\n    return 1\nend",
-            ),
-            (
                 "where prebind (multi param)",
                 [
                     (
@@ -750,6 +739,17 @@
                 ],
                 "function f() where {K,V}\n    return (K, V)\nend",
                 "function f() where {A,B}\n    return (A, B)\nend",
+            ),
+            (
+                "where prebind (signature type only)",
+                [
+                    (
+                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    for (c, cp) in _child_positions(node, pos)[1]",
+                        "function _prebind_where_type_params!(node::GreenNode, pos::Int, src::AbstractString, ctx::_FingerprintCtx)\n    return nothing\n    for (c, cp) in _child_positions(node, pos)[1]",
+                    ),
+                ],
+                "function f(x::T) where T\n    return 1\nend",
+                "function f(x::U) where U\n    return 1\nend",
             ),
             (
                 "assigned local",
