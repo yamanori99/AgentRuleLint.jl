@@ -3,9 +3,9 @@ using Test
 
 @testset "config rename fail-closed" begin
     function minimal_config(extra::AbstractString = "")
-        v = string(pkgversion(AgentRuleLint))
+        v = agentrulelint_version_pin()
         return """
-        agentrulelint_version = \"=$(v)\"
+        agentrulelint_version = \"$(v)\"
         $extra
         """
     end

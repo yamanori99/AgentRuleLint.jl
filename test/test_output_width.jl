@@ -498,12 +498,12 @@ end
         root = mktempdir()
         old = pwd()
         try
-            v = string(pkgversion(AgentRuleLint))
+            v = agentrulelint_version_pin()
             cfg = joinpath(root, ".AgentRuleLint.jl.toml")
             write(
                 cfg,
                 """
-                agentrulelint_version = \"=$(v)\"
+                agentrulelint_version = \"$(v)\"
                 default_format = \"human\"
                 [rules.expect-audit]
                 level = \"forbid\"

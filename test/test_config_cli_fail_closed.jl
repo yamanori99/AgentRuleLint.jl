@@ -1,8 +1,8 @@
 @testset "config and CLI fail-closed" begin
     function minimal_config(extra::AbstractString = "")
-        v = string(pkgversion(AgentRuleLint))
+        v = agentrulelint_version_pin()
         """
-        agentrulelint_version = \"=$(v)\"
+        agentrulelint_version = \"$(v)\"
         $extra
         """
     end
@@ -172,9 +172,9 @@
     @testset "emit format uses check policy not disk reload" begin
         dir = abspath(mktempdir())
         try
-            ver = string(pkgversion(AgentRuleLint))
+            ver = agentrulelint_version_pin()
             cfg_head = """
-            agentrulelint_version = \"=$(ver)\"
+            agentrulelint_version = \"$(ver)\"
             default_format = \"json\"
             """
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg_head)
@@ -186,7 +186,7 @@
             git_commit_all!(dir, "c")
             write(
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
-                "agentrulelint_version = \"=$(ver)\"\ndefault_format = \"human\"\n",
+                "agentrulelint_version = \"$(ver)\"\ndefault_format = \"human\"\n",
             )
             res = AgentRuleLint.check(dir; config_from = "HEAD", paths = ["ok.jl"])
             @test res.default_format == AgentRuleLint.OutputFormat.JSON

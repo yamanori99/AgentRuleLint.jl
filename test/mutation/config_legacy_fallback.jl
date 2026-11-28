@@ -21,7 +21,7 @@ run_source_mutation(;
         using AgentRuleLint
         tmp = mktempdir()
         try
-            write(joinpath(tmp, $legacy), "agentrulelint_version = \\\"=0.1.0\\\"\\n")
+            write(joinpath(tmp, $legacy), "agentrulelint_version = \\\"0.1\\\"\\n")
             try
                 AgentRuleLint.check(tmp)
                 exit($_DETECT)

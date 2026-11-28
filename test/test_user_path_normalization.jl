@@ -36,10 +36,10 @@
     @testset "--allow-paths: backslash glob matches files like slash form" begin
         root = mktempdir()
         try
-            ver = string(pkgversion(AgentRuleLint))
+            ver = agentrulelint_version_pin()
             write(
                 joinpath(root, ".AgentRuleLint.jl.toml"),
-                "agentrulelint_version = \"=$(ver)\"\n",
+                "agentrulelint_version = \"$(ver)\"\n",
             )
             mkpath(joinpath(root, "src"))
             write(joinpath(root, "src", "touch.jl"), "x = 1\n")
@@ -70,10 +70,10 @@
     @testset "--config: backslash path finds file" begin
         root = mktempdir()
         try
-            ver = string(pkgversion(AgentRuleLint))
+            ver = agentrulelint_version_pin()
             write(
                 joinpath(root, ".AgentRuleLint.jl.toml"),
-                "agentrulelint_version = \"=$(ver)\"\n",
+                "agentrulelint_version = \"$(ver)\"\n",
             )
             cfg_bs = ".\\.AgentRuleLint.jl.toml"
             res = AgentRuleLint.check(root; config_path = cfg_bs)

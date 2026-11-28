@@ -10,9 +10,9 @@ function _bytes_hex(v)
 end
 
 function _unicode_rel_cfg()
-    ver = string(pkgversion(AgentRuleLint))
+    ver = agentrulelint_version_pin()
     return """
-    agentrulelint_version = \"=$(ver)\"
+    agentrulelint_version = \"$(ver)\"
 
     [[project_rules]]
     id = \"diff-literal\"
