@@ -191,6 +191,98 @@ function _parse_unified_hunks(body::AbstractString)
     return _parse_unified_hunk_stats(body).lines
 end
 
+"""One `@@` hunk from unified diff output (`git diff -U0`)."""
+struct UnifiedDiffHunk
+    old_start::Int
+    old_len::Int
+    new_start::Int
+    new_len::Int
+end
+
+"""
+    _parse_unified_diff_hunks(body) -> (Vector{UnifiedDiffHunk}, Union{Nothing,String})
+
+Parse hunk headers and the first removed line (`-`, not `---`) across the diff.
+"""
+function _parse_unified_diff_hunks(body::AbstractString)
+    hunks = UnifiedDiffHunk[]
+    first_removed = nothing
+    lines = split(String(body), '\n'; keepempty = false)
+    i = 1
+    while i <= length(lines)
+        m = match(_HUNK_RE, lines[i])
+        if m === nothing
+            i += 1
+            continue
+        end
+        old_start = parse(Int, m.captures[1])
+        cap_old = m.captures[2]
+        old_len = cap_old === nothing ? 1 : parse(Int, cap_old)
+        cap_new_start = m.captures[3]
+        cap_new_start === nothing && (i += 1; continue)
+        new_start = parse(Int, cap_new_start)
+        cap_new = m.captures[4]
+        new_len = cap_new === nothing ? 1 : parse(Int, cap_new)
+        i += 1
+        while i <= length(lines)
+            line = lines[i]
+            if match(_HUNK_RE, line) !== nothing
+                break
+            end
+            if startswith(line, "-") && !startswith(line, "---")
+                removed = strip(String(line[2:end]))
+                first_removed === nothing && (first_removed = removed)
+            end
+            i += 1
+        end
+        push!(hunks, UnifiedDiffHunk(old_start, old_len, new_start, new_len))
+    end
+    return hunks, first_removed
+end
+
+const _PROTECTED_PATH_DIFF_MAX_RANGES = 5
+
+function _protected_path_deletion_anchor(h::UnifiedDiffHunk, head_lines::Int, base_lines::Int)
+    at_eof = (h.old_start + h.old_len - 1) >= base_lines
+    at_eof && return max(1, head_lines)
+    return min(h.new_start + 1, head_lines)
+end
+
+function _protected_path_anchor_line(
+        hunks::Vector{UnifiedDiffHunk},
+        head_lines::Int,
+        base_lines::Int,
+    )
+    for h in hunks
+        h.new_len > 0 && return h.new_start
+    end
+    isempty(hunks) && return 1
+    return _protected_path_deletion_anchor(first(hunks), head_lines, base_lines)
+end
+
+function _format_new_side_hunk_ranges(
+        hunks::Vector{UnifiedDiffHunk},
+        head_lines::Int,
+        base_lines::Int;
+        max_ranges::Int = _PROTECTED_PATH_DIFF_MAX_RANGES,
+    )
+    total = length(hunks)
+    shown = min(total, max_ranges)
+    parts = String[]
+    for j in 1:shown
+        h = hunks[j]
+        if h.new_len == 0
+            push!(parts, string(_protected_path_deletion_anchor(h, head_lines, base_lines)))
+        elseif h.new_len == 1
+            push!(parts, string(h.new_start))
+        else
+            push!(parts, "$(h.new_start):$(h.new_start + h.new_len - 1)")
+        end
+    end
+    extra = total > max_ranges ? total - max_ranges : 0
+    return join(parts, ", "), extra
+end
+
 function _numstat_line_binary(line::AbstractString)
     parts = split(String(line), '\t'; limit = 3)
     length(parts) >= 2 || return false
@@ -450,7 +542,7 @@ function _changed_lines_from_diff_output(
     return lines
 end
 
-function git_diff_changed_lines(
+function _git_diff_path_raw(
         root::AbstractString,
         base::AbstractString,
         relpath::AbstractString;
@@ -517,7 +609,58 @@ function git_diff_changed_lines(
     else
         _numstat_lines_for_path(numstat_text_map, numstat_probe_map, path, require_numstat)
     end
+    return body, numstat_text, numstat_probe, path
+end
+
+function git_diff_changed_lines(
+        root::AbstractString,
+        base::AbstractString,
+        relpath::AbstractString;
+        numstat_text_map = nothing,
+        numstat_probe_map = nothing,
+        path_status::Char = 'M',
+        old_path::AbstractString = "",
+    )
+    body, numstat_text, numstat_probe, path = _git_diff_path_raw(
+        root,
+        base,
+        relpath;
+        numstat_text_map = numstat_text_map,
+        numstat_probe_map = numstat_probe_map,
+        path_status = path_status,
+        old_path = old_path,
+    )
     return _changed_lines_from_diff_output(body, numstat_text, numstat_probe, path)
+end
+
+"""
+    git_diff_protected_path_detail(root, base, relpath; path_status, old_path)
+
+Unified diff hunks and numstat totals for `protected-paths` excerpts (fail-closed like `git_diff_changed_lines`).
+"""
+function git_diff_protected_path_detail(
+        root::AbstractString,
+        base::AbstractString,
+        relpath::AbstractString;
+        path_status::Char = 'M',
+        old_path::AbstractString = "",
+        numstat_text_map = nothing,
+        numstat_probe_map = nothing,
+    )
+    body, numstat_text, numstat_probe, path = _git_diff_path_raw(
+        root,
+        base,
+        relpath;
+        numstat_text_map = numstat_text_map,
+        numstat_probe_map = numstat_probe_map,
+        path_status = path_status,
+        old_path = old_path,
+    )
+    _changed_lines_from_diff_output(body, numstat_text, numstat_probe, path)
+    hunks, first_removed_raw = _parse_unified_diff_hunks(body)
+    first_removed = first_removed_raw === nothing ? nothing : String(first_removed_raw)
+    add, del, _ = _numstat_totals(numstat_text)
+    return (; hunks, first_removed, add, del)
 end
 
 function build_diff_scope(root::AbstractString, base::AbstractString)

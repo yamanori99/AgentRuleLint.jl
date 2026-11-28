@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### `protected-paths` diff excerpts anchor on changed lines
+
+With `--diff`, each `protected-paths` finding on a head-side file now spans
+the first changed new-side line and appends a deterministic `changed lines`
+summary from the unified diff (`-U0`), including a capped `removed:` excerpt
+when lines were deleted. Fingerprints for `protected-paths` change; other
+rules are unchanged.
+
 ### **[CI-breaking]** `agentrulelint_version` pin is `"MAJOR.MINOR"`
 
 The config pin must be `"MAJOR.MINOR"` (for example `"0.1"`), meaning any patch release
