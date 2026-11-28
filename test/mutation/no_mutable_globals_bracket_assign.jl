@@ -2,7 +2,7 @@ include("mutation_lib.jl")
 
 const _PROBE = raw"""
 function _mutable_globals_mutation_probe()
-    RULE_TABLE_KEYS[] = nothing
+    RULE_COMMON_CONFIG_TABLE[] = nothing
 end
 """
 
