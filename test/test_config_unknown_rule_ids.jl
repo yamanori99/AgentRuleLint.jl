@@ -100,10 +100,10 @@
         try
             write(joinpath(root, "x.jl"), "1\n")
             for extra in (
-                "[rules.\"é\"]\nlevel = \"deny\"\n",
-                "[rules.\"silent-cätch\"]\nlevel = \"deny\"\n",
-                "[rules.\"😀\"]\nlevel = \"deny\"\n",
-            )
+                    "[rules.\"é\"]\nlevel = \"deny\"\n",
+                    "[rules.\"silent-cätch\"]\nlevel = \"deny\"\n",
+                    "[rules.\"😀\"]\nlevel = \"deny\"\n",
+                )
                 write(
                     joinpath(root, ".AgentRuleLint.jl.toml"),
                     pin_body(extra),

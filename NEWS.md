@@ -4,6 +4,12 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### **[CI-breaking]** `--allow-paths` rejects empty comma-separated items
+
+A comma-separated `--allow-paths` value with an empty item (doubled comma, leading or
+trailing comma, or only spaces between commas) is `ConfigError` (exit 2) naming the
+1-based position. Empty items were previously dropped silently.
+
 ### **[CI-breaking]** unknown `[rules.<id>]` is `ConfigError`
 
 Each `[rules.<id>]` (including nested `[rules]` keys) must name a built-in or preset

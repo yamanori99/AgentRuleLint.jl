@@ -18,7 +18,8 @@ end
 run_source_mutation(;
     name = "config rejects unknown rules.<id>",
     rel_path = "src/config.jl",
-    needle = "_validate_config_rule_id!(id, \"rules.\$id\")",
+    needle = raw"""_validate_config_rule_id!(id, "rules.$id")""",
     replacement = "",
+    replace_count = 2,
     verify = root -> mutation_verify_script(root, _UNKNOWN_RULE_VERIFY; dir = root),
 )
