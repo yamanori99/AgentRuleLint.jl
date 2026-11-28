@@ -6,7 +6,7 @@ const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 run_source_mutation(;
     name = "scope-paths allow-paths empty item filter",
     rel_path = "src/rules/scope_paths.jl",
-    needle = "    return raw_parts\n",
+    needle = "    for (j, p) in enumerate(raw_parts)\n        isempty(p) && throw(_allow_paths_empty_glob_error(j, s))\n    end\n    return raw_parts\n",
     replacement = "    filter!(!isempty, raw_parts)\n    return raw_parts\n",
     verify = root -> begin
         script = """
