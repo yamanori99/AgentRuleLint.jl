@@ -3,9 +3,9 @@ RULE = "protected-paths"
 @testset "protected-paths" begin
 
     function base_cfg(extra = "")
-        ver = string(pkgversion(AgentRuleLint))
+        ver = agentrulelint_version_pin()
         return """
-        agentrulelint_version = \"=$(ver)\"
+        agentrulelint_version = \"$(ver)\"
 
         [rules.protected-paths]
         level = \"forbid\"
@@ -242,9 +242,9 @@ RULE = "protected-paths"
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
             write(joinpath(dir, ".JETLSConfig.toml"), "ok = 1\n")
             git_commit_all!(dir, "base")
-            ver = string(pkgversion(AgentRuleLint))
+            ver = agentrulelint_version_pin()
             bypass = """
-            agentrulelint_version = \"=$(ver)\"
+            agentrulelint_version = \"$(ver)\"
 
             [rules.protected-paths]
             level = \"allow\"
@@ -541,7 +541,6 @@ RULE = "protected-paths"
             "test/mutation/run_all_lib.jl",
             "test/mutation/run_all.jl",
             "test/shard_lib.jl",
-            "test/shard_item_weights.jl",
             "test/shard_select.jl",
             "test/parallel_testsuite_config.jl",
         )

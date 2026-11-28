@@ -16,6 +16,16 @@
         if !isempty(sizes)
             @test maximum(sizes) - minimum(sizes) <= 1
         end
+        for i in 1:n
+            shard = select_mutation_shard(scripts, i, n)
+            prev_idx = 0
+            for s in shard
+                idx = findfirst(==(s), scripts)
+                @test idx !== nothing
+                @test idx > prev_idx
+                prev_idx = idx
+            end
+        end
     end
 
     for m in 0:10
