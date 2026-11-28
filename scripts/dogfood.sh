@@ -43,7 +43,7 @@ OUTPUT_ARTIFACTS=(
   meta.json
 )
 
-# Wire names from AgentRuleLint.OutputFormat (human, json, agent).
+# Wire names from AgentRuleLint.OutputFormat (kept in sync by test/test_dogfood_script.jl).
 ALLOWED_FORMATS=(human json agent)
 
 die_setup() {

@@ -3,6 +3,40 @@
     _STUB_LONG = "DOGFOOD_STUB_UNIQUE_$(repeat("x", 4096))"
     _BASE_REF = "base-tip"
 
+    function _dogfood_allowed_formats_from_shell(script::AbstractString)
+        lines = split(read(script, String), '\n')
+        hits = String[]
+        for raw in lines
+            line = strip(raw)
+            startswith(line, "ALLOWED_FORMATS=(") || continue
+            push!(hits, line)
+        end
+        if isempty(hits)
+            error("scripts/dogfood.sh: no ALLOWED_FORMATS=( line")
+        end
+        if length(hits) != 1
+            error(
+                "scripts/dogfood.sh: expected exactly one ALLOWED_FORMATS=( line, found $(length(hits))",
+            )
+        end
+        m = match(r"^ALLOWED_FORMATS=\((.*)\)\s*$", hits[1])
+        m === nothing && error("scripts/dogfood.sh: malformed ALLOWED_FORMATS line: $(hits[1])")
+        inner = strip(String(m.captures[1]))
+        tokens =
+            isempty(inner) ? String[] :
+            sort(String.(filter(!isempty, split(inner))))
+        return tokens
+    end
+
+    @testset "ALLOWED_FORMATS in dogfood.sh matches OutputFormat wire names" begin
+        shell_fmts = _dogfood_allowed_formats_from_shell(_SOURCE_DOGFOOD)
+        julia_fmts = sort(collect(AgentRuleLint.wire_name.(instances(AgentRuleLint.OutputFormat.T))))
+        @test shell_fmts == julia_fmts || error(
+            "ALLOWED_FORMATS in scripts/dogfood.sh ($(join(shell_fmts, ", "))) " *
+                "!= OutputFormat wire names ($(join(julia_fmts, ", ")))",
+        )
+    end
+
     function _write_fake_julia!(path::AbstractString)
         open(path, "w") do io
             write(
