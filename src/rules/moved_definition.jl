@@ -63,7 +63,7 @@ function _defs_from_source(text::AbstractString, path::AbstractString)
     return defs, src
 end
 
-function _diff_definition_pools(base_defs::Vector{ToplevelDefinition}, head_defs::Vector{ToplevelDefinition}, base_src::AbstractString, head_src::AbstractString)
+function _diff_definition_pools(base_defs::Vector{ToplevelDefinition}, head_defs::Vector{ToplevelDefinition})
     base_by_name = Dict(d.name => d for d in base_defs)
     head_by_name = Dict(d.name => d for d in head_defs)
     removed = ToplevelDefinition[]
@@ -121,7 +121,7 @@ function enforce_moved_definitions(
     path_events = git_diff_path_events(root, base)
     paths = _moved_definition_jl_paths(path_events)
 
-    removed_all = Tuple{String, ToplevelDefinition, String}[]
+    removed_all = Tuple{String, ToplevelDefinition}[]
     added_all = Tuple{String, ToplevelDefinition, String}[]
 
     root = abspath(String(root))
@@ -129,11 +129,11 @@ function enforce_moved_definitions(
         base_text = git_tree_path_exists(root, sha, path) ? git_show_blob_at_commit(root, sha, path) : ""
         head_path = joinpath(root, path)
         head_text = isfile(head_path) ? read(head_path, String) : ""
-        base_defs, base_src = _defs_from_source(base_text, path)
+        base_defs, _ = _defs_from_source(base_text, path)
         head_defs, head_src = _defs_from_source(head_text, path)
-        removed, added = _diff_definition_pools(base_defs, head_defs, base_src, head_src)
+        removed, added = _diff_definition_pools(base_defs, head_defs)
         for d in removed
-            push!(removed_all, (path, d, base_src))
+            push!(removed_all, (path, d))
         end
         for d in added
             push!(added_all, (path, d, head_src))
@@ -141,7 +141,7 @@ function enforce_moved_definitions(
     end
 
     removed_by_fp = Dict{String, Vector{Tuple{String, ToplevelDefinition}}}()
-    for (path, d, src) in removed_all
+    for (path, d) in removed_all
         fp = definition_fingerprint(d)
         push!(get!(removed_by_fp, fp, Tuple{String, ToplevelDefinition}[]), (path, d))
     end
