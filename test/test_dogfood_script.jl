@@ -123,6 +123,13 @@
         return strip(git_read(repo, "merge-base", _BASE_REF, "HEAD"))
     end
 
+    function _merge_base_if_any(repo::AbstractString)
+        cmd = `git -C $(abspath(String(repo))) merge-base $(_BASE_REF) HEAD`
+        stdout = IOBuffer()
+        proc = run(ignorestatus(pipeline(cmd; stdout)), wait = true)
+        return proc.exitcode == 0 ? strip(String(take!(stdout))) : ""
+    end
+
     function _install_fake_julia_bin()
         bindir = mktempdir()
         _write_fake_julia!(joinpath(bindir, "julia"))
@@ -142,11 +149,7 @@
         repo = abspath(String(repo))
         script = joinpath(repo, "scripts", "dogfood.sh")
         out_arg = output_dir === nothing ? "" : abspath(String(output_dir))
-        mb = try
-            _merge_base(repo)
-        catch
-            ""
-        end
+        mb = _merge_base_if_any(repo)
         args = String[_BASE_REF]
         if out_arg != ""
             push!(args, out_arg, formats)
