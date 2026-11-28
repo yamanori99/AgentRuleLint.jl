@@ -1,0 +1,422 @@
+{
+  "$id": "https://github.com/yamanori99/AgentRuleLint.jl/schemas/config.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`.AgentRuleLint.jl.toml` parsed to JSON (TOML tables) for AgentRuleLint 0.1.0-DEV. Loader-only cross-field rules (not expressible in JSON Schema):\n- agentrulelint_version pin must match the loaded AgentRuleLint package MAJOR.MINOR.\n- Integrity rule ids (analysis-incomplete, protected-paths, ceiling-ratchet, scope-paths) must use level = forbid.\n- rules.\"shell-safety/process-pattern\" requires presets to include \"shell-safety\".\n- rules.\"unsafe-boundary/strict\" requires presets to include \"unsafe-boundary/strict\".\n- Rule section ids (except preset rule table ids containing '/') must be valid kebab-case.\n- Duplicate rules.<id> entries and rules / rules.* table shape constraints are loader-only.\n- Built-in rule injection and preset activation follow loader policy beyond this schema.",
+  "properties": {
+    "agentrulelint_version": {
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "type": "string"
+    },
+    "default_format": {
+      "enum": [
+        "agent",
+        "human",
+        "json"
+      ],
+      "type": "string"
+    },
+    "exit_severity": {
+      "enum": [
+        "deny",
+        "forbid",
+        "warn"
+      ],
+      "type": "string"
+    },
+    "max_hits_per_rule": {
+      "type": "integer"
+    },
+    "presets": {
+      "items": {
+        "enum": [
+          "shell-safety",
+          "unsafe-boundary/strict"
+        ],
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "project_rules": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "do_not": {
+            "type": "string"
+          },
+          "forbid_literals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "allow",
+              "deny",
+              "forbid",
+              "warn"
+            ],
+            "type": "string"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "rules": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "do_not": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "allow",
+              "deny",
+              "forbid",
+              "warn"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "description": "Per-rule tables for built-in and preset rule ids. Additional kebab-case rule ids are accepted by the loader (#188) and validate against the common rule keys until that gap is closed.",
+      "properties": {
+        "analysis-incomplete": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "ceiling-ratchet": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "expect-audit": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            },
+            "on_allow_rule": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "manifest-sync": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "protected-paths": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            },
+            "paths": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "glob": {
+                    "type": "string"
+                  },
+                  "on": {
+                    "items": {
+                      "enum": [
+                        "added",
+                        "copied",
+                        "deleted",
+                        "modified",
+                        "renamed"
+                      ],
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "glob",
+                  "reason"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "project_toml_policy": {
+              "enum": [
+                "semantic"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "scope-paths": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "shell-safety/process-pattern": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "silent-catch": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            },
+            "warn_counts_as_handling": {
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "test-integrity": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "unsafe-boundary": {
+          "additionalProperties": false,
+          "properties": {
+            "allow_globs": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "allow_modules": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "unsafe-boundary/strict": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "agentrulelint_version"
+  ],
+  "title": "AgentRuleLint config",
+  "type": "object"
+}

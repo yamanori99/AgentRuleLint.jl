@@ -3,9 +3,6 @@ name: jetls-check
 description: Install JETLS app and run jetls check (caller must setup-julia + JETLS depot cache restore)
 
 inputs:
-  files:
-    description: Space-separated Julia files for jetls check
-    required: true
   depot-cache-exact:
     description: True when the workflow JETLS depot restore had an exact cache hit
     required: false
@@ -56,8 +53,6 @@ runs:
         "
     - name: Run jetls check
       shell: bash
-      env:
-        JETLS_FILES: ${{ inputs.files }}
       run: |
         set -euo pipefail
         export PATH="$HOME/.julia/bin:$PATH"
@@ -65,34 +60,5 @@ runs:
           export JULIA_APPS_JULIA_CMD="$(command -v julia)"
         fi
         echo "jetls-startup: check begin"
-        jetls version
-        echo "jetls-startup: version done"
-        manifest="${HOME}/.julia/environments/apps/JETLS/Manifest.toml"
-        if [[ -f "$manifest" ]]; then
-          # The date tag does not name the analyzer. JETLSCore repo-rev does.
-          core="$(awk '
-            /^\[\[deps\.JETLSCore\]\]$/ { section = "core"; next }
-            /^\[\[/ { section = ""; next }
-            section == "core" && $1 == "repo-rev" {
-              gsub(/"/, "", $3)
-              print $3
-              exit
-            }
-          ' "$manifest")"
-          echo "jetls core ${core}"
-        fi
-        # Match aviatesk/JETLS.jl check@release: no `--threads=auto` (segfaults
-        # on Julia 1.13 in signature_analysis_worker; exit 139).
-        _log="$(mktemp)"
-        trap 'rm -f "${_log}"' EXIT
-        set +e
-        # shellcheck disable=SC2086
-        jetls check --quiet --root=. --exit-severity=hint --show-severity=hint --progress=none $JETLS_FILES >"${_log}" 2>&1
-        _status=$?
-        set -e
-        cat "${_log}"
-        "${GITHUB_WORKSPACE}/.github/jetls-log-gate.sh" "${_log}"
-        if ((_status != 0)); then
-          exit "${_status}"
-        fi
+        "${GITHUB_WORKSPACE}/.github/jetls-check.sh" --quiet --progress=none
         echo "jetls-startup: check end"
