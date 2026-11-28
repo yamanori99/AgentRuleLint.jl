@@ -15,7 +15,7 @@ const CONFIG_SCHEMA_LOADER_ONLY_RULES = (
     "Integrity rule ids (analysis-incomplete, protected-paths, ceiling-ratchet, scope-paths) must use level = forbid.",
     "rules.\"shell-safety/process-pattern\" requires presets to include \"shell-safety\".",
     "rules.\"unsafe-boundary/strict\" requires presets to include \"unsafe-boundary/strict\".",
-    "Rule section ids (except preset rule table ids containing '/') must be valid kebab-case.",
+    "Only built-in and preset rule table ids registered in RULE_DEFS_BY_ID may appear under rules.",
     "Duplicate rules.<id> entries and rules / rules.* table shape constraints are loader-only.",
     "Built-in rule injection and preset activation follow loader policy beyond this schema.",
 )
@@ -233,13 +233,11 @@ end
 function _rules_section_schema()
     ids = sort(collect(keys(RULE_DEFS_BY_ID)))
     props = Dict{String, Any}(id => _config_table_object_schema(rule_config_key_table(id)) for id in ids)
-    common = _config_table_object_schema(RULE_COMMON_CONFIG_TABLE)
     return Dict{String, Any}(
         "type" => "object",
-        "description" =>
-            "Per-rule tables for built-in and preset rule ids. Additional kebab-case rule ids are accepted by the loader (#188) and validate against the common rule keys until that gap is closed.",
+        "description" => "Per-rule tables for built-in and preset rule ids.",
         "properties" => props,
-        "additionalProperties" => common,
+        "additionalProperties" => false,
     )
 end
 

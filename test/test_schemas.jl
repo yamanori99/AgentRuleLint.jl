@@ -438,6 +438,19 @@ end
     @testset "rules properties match RULE_DEFS_BY_ID" begin
         rule_props = keys(full_cfg["properties"]["rules"]["properties"])
         @test sort(collect(String, rule_props)) == sort(collect(keys(AgentRuleLint.RULE_DEFS_BY_ID)))
+        @test full_cfg["properties"]["rules"]["additionalProperties"] === false
+    end
+
+    @testset "every RULE_DEFS_BY_ID rule section validates" begin
+        for id in keys(AgentRuleLint.RULE_DEFS_BY_ID)
+            level = id in AgentRuleLint.INTEGRITY_FORBID_RULES ? "forbid" : "deny"
+            frag = "[rules.\"$id\"]\nlevel = \"$level\"\n"
+            id == AgentRuleLint.SHELL_SAFETY_PRESET_ID &&
+                (frag = "presets = [\"shell-safety\"]\n" * frag)
+            id == AgentRuleLint.UNSAFE_BOUNDARY_STRICT_PRESET_ID &&
+                (frag = "presets = [\"unsafe-boundary/strict\"]\n" * frag)
+            _validate_config_toml!(cfg(frag), cfg_validator)
+        end
     end
 
     @testset "config fixtures validate" begin
@@ -533,6 +546,13 @@ end
             ("max_hits_per_rule = \"twenty\"\n",),
             ("exit_severity = \"allow\"\n",),
             ("presets = [\"nope\"]\n",),
+            ("[rules.silent-cath]\nlevel = \"deny\"\n",),
+            (
+                """
+                [rules]
+                silent-cath = { level = "deny" }
+                """,
+            ),
             ("[rules.manifest-sync]\nlevel = \"deny\"\nbad = 1\n",),
             ("[rules.manifest-sync]\nlevel = \"mystery\"\n",),
             ("[rules.expect-audit]\nlevel = \"forbid\"\ntypo = 1\n",),
