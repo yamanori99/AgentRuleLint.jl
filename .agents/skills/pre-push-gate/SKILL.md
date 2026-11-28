@@ -27,10 +27,11 @@ Read `.github/actions-lint.env` before bumping tool versions.
 Dogfood (match the CI `dogfood` job: base-branch linter, not the working tree's `src/`):
 
 ```bash
-./scripts/dogfood.sh
+DOGFOOD_JULIA="julia +1.13" ./scripts/dogfood.sh
 ```
 
-Use `julia` on PATH at 1.13+ (juliaup: `juliaup default 1.13` so `julia --version` matches CI).
+CI uses `julia` on PATH from `setup-julia`. `DOGFOOD_JULIA` only selects the interpreter
+(split on whitespace; no `eval`); it does not change linter arguments or exit semantics.
 
 Dogfood uses `--diff` only; output goes to a fresh temp directory per run (printed
 on the closing `dogfood: exit=... dir=...` line, always the human check code).
