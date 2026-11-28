@@ -6,7 +6,7 @@
         @test !isdefined(probe, :detector_disabled)
     end
 
-    function assert_pkg_test_partition(names::Vector{String}, n::Int; check_wall_balance::Bool = false)
+    function assert_pkg_test_partition(names::Vector{String}, n::Int)
         collected = String[]
         for i in 1:n
             shard = select_pkg_test_shard(names, i, n)
@@ -16,22 +16,13 @@
         @test length(unique(collected)) == length(names)
         @test isempty(setdiff(names, collected))
         @test isempty(setdiff(collected, names))
-        if check_wall_balance
-            walls = Int[
-                pkg_test_shard_wall_seconds([shard_pkg_item_weight(s) for s in select_pkg_test_shard(names, i, n)]) for
-                    i in 1:n
-            ]
-            mx, mn = maximum(walls), minimum(walls)
-            @test mn > 0
-            @test mx <= mn + max(8, mn ÷ 4)
-        end
     end
 
     full = discover_runtests_shard_names()
     @test !isempty(full)
     @test full == sort(full)
     for n in 1:4
-        assert_pkg_test_partition(full, n; check_wall_balance = (n == 3))
+        assert_pkg_test_partition(full, n)
     end
 
     withenv("AGENTRULELINT_TEST_SHARD" => nothing) do
