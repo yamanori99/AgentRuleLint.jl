@@ -27,11 +27,15 @@ Read `.github/actions-lint.env` before bumping tool versions.
 Dogfood (match the CI `dogfood` job: base-branch linter, not the working tree's `src/`):
 
 ```bash
-DOGFOOD_JULIA='julia +1.13' ./scripts/dogfood.sh
+./scripts/dogfood.sh
 ```
 
+Use `julia` on PATH at 1.13+ (juliaup: `juliaup default 1.13` so `julia --version` matches CI).
+
 Dogfood uses `--diff` only; output goes to a fresh temp directory per run (printed
-on the closing `dogfood: exit=... dir=...` line).
+on the closing `dogfood: exit=... dir=...` line). Setup failures exit **125**
+(fetch, worktree, instantiate, refuse to clobber an existing `human.log` in a
+caller-supplied output dir, cleanup). Linter human-format exits are **0/1/2/3**.
 
 Read the **entire** script output (human log printed before the closing line). Do **not**
 use `tail` or `head`; the closing summary line does not repeat every finding — you
