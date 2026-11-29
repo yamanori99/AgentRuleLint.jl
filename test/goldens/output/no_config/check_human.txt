@@ -1,6 +1,6 @@
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>)
 
-┌ Error: [AgentRuleLint] expect-audit [forbid] (21 violations, ceiling 0)
+┌ Error: [AgentRuleLint] expect-audit [forbid] (20 violations, ceiling 0)
 │   intent: Keep suppression comments auditable and fail-closed.
 │   do_not: Use inline or block comment expects to hide violations.
 │
@@ -47,9 +47,6 @@ AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: 
 │     expect inside multiline call arguments
 │     > ...nt-expect: project/no-internal-codename reason="must not suppress"
 │   test/corpus/expect_runic_off.jl:2:1-2:81
-│     blank line breaking expect attachment (unused)
-│     > ...-expect: project/no-internal-codename reason="hidden in runic off"
-│   test/corpus/expect_runic_off.jl:2:1-2:81
 │     expect inside runic:off region forbidden
 │     > ...-expect: project/no-internal-codename reason="hidden in runic off"
 │   test/corpus/expect_runic_off_outside.jl:5:1-5:82
@@ -64,7 +61,9 @@ AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: 
 │   test/corpus/expect_whitespace_reason.jl:1:1-1:49
 │     empty reason
 │     > # agentrulelint-expect: expect-audit reason="   "
-│ ... (+1 omitted)
+│   test/corpus/trailing_expect.jl:1:1-1:58
+│     trailing inline expect
+│     > x = 1 # agentrulelint-expect: expect-audit reason="inline"
 └ @ AgentRuleLint (run `agentrulelint explain expect-audit` for details)
 
 ┌ Warning: [AgentRuleLint] silent-catch [warn] (14 violations, ceiling 0)
@@ -128,4 +127,4 @@ AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: 
 │     >     return try
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-Summary: 35 violations across 2 rules (2 [AgentRuleLint]) — FAILED (exit 1)
+Summary: 34 violations across 2 rules (2 [AgentRuleLint]) — FAILED (exit 1)

@@ -13,10 +13,9 @@ run_source_mutation(;
         using AgentRuleLint
         tmp = mktempdir()
         rel = "mc.jl"
-        write(
-            joinpath(tmp, rel),
-            "foo(\\n    # agentrulelint-expect: silent-catch reason=\\\"bad\\\"\\n    1,\\n)\\n",
-        )
+        hdr = "# " * "agentrulelint-expect: silent-catch"
+        body = "foo(\\n    " * hdr * " reason=\\\"bad\\\"\\n    1,\\n)\\n"
+        write(joinpath(tmp, rel), body)
         res = AgentRuleLint.check(tmp; paths = [rel])
         ea = filter(d -> d.rule_id == "expect-audit", res.violations)
         if length(ea) >= 2 &&

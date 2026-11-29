@@ -426,16 +426,17 @@ function expect_audit_diagnostics(fc::FileContext, policy::PolicyBundle)
 end
 
 # One expect comment: at most one placement-family finding (Issue #110). Higher rank wins.
-const _EXPECT_PLACEMENT_ONE_CAUSE_RANK = Dict{String, Int}(
-    "expect inside multiline call arguments" => 50,
-    "expect inside runic:off region forbidden" => 45,
-    "expect forbidden above catch" => 40,
-    "blank line breaking expect attachment (unused)" => 20,
-    "expect not anchored to rule target syntax" => 10,
-)
+function _expect_placement_family_rank(msg::AbstractString)
+    msg == "expect inside multiline call arguments" && return 50
+    msg == "expect inside runic:off region forbidden" && return 45
+    msg == "expect forbidden above catch" && return 40
+    msg == "blank line breaking expect attachment (unused)" && return 20
+    msg == "expect not anchored to rule target syntax" && return 10
+    return 0
+end
 
 function _expect_placement_family_message(msg::AbstractString)
-    return haskey(_EXPECT_PLACEMENT_ONE_CAUSE_RANK, msg)
+    return _expect_placement_family_rank(msg) > 0
 end
 
 function dedupe_expect_audit_placement_family!(diags::Vector{Violation})
@@ -450,9 +451,9 @@ function dedupe_expect_audit_placement_family!(diags::Vector{Violation})
     for (_, idxs) in by_key
         length(idxs) <= 1 && continue
         best_i = idxs[1]
-        best_rank = _EXPECT_PLACEMENT_ONE_CAUSE_RANK[diags[best_i].message]
+        best_rank = _expect_placement_family_rank(diags[best_i].message)
         for i in idxs[2:end]
-            r = _EXPECT_PLACEMENT_ONE_CAUSE_RANK[diags[i].message]
+            r = _expect_placement_family_rank(diags[i].message)
             if r > best_rank
                 push!(drop, best_i)
                 best_i = i
