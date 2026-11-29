@@ -31,7 +31,7 @@ function _comment_token_text(_node, source::AbstractString, pos::Int)
     return String(@view source[lo:hi])
 end
 
-function _collect_comment_trivia(tree::SyntaxTree, source::AbstractString)
+function _collect_comment_trivia(tree::SyntaxTree, _source::AbstractString)
     out = Tuple{Int, SyntaxTree}[]
     function walk(node::SyntaxTree, pos::Int)
         ch = syntax_children(node)
