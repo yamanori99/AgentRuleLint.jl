@@ -177,20 +177,14 @@ StructUtils.lower(::JSONStyle, x::SyntaxVersionSource.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::FindingDisposition.T) = wire_name(x)
 
 function StructUtils.lower(::JSONStyle, r::DiagnosticRecord)
-    keys = (
-        :anchor_line,
-        :expect_status,
-        :fingerprint,
-        :level,
-        :message,
-        :origin,
-        :path,
-        :rule_id,
-        :span,
-        :suppressed,
-        :type,
-    )
-    nt = NamedTuple{keys}(Tuple(getfield(r, k) for k in keys))
-    r.disposition === nothing && return nt
-    return merge(nt, (disposition = wire_name(r.disposition),))
+    parts = Pair{String, Any}[]
+    for name in fieldnames(DiagnosticRecord)
+        sym = name
+        key = String(sym)
+        key == "disposition" && r.disposition === nothing && continue
+        val = getfield(r, sym)
+        val isa FindingDisposition.T && (val = wire_name(val))
+        push!(parts, key => val)
+    end
+    return NamedTuple(parts)
 end
