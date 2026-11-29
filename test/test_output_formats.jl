@@ -211,6 +211,14 @@ end
         @test any(m -> occursin("blank line breaking", m), msgs)
     end
 
+    @testset "expect-audit anchor mismatch does not duplicate unused" begin
+        path = joinpath("test", "corpus", "expect_anchor_mismatch.jl")
+        res = AgentRuleLint.check(ROOT; paths = [path])
+        ea = filter(d -> d.rule_id == "expect-audit" && d.path == path, res.violations)
+        @test length(ea) == 1
+        @test only(d.message for d in ea) == "expect not anchored to rule target syntax"
+    end
+
     @testset "explain uses registry docs" begin
         audit = AgentRuleLint.explain_rule("expect-audit"; root = ROOT)
         @test occursin("agentrulelint-expect: expect-audit", audit)

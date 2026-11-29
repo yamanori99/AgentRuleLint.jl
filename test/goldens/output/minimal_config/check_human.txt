@@ -16,7 +16,7 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │     > @test BIG
 └ @ AgentRuleLint (run `agentrulelint explain analysis-incomplete` for details)
 
-┌ Error: [AgentRuleLint] expect-audit [forbid] (25 violations, ceiling 0)
+┌ Error: [AgentRuleLint] expect-audit [forbid] (20 violations, ceiling 0)
 │   intent: Keep suppression comments auditable and fail-closed.
 │   do_not: Use inline or block comment expects to hide violations.
 │
@@ -29,9 +29,6 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │   test/corpus/crlf_expect.jl:1:1-1:50
 │     forbid rule suppression
 │     > # agentrulelint-expect: expect-audit reason="crlf"
-│   test/corpus/crlf_expect.jl:1:1-1:50
-│     unused expect
-│     > # agentrulelint-expect: expect-audit reason="crlf"
 │   test/corpus/expect_above_catch.jl:3:1-3:69
 │     expect forbidden above catch
 │     >     # agentrulelint-expect: silent-catch reason="forbidden placement"
@@ -41,14 +38,8 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │   test/corpus/expect_anchor_mismatch.jl:1:1-1:73
 │     expect not anchored to rule target syntax
 │     > ...rulelint-expect: silent-catch reason="must anchor to try or catch"
-│   test/corpus/expect_anchor_mismatch.jl:1:1-1:73
-│     unused expect
-│     > ...rulelint-expect: silent-catch reason="must anchor to try or catch"
 │   test/corpus/expect_anchor_mismatch_suppress.jl:1:1-1:71
 │     expect not anchored to rule target syntax
-│     > # agentrulelint-expect: no-internal-codename reason="must not suppress"
-│   test/corpus/expect_anchor_mismatch_suppress.jl:1:1-1:71
-│     unused expect
 │     > # agentrulelint-expect: no-internal-codename reason="must not suppress"
 │   test/corpus/expect_blank_line.jl:1:1-1:79
 │     blank line breaking expect attachment (unused)
@@ -62,9 +53,6 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │   test/corpus/expect_mixed_group_anchor.jl:2:1-2:73
 │     expect not anchored to rule target syntax
 │     > ...rulelint-expect: silent-catch reason="not eligible on same anchor"
-│   test/corpus/expect_mixed_group_anchor.jl:2:1-2:73
-│     unused expect
-│     > ...rulelint-expect: silent-catch reason="not eligible on same anchor"
 │   test/corpus/expect_multiline_call.jl:2:1-2:82
 │     expect inside multiline call arguments
 │     > ...int-expect: project/no-internal-codename reason="inside call args"
@@ -75,12 +63,23 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │     expect inside multiline call arguments
 │     > ...nt-expect: project/no-internal-codename reason="must not suppress"
 │   test/corpus/expect_runic_off.jl:2:1-2:81
-│     blank line breaking expect attachment (unused)
-│     > ...-expect: project/no-internal-codename reason="hidden in runic off"
-│   test/corpus/expect_runic_off.jl:2:1-2:81
 │     expect inside runic:off region forbidden
 │     > ...-expect: project/no-internal-codename reason="hidden in runic off"
-│ ... (+5 omitted)
+│   test/corpus/expect_runic_off_outside.jl:5:1-5:82
+│     unused expect
+│     > ...expect: project/no-internal-codename reason="outside runic region"
+│   test/corpus/expect_runic_off_suppress.jl:2:1-2:79
+│     expect inside runic:off region forbidden
+│     > ...nt-expect: project/no-internal-codename reason="must not suppress"
+│   test/corpus/expect_standalone.jl:1:1-1:69
+│     unused expect
+│     > # agentrulelint-expect: project/no-internal-codename reason="fixture"
+│   test/corpus/expect_whitespace_reason.jl:1:1-1:49
+│     empty reason
+│     > # agentrulelint-expect: expect-audit reason="   "
+│   test/corpus/trailing_expect.jl:1:1-1:58
+│     trailing inline expect
+│     > x = 1 # agentrulelint-expect: expect-audit reason="inline"
 └ @ AgentRuleLint (run `agentrulelint explain expect-audit` for details)
 
 ┌ Error: [Preset] shell-safety/process-pattern [deny] (12 violations, ceiling 0)
@@ -305,4 +304,4 @@ details)
 │                      ^^^^
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 76 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)
+Summary: 71 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)
