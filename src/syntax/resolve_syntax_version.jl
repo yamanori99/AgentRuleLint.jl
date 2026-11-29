@@ -1,17 +1,17 @@
 # Semver compat parsing uses Julia's stdlib Pkg/Versions.jl (same as Pkg.Versions.semver_spec).
 const _STDLIB_PKG_VERSIONS = joinpath(Sys.STDLIB, "Pkg", "src", "Versions.jl")
-const _SEMVER_SPEC_FN = Ref{Any}(nothing)
 
 function _stdlib_semver_spec(spec_str::AbstractString)
-    if _SEMVER_SPEC_FN[] === nothing
-        isfile(_STDLIB_PKG_VERSIONS) ||
-            throw(InternalError("stdlib Pkg Versions.jl missing: $_STDLIB_PKG_VERSIONS"))
-        mod = Module()
-        Base.include(mod, _STDLIB_PKG_VERSIONS)
-        _SEMVER_SPEC_FN[] =
-            Base.invokelatest(getfield, Base.invokelatest(getfield, mod, :Versions), :semver_spec)
-    end
-    return Base.invokelatest(_SEMVER_SPEC_FN[], String(strip(spec_str)))
+    isfile(_STDLIB_PKG_VERSIONS) ||
+        throw(InternalError("stdlib Pkg Versions.jl missing: $_STDLIB_PKG_VERSIONS"))
+    mod = Module()
+    Base.include(mod, _STDLIB_PKG_VERSIONS)
+    semver_spec = Base.invokelatest(
+        getfield,
+        Base.invokelatest(getfield, mod, :Versions),
+        :semver_spec,
+    )
+    return Base.invokelatest(semver_spec, String(strip(spec_str)))
 end
 
 const _SYNTAX_VERSION_CLI_PATTERN = r"^[0-9]+\.[0-9]+$"
