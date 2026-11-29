@@ -93,7 +93,7 @@ end
         colored = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => true))
         @test strip_ansi_local(colored) == plain
         @test !occursin("\e[36m", colored)
-        @test occursin("\e[31mError\e[39m", colored)
+        @test occursin("Must fix", colored)
     end
 
     @testset "json schema validation" begin
@@ -174,7 +174,8 @@ end
         res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus", "split_string.jl")])
         human = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
         agent = AgentRuleLint.format_agent(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
-        @test occursin("ceiling 0)", human)
+        @test occursin("FAILED (exit", human)
+        @test !occursin("ceiling 0)", human)
         @test occursin("ceiling=-", agent)
     end
 

@@ -1,25 +1,32 @@
-function _human_console_head_styled(io::IO, level::Level.T)
-    plain = human_console_level(level)
+function _human_heading_styled(io::IO, plain::AbstractString)
     color_enabled(io) || return plain
-    if level in HUMAN_LEVEL_RED
-        return emit_plain_or_styled(io, plain; color = :red)
-    elseif level in HUMAN_LEVEL_YELLOW
-        return emit_plain_or_styled(io, plain; color = :yellow)
-    end
-    return plain
+    return emit_plain_or_styled(io, plain; bold = true)
 end
 
-function _human_group_header(
-        io::IO,
-        label::AbstractString,
-        rule_id::AbstractString,
-        level::Level.T,
-        total::Int,
-        ceiling_s::AbstractString,
-    )
-    head = _human_console_head_styled(io, level)
-    counts = human_violation_phrase(total)
-    return "┌ $head: $label $rule_id [$(wire_name(level))] ($counts, ceiling $ceiling_s)"
+function _human_excerpt_line(root::AbstractString, d::Violation, width::Int)
+    loc = format_span_loc(d)
+    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && (loc = d.path)
+    snip = snippet_for_violation(root, d)
+    line = isempty(snip) ? loc : "$loc `$(snip)`"
+    visible_textwidth(line) <= width && return line
+    return _truncate_chars(line, width, with_ellipsis = true)
+end
+
+function _human_print_protected_diff!(buf::IO, preview::AbstractString, width::Int)
+    for ln in split(String(preview), '\n'; keepempty = false)
+        visible_textwidth(ln) <= width && (println(buf, ln); continue)
+        println(buf, _truncate_chars(ln, width, with_ellipsis = true))
+    end
+    return nothing
+end
+
+function _human_protected_loc_line(d::Violation, include_diff::Bool, width::Int)
+    loc = format_span_loc(d)
+    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && (loc = d.path)
+    stats = _protected_stats_suffix(d.message)
+    line = include_diff ? loc : loc * stats
+    visible_textwidth(line) <= width && return line
+    return _truncate_chars(line, width, with_ellipsis = true)
 end
 
 function format_human(
@@ -27,99 +34,85 @@ function format_human(
         root::AbstractString = pwd(),
         io::IO = stdout,
         output_width::Union{Nothing, Int} = nothing,
-        _agentrulelint_version::Union{Nothing, AbstractString} = nothing, # test-only: override the displayed version (see test_output_goldens.jl)
+        _agentrulelint_version::Union{Nothing, AbstractString} = nothing,
     )
     width = resolve_human_output_width(io; output_width = output_width)
     buf = IOBuffer()
-    ceilings = result.ceilings
-    review = result.approval_by_review
-    listed = review ? must_fix_active_violations(result.violations) : active_violations(result.violations)
-    needs_review = review ? needs_approval_active_violations(result.violations) : Violation[]
-    groups = violations_by_rule(listed)
-    max_hits = result.max_hits_per_rule
-    cfg_label = result.config_source.path
+    violations = active_violations(result.violations)
+    if isempty(violations)
+        println(buf, human_verdict_line(result, violations))
+        return String(take!(buf))
+    end
+    sections = group_human_findings(violations)
+    locations_shown = 0
+    location_cap_hit = false
 
-    ver = something(_agentrulelint_version, string(AGENTRULELINT_VERSION))
-    banner = human_policy_banner(result, ver)
-    println(buf, banner)
-    notice = format_config_notice_line(result.config_notice)
-    !isempty(notice) && println(buf, notice)
-    println(buf)
-
-    for (rule_id, ds) in groups
-        d0 = ds[1]
-        label = origin_label(d0.origin)
-        total = length(ds)
-        ceiling_s = human_ceiling_display(ceilings, rule_id)
-        header = _human_group_header(io, label, rule_id, d0.level, total, ceiling_s)
-        if visible_textwidth(header) <= width
-            println(buf, header)
-        else
-            println(buf, _truncate_chars(header, width, with_ellipsis = true))
-        end
-        println_wrapped_labeled(buf, "│   ", "intent: ", d0.intent, width)
-        println_wrapped_labeled(buf, "│   ", "do_not: ", d0.do_not, width)
-        println(buf, "│")
-
-        limit = min(total, max_hits)
-        for i in 1:limit
-            d = ds[i]
-            loc_body = format_span_loc(d)
-            (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && (loc_body = d.path)
-            loc_line = "│   $loc_body"
-            if visible_textwidth(loc_line) <= width
-                println(buf, loc_line)
+    for sec in sections
+        heading = _human_heading_styled(io, human_disposition_heading(sec.disposition))
+        println(buf, heading)
+        for rg in sec.rule_groups
+            count = length(rg.findings)
+            head = "$(rg.rule_id) ($count): $(rg.message)"
+            if visible_textwidth(head) <= width
+                println(buf, head)
             else
-                println(buf, _truncate_chars(loc_line, width, with_ellipsis = true))
+                println(buf, _truncate_chars(head, width, with_ellipsis = true))
             end
-            !isempty(d.message) &&
-                println_wrapped_labeled(buf, "│     ", "", d.message, width)
-            println_human_code_gutter(buf, width, root, d)
-        end
-
-        if total > limit
-            omit = "│     ... (+$(total - limit) omitted)"
-            for ln in wrap_prose_lines("", "", omit, width)
-                println(buf, ln)
+            if !isempty(rg.fix)
+                fix_ln = "fix: $(rg.fix)"
+                if visible_textwidth(fix_ln) <= width
+                    println(buf, fix_ln)
+                else
+                    for ln in wrap_prose_lines("", "", fix_ln, width)
+                        println(buf, ln)
+                    end
+                end
             end
+            protected_diff_shown = false
+            for (i, d) in enumerate(rg.findings)
+                locations_shown >= HUMAN_LOCATION_CAP_TOTAL && (location_cap_hit = true; break)
+                locations_shown += 1
+                is_prot = d.rule_id == PROTECTED_PATHS_RULE
+                show_diff = is_prot && !protected_diff_shown && !isempty(d.diff_preview)
+                show_diff && (protected_diff_shown = true)
+                if show_diff
+                    println(buf, _human_protected_loc_line(d, true, width))
+                    _human_print_protected_diff!(buf, d.diff_preview, width)
+                elseif is_prot
+                    println(buf, _human_protected_loc_line(d, false, width))
+                else
+                    loc = format_span_loc(d)
+                    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && (loc = d.path)
+                    line = loc
+                    if i <= HUMAN_EXCERPT_CAP
+                        snip = snippet_for_violation(root, d)
+                        !isempty(snip) && (line = "$loc `$snip`")
+                    end
+                    if visible_textwidth(line) > width
+                        line = _truncate_chars(line, width, with_ellipsis = true)
+                    end
+                    println(buf, line)
+                end
+            end
+            location_cap_hit && break
         end
-
-        footer = human_rule_footer(rule_id, d0.origin, cfg_label)
-        for ln in wrap_prose_lines("", "", footer, width)
-            println(buf, ln)
-        end
+        location_cap_hit && break
         println(buf)
     end
 
-    if !isempty(needs_review)
-        println(buf, "Needs human approval ($(length(needs_review)) findings, excluded from exit):")
-        rev_groups = violations_by_rule(needs_review)
-        for (rule_id, ds) in rev_groups
-            d0 = ds[1]
-            label = origin_label(d0.origin)
-            total = length(ds)
-            header = "┌ Needs human approval: $label $rule_id [$(wire_name(d0.level))] ($total)"
-            if visible_textwidth(header) <= width
-                println(buf, header)
-            else
-                println(buf, _truncate_chars(header, width, with_ellipsis = true))
-            end
-            for d in ds
-                loc_body = format_span_loc(d)
-                (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && (loc_body = d.path)
-                println(buf, "│   $loc_body")
-                !isempty(d.message) && println_wrapped_labeled(buf, "│     ", "", d.message, width)
-            end
-            println(buf, "└")
-            println(buf)
-        end
+    if location_cap_hit
+        omitted = length(violations) - locations_shown
+        omitted > 0 && println(buf, "... ($omitted finding locations omitted; display cap $(HUMAN_LOCATION_CAP_TOTAL))")
     end
 
-    rule_hits = length(groups)
-    status = result.exit_code == 0 ? "PASSED" : "FAILED"
-    by_origin = human_summary_by_origin(groups)
-    summary =
-        "Summary: $(result.violation_count) violations across $rule_hits rules ($by_origin) — $status $(verdict_exit_paren(result))"
-    println(buf, summary)
+    println(buf, human_explain_line(sections))
+    verdict = human_verdict_line(result, violations)
+    if result.approval_by_review && any(
+            d -> d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL,
+            violations,
+        )
+        verdict = verdict * " Approval-required findings are excluded from exit until reviewed."
+    end
+    println(buf, verdict)
     return String(take!(buf))
 end

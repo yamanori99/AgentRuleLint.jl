@@ -1,0 +1,10 @@
+Must fix (fix the code; do not suppress the finding or weaken the test)
+expect-audit (1): unused expect
+fix: Place the expect on its anchor line with a non-empty reason, or remove it.
+test/corpus/y.jl:1:1-1:5
+silent-catch (1): swallow
+fix: Catch only the expected exception type; rethrow() otherwise.
+src/a.jl:1:1-1:5
+
+Explain one finding: agentrulelint explain expect-audit
+FAILED (exit 1): fix 2 (expect-audit 1, silent-catch 1).

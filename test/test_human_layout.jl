@@ -1,0 +1,164 @@
+# Human layout goldens (#110 PR 1). Fails on main without the new formatter.
+
+const HUMAN_LAYOUT_GOLDEN_DIR = joinpath(@__DIR__, "goldens", "human_layout")
+
+function _layout_violation(;
+        rule_id = "test-integrity",
+        path = "test/corpus/x.jl",
+        message = "msg",
+        disposition = AgentRuleLint.FindingDisposition.MUST_FIX,
+        fix = "Restore an assertion that exercises the code under test; fix the implementation, not the test.",
+        diff_preview = "",
+        line = 1,
+    )
+    return AgentRuleLint.Violation(
+        rule_id,
+        AgentRuleLint.Origin.AGENTRULELINT,
+        AgentRuleLint.Level.DENY,
+        path,
+        AgentRuleLint.Span(line, 1, line, 5),
+        line,
+        "",
+        AgentRuleLint.ExpectStatus.NONE,
+        false,
+        message,
+        "intent",
+        "do_not",
+        disposition;
+        fix = fix,
+        diff_preview = diff_preview,
+    )
+end
+
+function _layout_result(vs; exit_code = 1, approval_by_review = false)
+    return AgentRuleLint.CheckResult(
+        vs,
+        true,
+        exit_code,
+        AgentRuleLint.ConfigSource(),
+        AgentRuleLint.OutputFormat.HUMAN,
+        20,
+        0,
+        length(vs);
+        approval_by_review = approval_by_review,
+    )
+end
+
+function _write_layout_golden(name::AbstractString, text::AbstractString)
+    path = joinpath(HUMAN_LAYOUT_GOLDEN_DIR, name)
+    write(path, _golden_normalize_text(text))
+    return path
+end
+
+function _assert_layout_golden(name::AbstractString, text::AbstractString)
+    want = read(joinpath(HUMAN_LAYOUT_GOLDEN_DIR, name), String)
+    @test _golden_normalize_text(text) == want
+    return nothing
+end
+
+@testset "human layout goldens" begin
+    io = IOContext(IOBuffer(), :color => false)
+
+    @testset "no findings" begin
+        res = _layout_result(AgentRuleLint.Violation[]; exit_code = 0)
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        _assert_layout_golden("no_findings.txt", out)
+        @test out == "PASSED (exit 0): no findings\n"
+    end
+
+    @testset "one finding" begin
+        d = _layout_violation(message = "trivial @test true")
+        res = _layout_result([d])
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        _assert_layout_golden("one_finding.txt", out)
+        @test occursin("fix:", out)
+        @test occursin("Explain one finding:", out)
+    end
+
+    @testset "many rules" begin
+        vs = [
+            _layout_violation(
+                rule_id = "silent-catch",
+                message = "swallow",
+                path = "src/a.jl",
+                fix = "Catch only the expected exception type; rethrow() otherwise.",
+            ),
+            _layout_violation(
+                rule_id = "expect-audit",
+                message = "unused expect",
+                path = "test/corpus/y.jl",
+                fix = "Place the expect on its anchor line with a non-empty reason, or remove it.",
+            ),
+        ]
+        res = _layout_result(vs)
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        _assert_layout_golden("many_rules.txt", out)
+        @test occursin("silent-catch", out)
+        @test occursin("expect-audit", out)
+    end
+
+    @testset "many findings cap" begin
+        vs = AgentRuleLint.Violation[]
+        for i in 1:205
+            push!(
+                vs,
+                _layout_violation(
+                    path = "test/corpus/cap_$i.jl",
+                    message = "hit $i",
+                    line = 1,
+                ),
+            )
+        end
+        res = _layout_result(vs)
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        _assert_layout_golden("many_findings.txt", out)
+        lines = split(strip(out), '\n')
+        @test length(lines) >= 3
+        tail = join(lines[max(1, end - 2):end], '\n')
+        @test occursin("FAILED (exit", tail)
+        @test occursin("test-integrity", tail)
+        @test occursin("display cap 200", out)
+    end
+
+    @testset "mixed dispositions" begin
+        vs = [
+            _layout_violation(rule_id = "test-integrity", message = "must"),
+            _layout_violation(
+                rule_id = "protected-paths",
+                message = "protected path changed; changed lines 1 (+1 -0)",
+                disposition = AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL,
+                fix = "",
+                path = ".JETLSConfig.toml",
+            ),
+        ]
+        res = _layout_result(vs; approval_by_review = true)
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        _assert_layout_golden("mixed_dispositions.txt", out)
+        @test occursin("Must fix", out)
+        @test occursin("Needs owner approval", out)
+        @test occursin("Approval-required findings", out)
+    end
+
+    @testset "protected diff preview" begin
+        preview = "@@ -1,2 +1,2 @@\n-line2\n+changed"
+        d = _layout_violation(
+            rule_id = "protected-paths",
+            message = "protected; changed lines 2 (+1 -1)",
+            disposition = AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL,
+            fix = "",
+            path = ".JETLSConfig.toml",
+            diff_preview = preview,
+        )
+        res = _layout_result([d])
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        _assert_layout_golden("protected_diff.txt", out)
+        @test occursin("@@", out)
+        @test occursin("+changed", out)
+    end
+end
+
+@testset "RuleDef fix registration" begin
+    for def in AgentRuleLint.RULE_DEFS
+        @test def.fix isa String
+    end
+end

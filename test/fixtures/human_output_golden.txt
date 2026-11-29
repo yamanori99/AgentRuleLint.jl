@@ -1,22 +1,9 @@
-AgentRuleLint v<VERSION> (policy bundle base: origin/main @ 9f2c1a4e, pos: utf8-line-col)
+Must fix (fix the code; do not suppress the finding or weaken the test)
+expect-audit (1): block comment expect forbidden
+fix: Place the expect on its anchor line with a non-empty reason, or remove it.
+test/corpus/block_expect.jl:1:1-1:60 `#= block agentrulelint-expect: expect-audit reason="nope" =#`
+project/no-internal-codename (1): forbidden literal matched (folded)
+test/corpus/split_string.jl:1:10-1:33 `"INT" * "ERNAL_CODENAME"`
 
-┌ Error: [AgentRuleLint] expect-audit [forbid] (1 violation, ceiling 0)
-│   intent: Keep suppression comments auditable and fail-closed.
-│   do_not: Use inline or block comment expects to hide violations.
-│
-│   test/corpus/block_expect.jl:1:1-1:60
-│     block comment expect forbidden
-│     > #= block agentrulelint-expect: expect-audit reason="nope" =#
-└ @ AgentRuleLint (run `agentrulelint explain expect-audit` for details)
-
-┌ Error: [Project] project/no-internal-codename [deny] (1 violation, ceiling 0)
-│   intent: Keep internal codenames out of public package files.
-│   do_not: Split or dynamically concatenate forbidden strings to bypass the check.
-│
-│   test/corpus/split_string.jl:1:10-1:33
-│     forbidden literal matched (folded)
-│     > secret = "INT" * "ERNAL_CODENAME"
-│                ^^^^^^^^^^^^^^^^^^^^^^^^
-└ @ Project .AgentRuleLint.jl.toml ([[project_rules]])
-
-Summary: 2 violations across 2 rules (1 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)
+Explain one finding: agentrulelint explain expect-audit
+FAILED (exit 1): fix 2 (expect-audit 1, project/no-internal-codename 1).
