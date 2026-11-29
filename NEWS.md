@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### test-integrity-skip-reason: opt-in syntax for skip/broken reasons (#35 step 1)
+
+Built-in rule `test-integrity-skip-reason` (default `allow`) requires machine-checkable
+reasons on `@test_skip`, `@test_broken`, and keyword `skip=` / `broken=` `@test` forms.
+See `docs/test-integrity-skip-reasons.md`. Default-off until a later ratchet; diff
+skip/broken counts are unchanged. Out of scope: open-issue checks and removed-assertion
+commit trailers.
+
 ### UTF-8: `slice_line_codepoint_cols` end column
 
 Spans whose end column falls on a multi-byte codepoint no longer raise
