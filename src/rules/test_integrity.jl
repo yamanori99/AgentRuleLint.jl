@@ -429,6 +429,7 @@ function _include_rename_covers_include_key(
         contexts::Vector{FileContext},
         head_includes::Set{String},
         path_events::Vector{DiffPathEvent},
+        syntax_version::VersionNumber,
     )
     old_norm = _include_key_normalize(inc_key)
     _rename_covers_include(old_norm, head_includes, path_events) || return false
@@ -443,7 +444,7 @@ function _include_rename_covers_include_key(
     isempty(new_norm) && return false
     git_tree_path_exists(root, base_sha, old_norm) || return false
     base_src = git_show_blob_at_commit(root, base_sha, old_norm)
-    base_tree = parse_source(base_src; filename = old_norm)
+    base_tree = parse_source(base_src; filename = old_norm, syntax_version = syntax_version)
     base_fp = _ti_file_fingerprint(base_tree, base_src)
     fc = _context_for_path(contexts, new_norm)
     fc === nothing && return false
@@ -460,12 +461,13 @@ function _split_covers_removed_include(
         path_events::Vector{DiffPathEvent},
         base_driver_includes::Set{String},
         head_driver_includes::Set{String},
+        syntax_version::VersionNumber,
     )
     old_norm = _include_key_normalize(inc_key)
     _path_deleted_in_diff(path_events, old_norm) || return false
     git_tree_path_exists(root, base_sha, old_norm) || return false
     base_src = git_show_blob_at_commit(root, base_sha, old_norm)
-    base_tree = parse_source(base_src; filename = old_norm)
+    base_tree = parse_source(base_src; filename = old_norm, syntax_version = syntax_version)
     base_fp = _ti_file_fingerprint(base_tree, base_src)
     new_paths = setdiff(head_driver_includes, base_driver_includes)
     isempty(new_paths) && return false
@@ -518,6 +520,7 @@ function _runtests_include_removal_accounted_for(
         head_driver_includes::Set{String},
         head_runtests_tree::SyntaxTree,
         head_runtests_src::AbstractString,
+        syntax_version::VersionNumber,
     )
     _include_rename_covers_include_key(
         inc_key,
@@ -526,6 +529,7 @@ function _runtests_include_removal_accounted_for(
         contexts,
         head_driver_includes,
         path_events,
+        syntax_version,
     ) && return true
     _split_covers_removed_include(
         inc_key,
@@ -535,6 +539,7 @@ function _runtests_include_removal_accounted_for(
         path_events,
         base_driver_includes,
         head_driver_includes,
+        syntax_version,
     ) && return true
     for inc in _driver_reachable_include_paths(head_runtests_tree, head_runtests_src)
         _include_paths_match(inc, inc_key) && return true
@@ -853,10 +858,16 @@ function _tol_grew(base::Union{Nothing, Float64}, head::Union{Nothing, Float64})
     return head > base
 end
 
-function literal_include_graph(runtests_src::AbstractString; tree = nothing)
+function literal_include_graph(
+        runtests_src::AbstractString;
+        tree = nothing,
+        syntax_version::VersionNumber,
+    )
     paths = String[]
     src = normalize_source(runtests_src)
-    greentree = tree === nothing ? parse_source(src; filename = RUNTESTS_REL) : tree
+    greentree =
+        tree === nothing ? parse_source(src; filename = RUNTESTS_REL, syntax_version = syntax_version) :
+        tree
     push!(paths, RUNTESTS_REL)
     for inc in _driver_reachable_include_paths(greentree, src)
         rel = normalize_path(inc)
@@ -887,13 +898,16 @@ function _diff_test_skip_broken!(
         head_src::AbstractString,
         base_ref::AbstractString;
         head_tree = nothing,
+        syntax_version::VersionNumber,
     )
     sha = git_resolve_commit_sha(root, base_ref)
-    ht = head_tree === nothing ? parse_source(head_src; filename = path) : head_tree
+    ht =
+        head_tree === nothing ? parse_source(head_src; filename = path, syntax_version = syntax_version) :
+        head_tree
     counts = _count_macro_ops(ht, head_src, _SKIP_BROKEN_MACROS)
     base_counts = if git_tree_path_exists(root, sha, path)
         base_src = git_show_blob_at_commit(root, sha, path)
-        base_tree = parse_source(base_src; filename = path)
+        base_tree = parse_source(base_src; filename = path, syntax_version = syntax_version)
         _count_macro_ops(base_tree, base_src, _SKIP_BROKEN_MACROS)
     else
         Dict(m => 0 for m in _SKIP_BROKEN_MACROS)
@@ -924,13 +938,16 @@ function _diff_runtests_removed!(
         contexts::Vector{FileContext},
         path_events::Vector{DiffPathEvent};
         head_tree = nothing,
+        syntax_version::VersionNumber,
     )
     path = RUNTESTS_REL
     sha = git_resolve_commit_sha(root, base_ref)
     git_tree_path_exists(root, sha, path) || return
     base_src = git_show_blob_at_commit(root, sha, path)
-    base_tree = parse_source(base_src; filename = path)
-    ht = head_tree === nothing ? parse_source(head_src; filename = path) : head_tree
+    base_tree = parse_source(base_src; filename = path, syntax_version = syntax_version)
+    ht =
+        head_tree === nothing ? parse_source(head_src; filename = path, syntax_version = syntax_version) :
+        head_tree
     base_entries = Set((e.kind, e.key) for e in _runtests_entries(base_tree, base_src))
     head_entries = Set((e.kind, e.key) for e in _runtests_entries(ht, head_src))
     base_driver_includes = Set(_include_key_normalize(p) for p in _driver_reachable_include_paths(base_tree, base_src))
@@ -949,6 +966,7 @@ function _diff_runtests_removed!(
                 head_driver_includes,
                 ht,
                 head_src,
+                syntax_version,
             ) && continue
         elseif kind == :testset
             _testset_title_in_head_includes(key, contexts, ht, head_src) && continue
@@ -975,9 +993,12 @@ function _diff_approx_tolerances!(
         base_src::AbstractString,
         changed::Set{Int};
         head_tree = nothing,
+        syntax_version::VersionNumber,
     )
-    ht = head_tree === nothing ? parse_source(head_src; filename = path) : head_tree
-    base_tree = parse_source(base_src; filename = path)
+    ht =
+        head_tree === nothing ? parse_source(head_src; filename = path, syntax_version = syntax_version) :
+        head_tree
+    base_tree = parse_source(base_src; filename = path, syntax_version = syntax_version)
     head_snaps = _collect_approx_tolerances(ht, head_src)
     base_snaps = _collect_approx_tolerances(base_tree, base_src)
     base_by_key = Dict{String, ApproxTolSnapshot}()
@@ -1023,16 +1044,31 @@ function _head_runtests_normalized(contexts::Vector{FileContext}, root::Abstract
     return normalize_source(read(ap, String))
 end
 
-function _base_runtests_include_set(root::AbstractString, sha::AbstractString)
+function _base_runtests_include_set(
+        root::AbstractString,
+        sha::AbstractString,
+        syntax_version::VersionNumber,
+    )
     git_tree_path_exists(root, sha, RUNTESTS_REL) || return Set{String}()
     base_src = git_show_blob_at_commit(root, sha, RUNTESTS_REL)
-    return Set(_normalize_test_include_path(p) for p in literal_include_graph(base_src) if p != RUNTESTS_REL)
+    return Set(
+        _normalize_test_include_path(p) for p in
+            literal_include_graph(base_src; syntax_version = syntax_version) if p != RUNTESTS_REL
+    )
 end
 
-function _head_runtests_include_set(head_src::AbstractString; tree = nothing)
+function _head_runtests_include_set(
+        head_src::AbstractString;
+        tree = nothing,
+        syntax_version::VersionNumber,
+    )
     isempty(head_src) && return Set{String}()
     return Set(
-        _normalize_test_include_path(p) for p in literal_include_graph(head_src; tree = tree) if p != RUNTESTS_REL
+        _normalize_test_include_path(p) for p in literal_include_graph(
+                head_src;
+                tree = tree,
+                syntax_version = syntax_version,
+            ) if p != RUNTESTS_REL
     )
 end
 
@@ -1141,6 +1177,7 @@ function _diff_deleted_test_files!(
         diff_scope::DiffScope,
         contexts::Vector{FileContext},
         path_events::Vector{DiffPathEvent},
+        syntax_version::VersionNumber,
     )
     diags = Violation[]
     sha = git_resolve_commit_sha(root, diff_base)
@@ -1153,8 +1190,12 @@ function _diff_deleted_test_files!(
             break
         end
     end
-    head_includes = _head_runtests_include_set(head_rt; tree = runtests_tree)
-    base_includes = _base_runtests_include_set(root, sha)
+    head_includes = _head_runtests_include_set(
+        head_rt;
+        tree = runtests_tree,
+        syntax_version = syntax_version,
+    )
+    base_includes = _base_runtests_include_set(root, sha, syntax_version)
 
     for f in diff_scope.files
         if f.path == RUNTESTS_REL && f.status == 'D'
@@ -1237,6 +1278,7 @@ function run_test_integrity(
         policy::PolicyBundle;
         diff_base = nothing,
         diff_scope = nothing,
+        syntax_version::VersionNumber,
     )
     lvl = _test_integrity_level(policy)
     lvl == Level.ALLOW && return Violation[]
@@ -1247,7 +1289,11 @@ function run_test_integrity(
         fc.parsed.path == RUNTESTS_REL && (runtests_fc = fc)
     end
     if runtests_fc !== nothing
-        for p in literal_include_graph(runtests_fc.parsed.normalized; tree = runtests_fc.tree)
+        for p in literal_include_graph(
+                runtests_fc.parsed.normalized;
+                tree = runtests_fc.tree,
+                syntax_version = syntax_version,
+            )
             push!(exit_paths, normalize_path(p))
         end
     else
@@ -1265,7 +1311,18 @@ function run_test_integrity(
     sha = git_resolve_commit_sha(root, diff_base)
     path_events = diff_scope === nothing ? DiffPathEvent[] : git_diff_path_events(root, diff_base)
     if diff_scope !== nothing
-        append!(diags, _diff_deleted_test_files!(policy, root, diff_base, diff_scope, contexts, path_events))
+        append!(
+            diags,
+            _diff_deleted_test_files!(
+                policy,
+                root,
+                diff_base,
+                diff_scope,
+                contexts,
+                path_events,
+                syntax_version,
+            ),
+        )
     end
     for fc in contexts
         path = fc.parsed.path
@@ -1288,6 +1345,7 @@ function run_test_integrity(
             head_src,
             diff_base;
             head_tree = fc.tree,
+            syntax_version = syntax_version,
         )
         if path == RUNTESTS_REL && diff_scope !== nothing
             _diff_runtests_removed!(
@@ -1299,6 +1357,7 @@ function run_test_integrity(
                 contexts,
                 path_events;
                 head_tree = fc.tree,
+                syntax_version = syntax_version,
             )
         end
         git_tree_path_exists(root, sha, path) || continue
@@ -1311,6 +1370,7 @@ function run_test_integrity(
             base_src,
             changed;
             head_tree = fc.tree,
+            syntax_version = syntax_version,
         )
     end
     return diags

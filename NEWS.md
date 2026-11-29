@@ -20,6 +20,16 @@ unchanged for anchors that already succeeded; violations that previously failed
 during fingerprint assignment now receive stable `v1:` fingerprints
 ([#210](https://github.com/yamanori99/AgentRuleLint.jl/issues/210)).
 
+### Target parse syntax version from `[compat] julia` ([#57](https://github.com/yamanori99/AgentRuleLint.jl/issues/57))
+
+`check` parses Julia sources at the lowest `MAJOR.MINOR` admitted by the target
+repository root `Project.toml` `[compat] julia` (minimal parser aligned with Pkg compat
+forms; see `test_compat_julia_lower_bound_parity.jl`). Missing
+`Project.toml` or a `julia` entry uses the running Julia version. `--syntax-version MAJOR.MINOR`
+overrides. JSON headers add optional `syntax_version_source` (`compat`, `running`, or
+`cli`). Under `--diff`, compat is read from the working tree (changing `[compat] julia`
+changes the parse version). Subpackage `Project.toml` files are out of scope.
+
 ### Preset `moved-definition` (opt-in, `--diff`)
 
 Enable with `presets = ["moved-definition"]`. Under `--diff`, reports `function`,

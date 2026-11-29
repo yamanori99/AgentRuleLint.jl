@@ -107,7 +107,11 @@ end
 
 function _ti_class_collect_rule_diag_templates(src_path::AbstractString)
     src = read(src_path, String)
-    tree = _TI_CLASS_ARL.parse_source(src; filename = basename(src_path))
+    tree = _TI_CLASS_ARL.parse_source(
+        src;
+        filename = basename(src_path),
+        syntax_version = VERSION,
+    )
     msgs = String[]
     analysis_incomplete = Ref(false)
     function walk!(node, pos::Int)

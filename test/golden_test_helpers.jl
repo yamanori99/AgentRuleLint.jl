@@ -17,7 +17,11 @@ function _golden_substitute_runtime(
         (t = replace(t, git_version => OUTPUT_GOLDEN_GIT_VERSION_PLACEHOLDER))
     t = replace(t, ver => OUTPUT_GOLDEN_VERSION_PLACEHOLDER)
     t = replace(t, AgentRuleLint.parser_rev_string() => OUTPUT_GOLDEN_PARSER_PLACEHOLDER)
-    t = replace(t, AgentRuleLint.syntax_version_string() => OUTPUT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER)
+    parse_ver, _ = AgentRuleLint.resolve_target_syntax_version(ROOT)
+    t = replace(
+        t,
+        AgentRuleLint.format_syntax_version(parse_ver) => OUTPUT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER,
+    )
     return t
 end
 

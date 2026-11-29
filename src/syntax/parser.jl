@@ -2,8 +2,8 @@ const PARSER_TREE = JuliaSyntax.GreenNode
 
 const JULIASYNTAX_PKG_UUID = Base.UUID("70703baa-626e-46a2-a12c-08ffd08c73b4")
 
-"""JuliaSyntax source `version` passed to `parseall` for this process (per-run until #57)."""
-const DEFAULT_PARSE_SYNTAX_VERSION = VERSION
+"""Parse `version` for `parseall` when callers omit `syntax_version` (running Julia MAJOR.MINOR)."""
+const DEFAULT_PARSE_SYNTAX_VERSION = VersionNumber(VERSION.major, VERSION.minor, 0)
 
 # Test-only hook; default `nothing`. Scoped per `with_parse_source_observer` task.
 const PARSE_SOURCE_OBSERVER = Base.ScopedValues.ScopedValue{Any}(nothing)
@@ -12,7 +12,11 @@ function with_parse_source_observer(f::Function, observer)
     return Base.ScopedValues.with(f, PARSE_SOURCE_OBSERVER => observer)
 end
 
-function parse_source(text::AbstractString; syntax_version = DEFAULT_PARSE_SYNTAX_VERSION, filename = nothing)
+function parse_source(
+        text::AbstractString;
+        syntax_version::VersionNumber = DEFAULT_PARSE_SYNTAX_VERSION,
+        filename = nothing,
+    )
     obs = PARSE_SOURCE_OBSERVER[]
     if obs !== nothing
         obs((; text = String(text), syntax_version = syntax_version, filename = filename))
@@ -34,12 +38,6 @@ function parse_source(text::AbstractString; syntax_version = DEFAULT_PARSE_SYNTA
         end
         rethrow()
     end
-end
-
-"""Wire value for the JSON / report `syntax_version` header field (`MAJOR.MINOR`)."""
-function syntax_version_string()::String
-    v = DEFAULT_PARSE_SYNTAX_VERSION
-    return "$(v.major).$(v.minor)"
 end
 
 function _manifest_candidate_paths(root_pkgdir::AbstractString)::Vector{String}

@@ -141,8 +141,16 @@
           "type": "string"
         },
         "syntax_version": {
-          "description": "Julia language version string passed to JuliaSyntax parseall for this check run (MAJOR.MINOR). One value per run until per-file versioning (#57).",
+          "description": "Julia language version string passed to JuliaSyntax parseall for this check run (MAJOR.MINOR).",
           "pattern": "^[0-9]+\\.[0-9]+$",
+          "type": "string"
+        },
+        "syntax_version_source": {
+          "enum": [
+            "cli",
+            "compat",
+            "running"
+          ],
           "type": "string"
         },
         "type": {
@@ -161,6 +169,7 @@
         "parser",
         "position_encoding",
         "syntax_version",
+        "syntax_version_source",
         "type",
         "version"
       ],

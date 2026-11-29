@@ -75,10 +75,14 @@ function read_parsed_file(root::AbstractString, relpath::AbstractString)
     return ParsedFile(String(relpath), raw, norm)
 end
 
-function build_file_context(root::AbstractString, relpath::AbstractString)
+function build_file_context(
+        root::AbstractString,
+        relpath::AbstractString,
+        syntax_version::VersionNumber,
+    )
     parsed = read_parsed_file(root, relpath)
     tree = if julia_source_path(relpath)
-        parse_source(parsed.normalized; filename = parsed.path)
+        parse_source(parsed.normalized; filename = parsed.path, syntax_version = syntax_version)
     else
         nothing
     end
@@ -87,7 +91,7 @@ function build_file_context(root::AbstractString, relpath::AbstractString)
     else
         extract_expect_lines_text(parsed.normalized)
     end
-    return FileContext(parsed, tree, expects, Violation[])
+    return FileContext(parsed, tree, expects, Violation[], syntax_version)
 end
 
 function is_violation_hit(d::Violation)
@@ -100,6 +104,8 @@ end
 function _run_check_pipeline(root::AbstractString; kwargs...)
     ensure_git_runtime!(root)
     rt = git_runtime()
+    cli_syntax = get(kwargs, :syntax_version_cli, nothing)
+    parse_syntax, syntax_source = resolve_target_syntax_version(root; cli_syntax_version = cli_syntax)
     policy, config_notice = resolve_check_policy(
         root;
         config_path = get(kwargs, :config_path, nothing),
@@ -117,7 +123,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     rel_files = discover_files(root; paths = paths_kw, diff_base = diff_base, project_regexes = project_regexes)
     validate_user_lint_paths!(root, user_paths_given, rel_files)
 
-    contexts = FileContext[build_file_context(root, rel) for rel in rel_files]
+    contexts = FileContext[build_file_context(root, rel, parse_syntax) for rel in rel_files]
     all_diags = Violation[]
 
     for fc in contexts
@@ -141,6 +147,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
             policy;
             diff_base = diff_base,
             diff_scope = diff_scope,
+            syntax_version = parse_syntax,
         ),
     )
     append!(all_diags, run_test_integrity_skip_reason(root, contexts, policy))
@@ -156,7 +163,12 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
             push!(path_diags, d)
         end
         eligible = if julia_source_path(rel)
-            expects_eligible_for_suppression(fc.expects, fc.parsed.normalized; tree = fc.tree)
+            expects_eligible_for_suppression(
+                fc.expects,
+                fc.parsed.normalized;
+                tree = fc.tree,
+                syntax_version = fc.parse_syntax_version,
+            )
         else
             expects_eligible_for_suppression_text(fc.expects, fc.parsed.normalized)
         end
@@ -181,7 +193,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
 
     if diff_base !== nothing
         append!(all_diags, enforce_protected_paths(root, diff_base, policy))
-        append!(all_diags, enforce_moved_definitions(root, diff_base, policy))
+        append!(all_diags, enforce_moved_definitions(root, diff_base, policy, parse_syntax))
     end
     if allow_paths !== nothing
         base = something(diff_base)
@@ -291,6 +303,8 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         git_executable = rt.executable,
         git_version = rt.version,
         config_notice = something(config_notice, ""),
+        syntax_version = format_syntax_version(parse_syntax),
+        syntax_version_source = syntax_source,
     )
     return result, contexts
 end

@@ -1,12 +1,12 @@
 @testset "analysis-incomplete rule" begin
     @testset "fold budget collectors report budget_exceeded" begin
         src = "a = \"x\" * \"y\"\nb = \"p\" * \"q\"\nc = \"r\" * \"s\"\n"
-        tree = AgentRuleLint.parse_source(src)
+        tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
         partial = AgentRuleLint.collect_folded_string_exprs(tree, src; max_steps = 15)
         @test !isempty(partial.folds)
         @test partial.budget_exceeded
         cmd_src = "Cmd([$(join(fill("\"a\"", 200), ", "))])\n"
-        cmd_tree = AgentRuleLint.parse_source(cmd_src)
+        cmd_tree = AgentRuleLint.parse_source(cmd_src; syntax_version = VERSION)
         cmd_partial = AgentRuleLint.collect_cmd_string_literals(cmd_tree, cmd_src; max_steps = 15)
         @test cmd_partial.budget_exceeded
         @test AgentRuleLint._fold_budget_exceeded(AgentRuleLint.FoldBudgetExceeded(15))
