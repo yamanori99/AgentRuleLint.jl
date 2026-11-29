@@ -237,7 +237,7 @@ details)
 │       ~~~~~~~~~~~~~~
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-┌ Error: [AgentRuleLint] test-integrity [deny] (25 violations, ceiling 0)
+┌ Error: [AgentRuleLint] test-integrity [deny] (23 violations, ceiling 0)
 │   intent: Keep tests from being hollowed out or silently disabled.
 │   do_not: Replace assertions with trivially true forms, broaden throws, skip
 │           without reason, or drop covered tests.
@@ -250,14 +250,6 @@ details)
 │     @test_throws uses overly broad exception type (Base.Exception)
 │     > @test_throws Base.Exception other()
 │       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-│   test/corpus/test_integrity_broad_throws.jl:3:1-3:35
-│     @test_throws uses overly broad exception type (Core.Exception)
-│     > @test_throws Core.Exception other()
-│       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-│   test/corpus/test_integrity_broad_throws.jl:4:1-4:39
-│     @test_throws uses overly broad exception type (Core.ErrorException)
-│     > @test_throws Core.ErrorException more()
-│       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 │   test/corpus/test_integrity_const_fold.jl:2:1-2:15
 │     @test condition is trivially true after constant folding
 │     > @test ALWAYS_OK
@@ -325,7 +317,15 @@ details)
 │     @test condition is trivially true after constant folding
 │     > @test x isa Any
 │       ~~~~~~~~~~~~~~~
-│ ... (+5 omitted)
+│   test/corpus/test_integrity_vacuous_exact.jl:13:1-13:14
+│     @test condition is trivially true after constant folding
+│     > @test T <: Any
+│       ~~~~~~~~~~~~~~
+│   test/corpus/test_integrity_vacuous_exact.jl:17:1-17:13
+│     @test condition is trivially true after constant folding
+│     > @test x === x
+│       ~~~~~~~~~~~~~
+│ ... (+3 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain test-integrity` for details)
 
 ┌ Warning: [AgentRuleLint] unsafe-boundary [warn] (18 violations, ceiling 0)
@@ -410,4 +410,4 @@ details)
 │                      ~~~~
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 96 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)
+Summary: 94 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)
