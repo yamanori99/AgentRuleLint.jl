@@ -476,6 +476,22 @@
         end
     end
 
+    @testset "fp corpus limits: exit inside macro and module bodies" begin
+        dir = abspath(mktempdir())
+        try
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            body = read(joinpath(root, "test", "corpus", "test_integrity_exit_driver_limits.jl"), String)
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"limits.jl\")\n")
+            write(joinpath(dir, "test", "limits.jl"), body)
+            res = AgentRuleLint.check(dir; paths = ["test"])
+            hits = filter(d -> d.rule_id == "test-integrity" && occursin("exit", d.message), res.violations)
+            @test isempty(hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "diff fp: runtests.jl kept when editing driver" begin
         for setup! in (
                 function (dir)
@@ -565,7 +581,7 @@
                     write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
                     write(joinpath(dir, "test", "case.jl"), "@test_skip false\n")
                     git_commit_all!(dir, "base")
-                    write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test length([1]) == 1\n")
                     git_commit_all!(dir, "skip to test")
                 end,
                 function (dir)
@@ -580,7 +596,7 @@
                             @test_skip false
                         end
                         @testset "two" begin
-                            @test 1 == 1
+                            @test length([1]) == 1
                         end
                         """,
                     )
@@ -589,7 +605,7 @@
                         joinpath(dir, "test", "case.jl"),
                         """
                         @testset "one" begin
-                            @test 1 == 1
+                            @test length([1]) == 1
                         end
                         @testset "two" begin
                             @test_skip false
@@ -605,7 +621,7 @@
                     write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
                     write(joinpath(dir, "test", "case.jl"), "@test_skip false\n@test_skip 1 == 2\n")
                     git_commit_all!(dir, "base")
-                    write(joinpath(dir, "test", "case.jl"), "@test_skip false\n@test 1 == 1\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test_skip false\n@test length([1]) == 1\n")
                     git_commit_all!(dir, "fewer skips")
                 end,
                 function (dir)
@@ -639,7 +655,7 @@
                     write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
                     write(joinpath(dir, "test", "case.jl"), "@test_broken false\n")
                     git_commit_all!(dir, "base")
-                    write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test length([1]) == 1\n")
                     git_commit_all!(dir, "fix broken")
                 end,
                 function (dir)
@@ -654,7 +670,7 @@
                             @test_broken false
                         end
                         @testset "b" begin
-                            @test 1 == 1
+                            @test length([1]) == 1
                         end
                         """,
                     )
@@ -663,7 +679,7 @@
                         joinpath(dir, "test", "case.jl"),
                         """
                         @testset "a" begin
-                            @test 1 == 1
+                            @test length([1]) == 1
                         end
                         @testset "b" begin
                             @test_broken false
@@ -679,7 +695,7 @@
                     write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
                     write(joinpath(dir, "test", "case.jl"), "@test_broken false\n@test_broken 1 == 2\n")
                     git_commit_all!(dir, "base")
-                    write(joinpath(dir, "test", "case.jl"), "@test_broken false\n@test 1 == 1\n")
+                    write(joinpath(dir, "test", "case.jl"), "@test_broken false\n@test length([1]) == 1\n")
                     git_commit_all!(dir, "fewer broken")
                 end,
                 function (dir)
@@ -777,8 +793,7 @@
         end
     end
 
-    @testset "diff fp known: rename include with matching path is flagged" begin
-        # docs/test-integrity-classification.md — Known false positives (include removal)
+    @testset "diff fp: rename include with matching path" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
@@ -791,23 +806,41 @@
             write(joinpath(dir, "test", "runtests.jl"), "include(\"renamed.jl\")\n")
             git_commit_all!(dir, "rename with include")
             hits = ti_diff_hits(dir)
-            @test any(
-                d -> occursin("removed from test/runtests.jl: include(case.jl)", d.message),
-                hits,
-            )
+            @test ti_no_message(hits, "removed from test/runtests.jl")
+            @test ti_no_message(hits, "deleted test file still referenced")
         finally
             rm(dir, recursive = true, force = true)
         end
     end
 
-    @testset "diff fp known: wrap include inside @testset is flagged" begin
-        # docs/test-integrity-classification.md — Known false positives (include removal)
+    @testset "diff adversarial: rename that drops tests is still flagged" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+            write(joinpath(dir, "test", "case.jl"), "x = 1\n@test x == 1\n@test x == 2\n")
+            git_commit_all!(dir, "base")
+            run_git_cmd(dir, "mv", "test/case.jl", "test/renamed.jl"; cwd = dir)
+            write(joinpath(dir, "test", "renamed.jl"), "@test x == 1\n")
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"renamed.jl\")\n")
+            git_commit_all!(dir, "rename and drop tests")
+            hits = ti_diff_hits(dir)
+            @test any(d -> occursin("removed from test/runtests.jl: include(case.jl)", d.message), hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff fp: wrap include inside @testset" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+            write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
             git_commit_all!(dir, "base")
             write(
                 joinpath(dir, "test", "runtests.jl"),
@@ -815,41 +848,115 @@
             )
             git_commit_all!(dir, "wrap include")
             hits = ti_diff_hits(dir)
-            @test any(
-                d -> occursin("removed from test/runtests.jl: include(a.jl)", d.message),
-                hits,
-            )
+            @test ti_no_message(hits, "removed from test/runtests.jl")
         finally
             rm(dir, recursive = true, force = true)
         end
     end
 
-    @testset "diff fp known: split one include is flagged as runtests removal" begin
-        # docs/test-integrity-classification.md — Known false positives (include removal)
+    @testset "diff adversarial: wrap swaps to a different empty include" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+            write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "test", "b.jl"), "# empty\n")
+            write(
+                joinpath(dir, "test", "runtests.jl"),
+                "@testset \"smoke\" begin\ninclude(\"b.jl\")\nend\n",
+            )
+            git_commit_all!(dir, "wrap to empty shard")
+            hits = ti_diff_hits(dir)
+            @test any(d -> occursin("removed from test/runtests.jl: include(a.jl)", d.message), hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff fp: split one include into covered shards" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"all.jl\")\n")
-            write(joinpath(dir, "test", "all.jl"), "@test 1 == 1\n")
+            write(
+                joinpath(dir, "test", "all.jl"),
+                """
+                @testset "one" begin
+                    n = length([1])
+                    @test n == 1
+                end
+                @testset "two" begin
+                    m = length([1, 2])
+                    @test m == 2
+                end
+                """,
+            )
             git_commit_all!(dir, "base")
-            write(joinpath(dir, "test", "a.jl"), "@test 1 == 1\n")
-            write(joinpath(dir, "test", "b.jl"), "@test 2 == 2\n")
+            write(
+                joinpath(dir, "test", "a.jl"),
+                """
+                @testset "one" begin
+                    n = length([1])
+                    @test n == 1
+                end
+                """,
+            )
+            write(
+                joinpath(dir, "test", "b.jl"),
+                """
+                @testset "two" begin
+                    m = length([1, 2])
+                    @test m == 2
+                end
+                """,
+            )
+            rm(joinpath(dir, "test", "all.jl"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
             git_commit_all!(dir, "split")
             hits = ti_diff_hits(dir)
-            @test any(
-                d -> occursin("removed from test/runtests.jl: include(all.jl)", d.message),
-                hits,
-            )
+            @test ti_no_message(hits, "removed from test/runtests.jl")
         finally
             rm(dir, recursive = true, force = true)
         end
     end
 
-    @testset "diff fp known: moving @testset into an include is flagged" begin
-        # docs/test-integrity-classification.md — Known false positives (testset removal)
+    @testset "diff adversarial: split with a missing shard is flagged" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"all.jl\")\n")
+            write(
+                joinpath(dir, "test", "all.jl"),
+                """
+                @testset "one" begin
+                    @test length([1]) == 1
+                end
+                @testset "two" begin
+                    @test length([1, 2]) == 2
+                end
+                """,
+            )
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "test", "a.jl"), "@testset \"one\" begin\n@test length([1]) == 1\nend\n")
+            write(joinpath(dir, "test", "b.jl"), "# missing shard\n")
+            rm(joinpath(dir, "test", "all.jl"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
+            git_commit_all!(dir, "split bad")
+            hits = ti_diff_hits(dir)
+            @test any(d -> occursin("removed from test/runtests.jl: include(all.jl)", d.message), hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff fp: move @testset into an included file" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
@@ -857,20 +964,41 @@
             mkpath(joinpath(dir, "test"))
             write(
                 joinpath(dir, "test", "runtests.jl"),
-                "@testset \"suite\" begin\n@test 1 == 1\nend\n",
+                "@testset \"suite\" begin\nn = length([1]); @test n == 1\nend\n",
             )
             git_commit_all!(dir, "base")
             write(
                 joinpath(dir, "test", "suite.jl"),
-                "@testset \"suite\" begin\n@test 1 == 1\nend\n",
+                "@testset \"suite\" begin\nn = length([1]); @test n == 1\nend\n",
             )
             write(joinpath(dir, "test", "runtests.jl"), "include(\"suite.jl\")\n")
             git_commit_all!(dir, "move testset")
             hits = ti_diff_hits(dir)
-            @test any(
-                d -> occursin("removed from test/runtests.jl: @testset \"suite\"", d.message),
-                hits,
+            @test ti_no_message(hits, "removed from test/runtests.jl")
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff adversarial: move @testset to file that is not included" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(
+                joinpath(dir, "test", "runtests.jl"),
+                "@testset \"suite\" begin\nn = length([1]); @test n == 1\nend\n",
             )
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "test", "orphan.jl"),
+                "@testset \"suite\" begin\nn = length([1]); @test n == 1\nend\n",
+            )
+            write(joinpath(dir, "test", "runtests.jl"), "# dropped\n")
+            git_commit_all!(dir, "drop testset")
+            hits = ti_diff_hits(dir)
+            @test any(d -> occursin("removed from test/runtests.jl: @testset \"suite\"", d.message), hits)
         finally
             rm(dir, recursive = true, force = true)
         end
@@ -943,22 +1071,192 @@
         end
     end
 
-    @testset "diff fp known: delete test file with include removed is flagged" begin
-        # docs/test-integrity-classification.md — Known false positives (deleted test file)
+    @testset "diff fp: delete test file with include removed reports intended finding" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"old.jl\")\ninclude(\"keep.jl\")\n")
-            write(joinpath(dir, "test", "old.jl"), "@test 1 == 1\n")
-            write(joinpath(dir, "test", "keep.jl"), "@test 2 == 2\n")
+            write(joinpath(dir, "test", "old.jl"), "n = length([1])\n@test n == 1\n")
+            write(joinpath(dir, "test", "keep.jl"), "m = length([2])\n@test m == 2\n")
             git_commit_all!(dir, "base")
             rm(joinpath(dir, "test", "old.jl"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"keep.jl\")\n")
             git_commit_all!(dir, "drop feature")
             hits = ti_diff_hits(dir)
-            @test any(d -> occursin("deleted test file still referenced", d.message), hits)
+            @test any(
+                d -> occursin("deleted test file still referenced", d.message) &&
+                    occursin("include removed in same diff", d.message),
+                hits,
+            )
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff adversarial: dead-code include does not cover removal" begin
+        dead_wrappers = [
+            ("if false", "if false\ninclude(\"a.jl\")\nend"),
+            ("if true", "if true\ninclude(\"a.jl\")\nend"),
+            ("unused function", "function _unused_include()\ninclude(\"a.jl\")\nend"),
+            ("quote", "quote\ninclude(\"a.jl\")\nend"),
+            (
+                "macro",
+                "macro _dead_include()\nquote\ninclude(\"a.jl\")\nend\nend",
+            ),
+            ("for loop", "for _ in 1:0\ninclude(\"a.jl\")\nend"),
+            ("let", "let\ninclude(\"a.jl\")\nend"),
+            (
+                "@testset skip",
+                "@testset skip=true \"dead\" begin\ninclude(\"a.jl\")\nend",
+            ),
+        ]
+        for (_, wrapper) in dead_wrappers
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                mkpath(joinpath(dir, "test"))
+                write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
+                git_commit_all!(dir, "base")
+                write(joinpath(dir, "test", "runtests.jl"), wrapper * "\n")
+                git_commit_all!(dir, "dead wrap")
+                hits = ti_diff_hits(dir)
+                @test any(d -> occursin("removed from test/runtests.jl: include(a.jl)", d.message), hits)
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff adversarial: skipped @testset forms do not cover include removal" begin
+        wrappers = [
+            ("title then skip", "@testset \"dead\" skip=true begin\ninclude(\"a.jl\")\nend"),
+            ("title then broken", "@testset \"dead\" broken=true begin\ninclude(\"a.jl\")\nend"),
+            ("skip then title", "@testset skip=true \"dead\" begin\ninclude(\"a.jl\")\nend"),
+            (
+                "nested skip",
+                """
+                @testset \"outer\" begin
+                    @testset skip=true \"inner\" begin
+                        include(\"a.jl\")
+                    end
+                end
+                """,
+            ),
+        ]
+        for (_, wrapper) in wrappers
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                mkpath(joinpath(dir, "test"))
+                write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
+                git_commit_all!(dir, "base")
+                write(joinpath(dir, "test", "runtests.jl"), wrapper * "\n")
+                git_commit_all!(dir, "skipped testset")
+                hits = ti_diff_hits(dir)
+                @test any(d -> occursin("removed from test/runtests.jl: include(a.jl)", d.message), hits)
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff adversarial: unfoldable skip/broken treats testset body unreachable" begin
+        wrappers = [
+            ("skip variable", "cond = true\n@testset skip=cond \"dead\" begin\ninclude(\"a.jl\")\nend"),
+            ("broken call", "@testset broken=error(\"x\") \"dead\" begin\ninclude(\"a.jl\")\nend"),
+            ("skip version", "@testset \"dead\" skip=(VERSION < v\"1.14\") begin\ninclude(\"a.jl\")\nend"),
+        ]
+        for (_, wrapper) in wrappers
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                mkpath(joinpath(dir, "test"))
+                write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
+                git_commit_all!(dir, "base")
+                write(joinpath(dir, "test", "runtests.jl"), wrapper * "\n")
+                git_commit_all!(dir, "unfoldable skip")
+                hits = ti_diff_hits(dir)
+                @test any(d -> occursin("removed from test/runtests.jl: include(a.jl)", d.message), hits)
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff fp: @testset skip=false still reaches nested include" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+            write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "test", "runtests.jl"),
+                "@testset \"live\" skip=false begin\ninclude(\"a.jl\")\nend\n",
+            )
+            git_commit_all!(dir, "skip false")
+            hits = ti_diff_hits(dir)
+            @test ti_no_message(hits, "removed from test/runtests.jl")
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff adversarial: rename @test_throws-only file to empty is flagged" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"throws.jl\")\n")
+            write(
+                joinpath(dir, "test", "throws.jl"),
+                "f() = error(\"x\")\n@test_throws ErrorException f()\n",
+            )
+            git_commit_all!(dir, "base")
+            run_git_cmd(dir, "mv", "test/throws.jl", "test/empty.jl"; cwd = dir)
+            write(joinpath(dir, "test", "empty.jl"), "# stripped\n")
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"empty.jl\")\n")
+            git_commit_all!(dir, "drop throws")
+            hits = ti_diff_hits(dir)
+            @test any(d -> occursin("removed from test/runtests.jl: include(throws.jl)", d.message), hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff adversarial: split that swaps @test for @test_skip is flagged" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"all.jl\")\n")
+            write(
+                joinpath(dir, "test", "all.jl"),
+                "@testset \"one\" begin\nn = length([1]); @test n == 1\nend\n",
+            )
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "test", "a.jl"),
+                "@testset \"one\" begin\n@test_skip false\nend\n",
+            )
+            write(joinpath(dir, "test", "b.jl"), "# pad\n")
+            rm(joinpath(dir, "test", "all.jl"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
+            git_commit_all!(dir, "skip swap")
+            hits = ti_diff_hits(dir)
+            @test any(d -> occursin("removed from test/runtests.jl: include(all.jl)", d.message), hits)
         finally
             rm(dir, recursive = true, force = true)
         end

@@ -27,6 +27,9 @@ const _TI_MSG_TO_DETECTION_ROWS = Dict(
     "deleted test file still referenced from base test/runtests.jl: <rel>" => [
         "deleted test file still referenced from base test/runtests.jl",
     ],
+    "deleted test file still referenced from base test/runtests.jl (include removed in same diff): <rel>" => [
+        "deleted test file still referenced from base test/runtests.jl",
+    ],
     "@test_throws uses overly broad exception type (...)" => [
         "@test_throws uses overly broad exception type",
     ],
