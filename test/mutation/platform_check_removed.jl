@@ -9,6 +9,7 @@ run_source_mutation(;
     replacement = "    try",
     verify = root -> begin
         script = """
+        using AgentRuleLint
         const ROOT = $(repr(root))
         include(joinpath(ROOT, "test", "platform_wiring_lib.jl"))
         v = platform_guard_wiring_violations(ROOT)
