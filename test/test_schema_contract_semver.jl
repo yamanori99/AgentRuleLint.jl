@@ -216,12 +216,32 @@ end
     end
 
     @testset "unknown schema file is fail-closed breaking" begin
-        ch = classify_schema_file_diff(Dict{String, Any}(), Dict{String, Any}("type" => "object"), "schemas/x.schema.json", SCHEMA_INPUT)
-        @test isempty(ch)
-        old_files = Set(["schemas/config.schema.json", "schemas/mystery.schema.json"])
-        # collect path: direction missing emits breaking before content diff
-        rel = "schemas/mystery.schema.json"
-        @test schema_contract_direction(rel) === nothing
+        dir = mktempdir()
+        try
+            init_git_repo!(dir)
+            mkpath(joinpath(dir, "schemas"))
+            mkpath(joinpath(dir, "src"))
+            write(joinpath(dir, "Project.toml"), "version = \"0.1.0\"\n")
+            write(
+                joinpath(dir, "schemas", "mystery.schema.json"),
+                "{\"type\":\"object\"}\n",
+            )
+            write(
+                joinpath(dir, "src", "fingerprints.jl"),
+                read(joinpath(ROOT, "src", "fingerprints.jl"), String),
+            )
+            git_commit_all!(dir, "base")
+            AgentRuleLint.run_git_cmd(dir, "tag", "v0.1.0"; cwd = dir)
+            write(joinpath(dir, "schemas", "mystery.schema.json"), "{\"type\":\"object\",\"title\":\"x\"}\n")
+            git_commit_all!(dir, "head change")
+            read_git(repo, args...) = git_read(repo, args...)
+            threw = _expect_contract_version_error() do
+                verify_schema_contract_semver!(dir; read_git_file = read_git)
+            end
+            @test threw
+        finally
+            rm(dir; recursive = true, force = true)
+        end
     end
 
     @testset "rename treated as remove plus add (breaking)" begin
