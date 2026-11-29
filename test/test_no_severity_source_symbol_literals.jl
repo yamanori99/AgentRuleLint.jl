@@ -10,6 +10,7 @@ const _SEVERITY_SOURCE_SYMBOL_ALLOWLIST = [
     ("src/rules/shell_safety.jl", "config", "explain extra dict key"),
     ("src/rules/unsafe_boundary.jl", "config", "explain extra dict key"),
     ("src/rules/unsafe_boundary_strict.jl", "config", "explain extra dict key"),
+    ("src/rules/moved_definition.jl", "config", "explain extra dict key"),
 ]
 
 @testset "src/ SeveritySource Symbol literal guard" begin
