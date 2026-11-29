@@ -26,20 +26,23 @@ function _pkg_lowest_minor(s::AbstractString)
 end
 
 function _pkg_accepts(s::AbstractString)
-    try
+    return try
         _pkg_lowest_minor(s)
-        return true
-    catch
-        return false
+        true
+    catch err
+        err isa ArgumentError && return false
+        err isa ErrorException && return false
+        rethrow()
     end
 end
 
 function _arl_accepts(s::AbstractString)
-    try
+    return try
         lowest_compat_julia_version(s)
-        return true
-    catch
-        return false
+        true
+    catch err
+        err isa ArgumentError && return false
+        rethrow()
     end
 end
 
