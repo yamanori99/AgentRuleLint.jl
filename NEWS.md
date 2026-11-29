@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### test-integrity-skip-reason: opt-in syntax for skip/broken reasons (#35 step 1)
+
+Built-in rule `test-integrity-skip-reason` (default `allow`) requires machine-checkable
+reasons on `@test_skip`, `@test_broken`, and keyword `skip=` / `broken=` `@test` forms.
+See `docs/test-integrity-skip-reasons.md`. Default-off until a later ratchet; diff
+skip/broken counts are unchanged. Out of scope: open-issue checks and removed-assertion
+commit trailers.
+
 ### UTF-8: `slice_line_codepoint_cols` end column
 
 Spans whose end column falls on a multi-byte codepoint no longer raise
@@ -11,6 +19,16 @@ Spans whose end column falls on a multi-byte codepoint no longer raise
 unchanged for anchors that already succeeded; violations that previously failed
 during fingerprint assignment now receive stable `v1:` fingerprints
 ([#210](https://github.com/yamanori99/AgentRuleLint.jl/issues/210)).
+
+### Target parse syntax version from `[compat] julia` ([#57](https://github.com/yamanori99/AgentRuleLint.jl/issues/57))
+
+`check` parses Julia sources at the lowest `MAJOR.MINOR` admitted by the target
+repository root `Project.toml` `[compat] julia` (minimal parser aligned with Pkg compat
+forms; see `test_compat_julia_lower_bound_parity.jl`). Missing
+`Project.toml` or a `julia` entry uses the running Julia version. `--syntax-version MAJOR.MINOR`
+overrides. JSON headers add optional `syntax_version_source` (`compat`, `running`, or
+`cli`). Under `--diff`, compat is read from the working tree (changing `[compat] julia`
+changes the parse version). Subpackage `Project.toml` files are out of scope.
 
 ### Preset `moved-definition` (opt-in, `--diff`)
 

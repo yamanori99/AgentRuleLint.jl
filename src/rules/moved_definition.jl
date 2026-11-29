@@ -84,8 +84,8 @@ function _moved_definition_docs(policy::PolicyBundle)
     return intent, do_not, eff
 end
 
-function _defs_from_source(text::AbstractString, path::AbstractString)
-    tree = parse_source(text; filename = path)
+function _defs_from_source(text::AbstractString, path::AbstractString, syntax_version::VersionNumber)
+    tree = parse_source(text; filename = path, syntax_version = syntax_version)
     src = normalize_source(text)
     defs = collect_toplevel_definitions(tree, src)
     return defs, src
@@ -223,6 +223,7 @@ function enforce_moved_definitions(
         root::AbstractString,
         base::AbstractString,
         policy::PolicyBundle,
+        syntax_version::VersionNumber,
     )
     cfg = policy.moved_definition
     !cfg.active && return Violation[]
@@ -242,8 +243,8 @@ function enforce_moved_definitions(
         base_text = git_tree_path_exists(root, sha, path) ? git_show_blob_at_commit(root, sha, path) : ""
         head_path = joinpath(root, path)
         head_text = isfile(head_path) ? read(head_path, String) : ""
-        base_defs, _ = _defs_from_source(base_text, path)
-        head_defs, head_src = _defs_from_source(head_text, path)
+        base_defs, _ = _defs_from_source(base_text, path, syntax_version)
+        head_defs, head_src = _defs_from_source(head_text, path, syntax_version)
         removed, added = _diff_definition_pools(base_defs, head_defs)
         for d in removed
             push!(removed_all, (path, d))

@@ -1,6 +1,6 @@
 @testset "fold step budget" begin
     src = "a = \"x\" * \"y\"\nb = \"p\" * \"q\"\nc = \"r\" * \"s\"\n"
-    tree = AgentRuleLint.parse_source(src)
+    tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
     full = AgentRuleLint.collect_folded_string_exprs(tree, src)
     @test length(full.folds) >= 3
     @test !full.budget_exceeded

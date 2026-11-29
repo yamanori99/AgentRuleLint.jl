@@ -12,6 +12,8 @@ using EnumX
 
 @enumx SeveritySource DEFAULT CONFIG CLI
 
+@enumx SyntaxVersionSource COMPAT RUNNING CLI
+
 @enumx ConfigValueKind STRING LEVEL OUTPUT_FORMAT EXIT_SEVERITY INTEGER BOOL STRING_ARRAY VERSION_PIN PRESET_LIST PROJECT_RULES ON_ALLOW_RULE WARN_COUNTS_AS_HANDLING PROJECT_TOML_POLICY PROTECTED_PATHS_ARRAY PROTECTED_PATH_ON RULE_ID
 
 function wire_name(x::ConfigValueKind.T)::String
@@ -39,6 +41,10 @@ function wire_name(x::ExpectStatus.T)::String
 end
 
 function wire_name(x::SeveritySource.T)::String
+    return lowercase(String(Symbol(x)))
+end
+
+function wire_name(x::SyntaxVersionSource.T)::String
     return lowercase(String(Symbol(x)))
 end
 

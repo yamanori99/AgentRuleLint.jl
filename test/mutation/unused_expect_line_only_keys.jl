@@ -13,7 +13,12 @@ run_source_mutation(;
                 push!(path_diags, d)
             end
             eligible = if julia_source_path(rel)
-                expects_eligible_for_suppression(fc.expects, fc.parsed.normalized; tree = fc.tree)
+                expects_eligible_for_suppression(
+                    fc.expects,
+                    fc.parsed.normalized;
+                    tree = fc.tree,
+                    syntax_version = fc.parse_syntax_version,
+                )
             else
                 expects_eligible_for_suppression_text(fc.expects, fc.parsed.normalized)
             end
@@ -39,7 +44,12 @@ run_source_mutation(;
                 push!(path_diags, d)
             end
             eligible = if julia_source_path(rel)
-                expects_eligible_for_suppression(fc.expects, fc.parsed.normalized; tree = fc.tree)
+                expects_eligible_for_suppression(
+                    fc.expects,
+                    fc.parsed.normalized;
+                    tree = fc.tree,
+                    syntax_version = fc.parse_syntax_version,
+                )
             else
                 expects_eligible_for_suppression_text(fc.expects, fc.parsed.normalized)
             end

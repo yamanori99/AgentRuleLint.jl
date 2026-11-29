@@ -8,6 +8,7 @@ run_source_mutation(;
             root::AbstractString,
             base::AbstractString,
             policy::PolicyBundle,
+            syntax_version::VersionNumber,
         )
         cfg = policy.moved_definition""",
     replacement = """
@@ -15,6 +16,7 @@ run_source_mutation(;
             root::AbstractString,
             base::AbstractString,
             policy::PolicyBundle,
+            syntax_version::VersionNumber,
         )
         get(policy.rules, MOVED_DEFINITION_RULE, nothing) === nothing && return Violation[]
         cfg = policy.moved_definition""",

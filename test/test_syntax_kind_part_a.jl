@@ -11,20 +11,20 @@
     end
 
     @testset "mapping audit at pin" begin
-        t = AgentRuleLint.parse_source("x = 'y'\n")
+        t = AgentRuleLint.parse_source("x = 'y'\n"; syntax_version = VERSION)
         @test count_in_tree(t, n -> AgentRuleLint.syntax_node_summary(n) == "character") == 0
         @test count_in_tree(t, n -> AgentRuleLint.syntax_node_summary(n) == "char") == 1
         @test count_in_tree(t, n -> AgentRuleLint.syntax_kind(n) == AgentRuleLint.KCharExpr) == 1
 
-        t = AgentRuleLint.parse_source("s = \"a\$b\"\n")
+        t = AgentRuleLint.parse_source("s = \"a\$b\"\n"; syntax_version = VERSION)
         @test count_in_tree(t, n -> AgentRuleLint.syntax_node_summary(n) == "interpolation") == 0
         @test count_in_tree(t, n -> AgentRuleLint.syntax_interpolation_child(n)) == 1
 
-        t = AgentRuleLint.parse_source("begin\n a;\n b\nend\n")
+        t = AgentRuleLint.parse_source("begin\n a;\n b\nend\n"; syntax_version = VERSION)
         @test count_in_tree(t, n -> AgentRuleLint.syntax_node_summary(n) == "SemicolonWs") == 0
         @test count_in_tree(t, n -> AgentRuleLint.syntax_kind(n) == AgentRuleLint.KSemicolon) >= 1
 
-        t = AgentRuleLint.parse_source("x = \"hi\"\n")
+        t = AgentRuleLint.parse_source("x = \"hi\"\n"; syntax_version = VERSION)
         @test count_in_tree(t, n -> AgentRuleLint.syntax_node_summary(n) == "string") == 1
         @test count_in_tree(t, n -> AgentRuleLint.syntax_kind(n) == AgentRuleLint.KStringExpr) == 1
         @test count_in_tree(t, n -> AgentRuleLint.syntax_node_summary(n) == "String") >= 1
@@ -41,7 +41,7 @@
             return nothing
         end
         src = "x = 'a'\n"
-        tree = AgentRuleLint.parse_source(src)
+        tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
         hit = first_char_expr(tree, 1)
         hit === nothing && error("char expr node not found")
         char_node, char_pos = hit
@@ -50,7 +50,7 @@
 
     @testset "catch block skips semicolon tokens in stmt list" begin
         src = "try\n x()\ncatch e; x=1; return\nend\n"
-        tree = AgentRuleLint.parse_source(src)
+        tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
         sites = AgentRuleLint.collect_try_catch_sites(tree, src)
         isempty(sites) && error("no try/catch site")
         stmts = AgentRuleLint._block_statements(sites[1].catch_body, sites[1].catch_body_pos)
