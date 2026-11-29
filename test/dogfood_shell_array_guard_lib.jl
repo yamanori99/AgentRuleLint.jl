@@ -102,7 +102,9 @@ function _dogfood_always_non_empty_constant_names(lines::Vector{SubString{String
     end
     allowed = Set{String}()
     config_errors = DogfoodArrayExpansionRecord[]
+    script_blob = join(lines, '\n')
     for name in keys(_DOGFOOD_ALWAYS_NON_EMPTY_CONSTANTS)
+        occursin(name, script_blob) || continue
         reason = _DOGFOOD_ALWAYS_NON_EMPTY_CONSTANTS[name]
         entries = get(assigns, name, Pair{Int, Bool}[])
         if length(entries) != 1
