@@ -156,7 +156,7 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │                ^^^^^^^^^^^^^^^^^^^^^^^^
 └ @ Project .AgentRuleLint.jl.toml ([[project_rules]])
 
-┌ Error: [AgentRuleLint] silent-catch [deny] (27 violations, ceiling 0)
+┌ Error: [AgentRuleLint] silent-catch [deny] (21 violations, ceiling 0)
 │   intent: Surface try/catch blocks that hide failures instead of rethrowing or
 │           throwing on unhandled paths.
 │   do_not: Use empty catch bodies, log-only handlers, or partial branches
@@ -221,27 +221,26 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     return try
-│   test/corpus/silent_catch_fp_capture_assert_block.jl:3:1-3:7
+│   test/corpus/silent_catch_info_not_warn.jl:2:1-2:14
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     try
-│   test/corpus/silent_catch_fp_capture_assert_block.jl:13:1-13:7
+│     >     return try
+│   test/corpus/silent_catch_log_only.jl:2:1-2:14
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     try
-│   test/corpus/silent_catch_fp_capture_assert_block.jl:23:1-23:7
+│     >     return try
+│   test/corpus/silent_catch_nested.jl:2:1-2:14
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     try
-│   test/corpus/silent_catch_fp_capture_try_value.jl:2:1-2:13
+│     >     return try
+│   test/corpus/silent_catch_nested.jl:5:1-5:11
+│     catch binding uses a leading-underscore name but does not rethrow or throw
+│     >         try
+│   test/corpus/silent_catch_or_true_evasion.jl:2:1-2:14
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     err = try
-│   test/corpus/silent_catch_fp_capture_try_value.jl:12:1-12:13
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     err = try
-│ ... (+7 omitted)
+│     >     return try
+│ ... (+1 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
 ┌ Error: [AgentRuleLint] test-integrity [deny] (5 violations, ceiling 0)
@@ -357,4 +356,4 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │                      ^^^^
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 94 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)
+Summary: 88 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)

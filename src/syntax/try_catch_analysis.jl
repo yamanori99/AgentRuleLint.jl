@@ -334,7 +334,7 @@ struct _TryCaptureContext
 end
 
 function _assign_identifier_lhs_rhs(node::GreenNode, pos::Int, src::AbstractString)
-    kind(node) != KAssign || return nothing, nothing, 0
+    kind(node) != KAssign && return nothing, nothing, 0
     left = nothing
     right = nothing
     lp = 0
@@ -512,7 +512,7 @@ function _find_try_capture_context(tree::GreenNode, src::AbstractString, site::T
 end
 
 function _macro_is_test_assert(node::GreenNode, pos::Int, src::AbstractString)
-    kind(node) != KMacrocall || return false
+    kind(node) != KMacrocall && return false
     return _macrocall_name(node, pos, src) == "test"
 end
 
@@ -525,7 +525,7 @@ function _tree_references_identifier(node::GreenNode, pos::Int, src::AbstractStr
 end
 
 function _stmt_reassigns_var(stmt::GreenNode, sp::Int, src::AbstractString, var::Symbol)
-    kind(stmt) != KAssign || return false
+    kind(stmt) != KAssign && return false
     sym, _, _ = _assign_identifier_lhs_rhs(stmt, sp, src)
     return sym === var
 end
