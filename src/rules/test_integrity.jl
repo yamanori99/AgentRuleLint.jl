@@ -151,7 +151,7 @@ function _push_test_integrity!(
         source::AbstractString,
         byte_start::Int,
         byte_end::Int,
-        msg::String;
+        msg::String,
     )
     lvl = _test_integrity_effective_level(policy, det)
     lvl == Level.ALLOW && return
