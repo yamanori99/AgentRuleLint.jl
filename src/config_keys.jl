@@ -60,11 +60,16 @@ const TOP_LEVEL_CONFIG_TABLE = [
     ConfigKeyEntry("project_rules", ConfigValueKind.PROJECT_RULES, false),
 ]
 
+const AGENT_INSTRUCTIONS_PRESET = "agent-instructions"
+
 const PRESET_RULE_TABLE_IDS = Dict{String, String}(
     "moved-definition" => "moved-definition",
     "shell-safety" => "shell-safety/process-pattern",
     "unsafe-boundary/strict" => "unsafe-boundary/strict",
 )
+
+"""Presets that adjust loader policy without a dedicated `rules.<id>` table."""
+const POLICY_ONLY_PRESET_NAMES = (AGENT_INSTRUCTIONS_PRESET,)
 
 function preset_rule_table_id(preset_name::String)::String
     return PRESET_RULE_TABLE_IDS[preset_name]
