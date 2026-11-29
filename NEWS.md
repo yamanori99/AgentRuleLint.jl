@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Public API: no exports; `SourceError` replaces `ParseError` ([#52](https://github.com/yamanori99/AgentRuleLint.jl/issues/52))
+
+**[CI-breaking]** Library callers must qualify supported names (`AgentRuleLint.check`, …);
+`using AgentRuleLint` no longer brings API symbols into scope. Exports are removed; the
+supported surface is marked with Julia `public` instead. `ParseError` is renamed to
+`SourceError` (no alias) to reflect non-parse failures and avoid clashing with
+`JuliaSyntax.ParseError`. CLI exit codes and user-facing messages are unchanged.
+
 ### Review finding dispositions and `--approval-by-review` ([#70](https://github.com/yamanori99/AgentRuleLint.jl/issues/70) step 1)
 
 Findings carry an internal `FindingDisposition` (`must-fix`, `needs-human-approval`,

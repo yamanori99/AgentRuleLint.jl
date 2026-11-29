@@ -211,7 +211,7 @@ end
         try
             mkpath(joinpath(root, "data"))
             write(joinpath(root, "data", "payload.bin"), UInt8[0xff, 0xfe, 0xfd])
-            @test_throws AgentRuleLint.ParseError r"file is not valid UTF-8: data/payload.bin" AgentRuleLint.check(
+            @test_throws AgentRuleLint.SourceError r"file is not valid UTF-8: data/payload.bin" AgentRuleLint.check(
                 root,
             )
             cd(root) do
