@@ -155,7 +155,7 @@ function _find_if_fi_regions(lines::Vector{SubString{String}})
     for (lineno, raw) in enumerate(lines)
         line = strip(String(raw))
         if (m = match(_IF_ARITH_LENGTH_GUARD, line)) !== nothing ||
-           (m = match(_IF_BRACKET_LENGTH_GUARD, line)) !== nothing
+                (m = match(_IF_BRACKET_LENGTH_GUARD, line)) !== nothing
             var = String(m.captures[1])
             push!(stack, (var, lineno, true))
             continue
@@ -338,7 +338,7 @@ function _push_expansion_record!(
         return
     end
     kind = quoted ? "quoted" : "bare"
-    push!(
+    return push!(
         records,
         DogfoodArrayExpansionRecord(
             lineno,
