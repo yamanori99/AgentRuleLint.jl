@@ -1,8 +1,6 @@
 const TEST_INTEGRITY_RULE = "test-integrity"
 
 const TEST_INTEGRITY_MSG_TRIVIAL = "@test condition is trivially true after constant folding"
-const TEST_INTEGRITY_MSG_SELF_EQ =
-    "@test compares an expression to itself (== or isequal may fail for NaN or missing)"
 const RUNTESTS_REL = "test/runtests.jl"
 
 const _SKIP_BROKEN_MACROS = ("test_skip", "test_broken")
@@ -717,7 +715,7 @@ function _walk_test_integrity_node!(
                                 source,
                                 pos,
                                 pos + syntax_span(node) - 1,
-                                TEST_INTEGRITY_MSG_SELF_EQ;
+                                "@test compares an expression to itself (== or isequal may fail for NaN or missing)";
                                 eff_level = row_lvl,
                             )
                         end

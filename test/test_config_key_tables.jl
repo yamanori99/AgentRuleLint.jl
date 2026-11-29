@@ -257,6 +257,10 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
                     reason = \"r\"
                     on = [\"added\"]
                     """
+                elseif extra.key == "heuristic_self_equality_level"
+                    "[rules.$id]\nlevel = \"deny\"\nheuristic_self_equality_level = \"warn\"\n"
+                elseif extra.key == "broad_exception_types_level"
+                    "[rules.$id]\nlevel = \"deny\"\nbroad_exception_types_level = \"warn\"\n"
                 else
                     error("unhandled extra key $(extra.key)")
                 end

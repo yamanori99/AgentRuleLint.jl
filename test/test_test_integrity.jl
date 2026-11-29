@@ -101,9 +101,9 @@
 
     @testset "default config: heuristic rows off" begin
         for corpus in (
-            "test_integrity_heuristic_self_eq.jl",
-            "test_integrity_broad_throws.jl",
-        )
+                "test_integrity_heuristic_self_eq.jl",
+                "test_integrity_broad_throws.jl",
+            )
             hits = ti_hits(rel(corpus))
             self_eq = filter(d -> occursin("compares an expression to itself", d.message), hits)
             broad = filter(d -> occursin("overly broad", d.message), hits)
@@ -569,9 +569,9 @@
 
     @testset "fp corpus: zero test-integrity findings" begin
         for name in (
-            "test_integrity_fp_self_eq.jl",
-            "test_integrity_fp_trivial_true.jl",
-        )
+                "test_integrity_fp_self_eq.jl",
+                "test_integrity_fp_trivial_true.jl",
+            )
             @test isempty(ti_hits(rel(name)))
         end
     end
