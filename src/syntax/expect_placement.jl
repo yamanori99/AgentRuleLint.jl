@@ -119,10 +119,11 @@ function multiline_call_interior_lines(
         syntax_version::Union{Nothing, VersionNumber} = nothing,
     )
     src = normalize_source(source)
+    tree === nothing && return Set{Int}()
     syntax_version === nothing && throw(
         InternalError("multiline_call_interior_lines requires syntax_version when tree is nothing"),
     )
-    greentree = tree === nothing ? parse_source(src; syntax_version = syntax_version) : tree
+    greentree = tree
     out = Set{Int}()
     _walk_green(greentree, 1, src, out)
     return out

@@ -70,30 +70,36 @@ end
 
 function detect_malformed_agentrulelint(source::AbstractString)
     src = normalize_source(source)
+    tree = try
+        parse_source(src)
+    catch err
+        err isa SourceError || rethrow()
+        return detect_malformed_agentrulelint_text(src)
+    end
+    return detect_malformed_agentrulelint(src, tree)
+end
+
+function detect_malformed_agentrulelint(source::AbstractString, tree::SyntaxTree)
+    src = normalize_source(source)
     diags = Vector{Tuple{Int, String}}()
     seen = Set{Tuple{Int, String}}()
-    for d in detect_inline_expect_trailing(src)
+    for d in comment_trailing_inline_expects(tree, src)
         d in seen && continue
         push!(seen, d)
         push!(diags, d)
     end
-    standalone = standalone_comment_lines(src)
-    for (i, line) in enumerate(split(src, '\n'))
-        stripped = strip(line)
-        startswith(stripped, "#") || continue
-        body = strip(stripped[2:end])
+    standalone = comment_standalone_hash_lines(tree, src)
+    for (line_no, body) in standalone
         occursin(AGENTRULELINT_PREFIX, body) || continue
-        if haskey(standalone, i)
-            if startswith(body, "agentrulelint-expect:")
-                parsed = parse_expect_body(body)
-                if parsed === nothing
-                    _push_malformed!(diags, seen, i, "malformed expect")
-                elseif parsed.status == :malformed
-                    _push_malformed!(diags, seen, i, String(parsed.message))
-                end
-            elseif startswith(body, "agentrulelint")
-                _push_malformed!(diags, seen, i, "malformed # agentrulelint* directive")
+        if startswith(body, "agentrulelint-expect:")
+            parsed = parse_expect_body(body)
+            if parsed === nothing
+                _push_malformed!(diags, seen, line_no, "malformed expect")
+            elseif parsed.status == :malformed
+                _push_malformed!(diags, seen, line_no, String(parsed.message))
             end
+        elseif startswith(body, "agentrulelint")
+            _push_malformed!(diags, seen, line_no, "malformed # agentrulelint* directive")
         end
     end
     return diags
@@ -124,9 +130,24 @@ function extract_expect_lines_text(source::AbstractString)
     return expects
 end
 
-function extract_expect_lines(source::AbstractString)
+"""Legacy line-tokenize expect discovery (pre–#217); mutation harness only."""
+function extract_expect_lines_from_line_tokenize(source::AbstractString)
     source = normalize_source(source)
-    comments = standalone_comment_lines(source)
+    expects = ExpectLine[]
+    for (line_no, body) in standalone_comment_lines(source)
+        startswith(body, EXPECT_PREFIX) || continue
+        parsed = parse_expect_body(body)
+        parsed === nothing && continue
+        parsed.status == :malformed && continue
+        parsed.status != :ok && continue
+        push!(expects, ExpectLine(line_no, parsed.rule_ref, parsed.reason, body))
+    end
+    return expects
+end
+
+function extract_expect_lines(source::AbstractString, tree::SyntaxTree)
+    source = normalize_source(source)
+    comments = comment_standalone_hash_lines(tree, source)
     expects = ExpectLine[]
     for (line_no, body) in comments
         startswith(body, EXPECT_PREFIX) || continue
@@ -347,14 +368,21 @@ function expect_audit_diagnostics(fc::FileContext, policy::PolicyBundle)
     path = fc.parsed.path
 
     seen = Set{Tuple{Int, String}}()
-    for (line_no, msg) in detect_malformed_agentrulelint(source)
+    tree = fc.tree
+    malformed_iter =
+        tree === nothing ?
+        detect_malformed_agentrulelint_text(source) :
+        detect_malformed_agentrulelint(source, tree)
+    for (line_no, msg) in malformed_iter
         key = (line_no, msg)
         key in seen && continue
         push!(seen, key)
         _push_expect_violation!(diags, msg, rule, path, source, line_no, lvl)
     end
 
-    for (line_no, msg) in scan_block_comments(source)
+    block_iter =
+        tree === nothing ? scan_block_comments(source) : comment_block_expect_violations(tree, source)
+    for (line_no, msg) in block_iter
         key = (line_no, msg)
         key in seen && continue
         push!(seen, key)
@@ -362,11 +390,13 @@ function expect_audit_diagnostics(fc::FileContext, policy::PolicyBundle)
     end
 
     runic_regions = runic_off_regions(source)
-    call_arg_lines = multiline_call_interior_lines(
-        source;
-        tree = fc.tree,
-        syntax_version = fc.parse_syntax_version,
-    )
+    call_arg_lines =
+        tree === nothing ? Set{Int}() :
+        multiline_call_interior_lines(
+            source;
+            tree = fc.tree,
+            syntax_version = fc.parse_syntax_version,
+        )
 
     for ex in fc.expects
         if line_in_runic_off_region(ex.line, runic_regions)
