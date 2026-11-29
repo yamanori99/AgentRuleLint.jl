@@ -798,7 +798,7 @@
             git_commit_all!(dir, "head")
             hits = _moved_diff_hits!(dir)
             @test length(hits) == 1
-            @test occursin("f", hits[1].message)
+            @test occursin("with the same normalized syntax tree", hits[1].message)
         finally
             rm(dir, recursive = true, force = true)
         end
