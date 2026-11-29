@@ -4,7 +4,9 @@
 
     mktemp() do path, io
         redirect_stdout(io) do
-            code = AgentRuleLint.cli_main(["check", corpus, "--format", "human", "--color", "never"])
+            code = cd(ROOT) do
+                AgentRuleLint.cli_main(["check", corpus, "--format", "human", "--color", "never"])
+            end
             @test code == 1
         end
         flush(io)
@@ -16,7 +18,9 @@
     withenv("NO_COLOR" => "1") do
         mktemp() do path, io
             redirect_stdout(io) do
-                code = AgentRuleLint.cli_main(["check", corpus, "--format", "human"])
+                code = cd(ROOT) do
+                    AgentRuleLint.cli_main(["check", corpus, "--format", "human"])
+                end
                 @test code == 1
             end
             flush(io)
@@ -43,7 +47,9 @@
         mktemp() do path, io
             redirect_stdout(io) do
                 withenv("NO_COLOR" => nothing) do
-                    code = AgentRuleLint.cli_main(["check", corpus, "--format", "human", "--color", "always"])
+                    code = cd(ROOT) do
+                        AgentRuleLint.cli_main(["check", corpus, "--format", "human", "--color", "always"])
+                    end
                     @test code == 1
                 end
             end
