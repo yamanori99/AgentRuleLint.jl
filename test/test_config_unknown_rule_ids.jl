@@ -74,8 +74,33 @@
                 (frag = "presets = [\"shell-safety\"]\n" * frag)
             id == AgentRuleLint.UNSAFE_BOUNDARY_STRICT_PRESET_ID &&
                 (frag = "presets = [\"unsafe-boundary/strict\"]\n" * frag)
+            id == AgentRuleLint.MOVED_DEFINITION_RULE &&
+                (frag = "presets = [\"moved-definition\"]\n" * frag)
             @test load_pin(frag) isa AgentRuleLint.PolicyBundle
         end
+    end
+
+    @testset "moved-definition preset loads" begin
+        @test load_pin(
+            """
+            presets = ["moved-definition"]
+
+            [rules.moved-definition]
+            level = "deny"
+            """,
+        ) isa AgentRuleLint.PolicyBundle
+    end
+
+    @testset "moved-definition rule id typo suggests correct id" begin
+        got = msg(
+            """
+            presets = ["moved-definition"]
+            [rules.moved-definitio]
+            level = "deny"
+            """,
+        )
+        @test got ==
+            "unknown rule id 'moved-definitio' in rules.moved-definitio (did you mean \"moved-definition\"?)"
     end
 
     function bad_rules_cfg()
