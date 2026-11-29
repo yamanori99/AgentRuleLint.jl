@@ -2,26 +2,72 @@ using Test
 
 include(joinpath(@__DIR__, "git_test_helpers.jl"))
 
-const _CI_DOGFOOD_HELPER = joinpath(@__DIR__, "support", "ci_dogfood_from_base.sh")
+const _CI_WORKFLOW = joinpath(ROOT, ".github", "workflows", "CI.yml")
+const _CI_DOGFOOD_STEP_MARKER = "Run dogfood script from base ref (not PR tree)"
+
+function _extract_ci_dogfood_step_run(repo_root::AbstractString)
+    repo_root = abspath(String(repo_root))
+    path = joinpath(repo_root, ".github", "workflows", "CI.yml")
+    lines = readlines(path)
+    start_i = findfirst(l -> occursin(_CI_DOGFOOD_STEP_MARKER, l), lines)
+    start_i === nothing && error("CI dogfood step not found in $(path)")
+    run_i = findfirst(i -> i > start_i && occursin(r"^\s+run:\s*\|\s*$", lines[i]), start_i:length(lines))
+    run_i === nothing && error("CI dogfood step run block not found in $(path)")
+    body = String[]
+    for i in (run_i + 1):length(lines)
+        line = lines[i]
+        if occursin(r"^      - ", line)
+            break
+        end
+        push!(body, line)
+    end
+    isempty(body) && error("CI dogfood run block empty in $(path)")
+    indents = Int[]
+    for l in body
+        isempty(strip(l)) && continue
+        push!(indents, length(l) - length(lstrip(l)))
+    end
+    indent = isempty(indents) ? 0 : minimum(indents)
+    content = [l[indent+1:end] for l in body]
+    while !isempty(content) && isempty(strip(content[end]))
+        pop!(content)
+    end
+    return join(content, '\n')
+end
+
+function _ci_dogfood_run_block_for_prove(script::AbstractString)
+    out = String[]
+    for line in split(String(script), '\n')
+        if startswith(strip(line), "exec ") && occursin("CI_DOGFOOD_RUN_SCRIPT", line)
+            push!(out, ": # hermetic: skip dogfood exec")
+            continue
+        end
+        push!(out, line)
+    end
+    return join(out, '\n')
+end
 
 function _file_sha256(path::AbstractString)
     out = read(`shasum -a 256 $path`, String)
     return strip(split(out)[1])
 end
 
-function _run_ci_dogfood_prove(
+function _run_ci_dogfood_step_script(
+        script::AbstractString,
         repo::AbstractString,
         runner_temp::AbstractString;
-        base_ref::AbstractString = "main",
         extra_env = Pair{String, Union{String, Nothing}}[],
     )
-    repo = abspath(String(repo))
-    cmd = `bash $(abspath(_CI_DOGFOOD_HELPER)) prove`
+    script_path = joinpath(runner_temp, "ci-dogfood-step.sh")
+    write(script_path, script)
+    chmod(script_path, 0o755)
+    cmd = `bash $(abspath(script_path))`
     env = copy(ENV)
-    env["GITHUB_WORKSPACE"] = repo
-    env["GITHUB_BASE_REF"] = String(base_ref)
-    env["CI_DOGFOOD_RUNNER_TEMP"] = abspath(String(runner_temp))
-    delete!(env, "RUNNER_TEMP")
+    env["GITHUB_WORKSPACE"] = abspath(String(repo))
+    env["RUNNER_TEMP"] = abspath(String(runner_temp))
+    env["GITHUB_BASE_REF"] = "main"
+    env["DOGFOOD_DIR"] = joinpath(runner_temp, "dogfood-out")
+    mkdir(env["DOGFOOD_DIR"])
     env["PATH"] = get(ENV, "PATH", "")
     for (k, v) in extra_env
         if v === nothing
@@ -33,9 +79,7 @@ function _run_ci_dogfood_prove(
     stdout = IOBuffer()
     stderr = IOBuffer()
     proc = run(ignorestatus(pipeline(setenv(cmd, env); stdout, stderr)), wait = true)
-    out_s = strip(String(take!(stdout)))
     err_s = String(take!(stderr))
-    out_lines = filter(!isempty, split(out_s, '\n'))
     parsed = Dict{String, String}()
     for line in split(err_s, '\n')
         startswith(line, "ci_dogfood_from_base: ") || continue
@@ -44,7 +88,7 @@ function _run_ci_dogfood_prove(
         eq === nothing && continue
         parsed[kv[1:(eq - 1)]] = kv[(eq + 1):end]
     end
-    return proc, out_lines, err_s, parsed
+    return proc, err_s, parsed
 end
 
 function _ci_pr_repo_with_divergent_dogfood()
@@ -69,21 +113,26 @@ function _ci_pr_repo_with_divergent_dogfood()
 end
 
 @testset "ci dogfood base script extraction" begin
+    prove_block = _ci_dogfood_run_block_for_prove(_extract_ci_dogfood_step_run(ROOT))
+
+    @testset "dogfood job does not execute workspace verdict scripts" begin
+        block = _extract_ci_dogfood_step_run(ROOT)
+        @test !occursin("test/support", block)
+        @test !occursin("./scripts/dogfood.sh", block)
+        @test !occursin("bash test/", block)
+    end
+
     @testset "PR-side edit does not change extracted script bytes" begin
         repo, base_sha = _ci_pr_repo_with_divergent_dogfood()
         runner_temp = mktempdir()
         try
-            base_script_path = joinpath(repo, "scripts", "dogfood.sh")
-            @test occursin("PR_HEAD", read(base_script_path, String))
-
-            proc, out_lines, err_s, parsed = _run_ci_dogfood_prove(repo, runner_temp)
+            @test occursin("PR_HEAD", read(joinpath(repo, "scripts", "dogfood.sh"), String))
+            proc, _err_s, parsed = _run_ci_dogfood_step_script(prove_block, repo, runner_temp)
             @test proc.exitcode == 0
-            @test length(out_lines) == 2
-            run_script, digest = out_lines[1], out_lines[2]
-
+            run_script = get(parsed, "runner_script", "")
+            digest = get(parsed, "script_sha256", "")
             @test get(parsed, "base_sha", "") == base_sha
-            @test get(parsed, "script_sha256", "") == digest
-            @test get(parsed, "runner_script", "") == run_script
+            @test !isempty(digest)
             @test !startswith(abspath(run_script), abspath(repo) * "/")
             @test isfile(run_script)
             @test occursin("CI_DOGFOOD_SCRIPT_MARKER=BASE", read(run_script, String))
@@ -102,7 +151,8 @@ end
         repo = mktempdir()
         runner_temp = mktempdir()
         try
-            proc, _, _, _ = _run_ci_dogfood_prove(
+            proc, _, _ = _run_ci_dogfood_step_script(
+                prove_block,
                 repo,
                 runner_temp;
                 extra_env = ["GITHUB_BASE_REF" => nothing],
@@ -123,7 +173,7 @@ end
             git_commit_all!(dir, "base")
             base_sha = strip(git_read(dir, "rev-parse", "HEAD"))
             run_git_cmd(dir, "update-ref", "refs/remotes/origin/main", base_sha; cwd = dir)
-            proc, _, err_s, _ = _run_ci_dogfood_prove(dir, runner_temp)
+            proc, err_s, _ = _run_ci_dogfood_step_script(prove_block, dir, runner_temp)
             @test proc.exitcode != 0
             @test occursin("has no scripts/dogfood.sh", err_s)
         finally
