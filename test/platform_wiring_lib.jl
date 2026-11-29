@@ -105,9 +105,9 @@ function _platform_scan_file!(rel::AbstractString, src::AbstractString, guarded_
                     callee = _platform_call_callee(stmt, src, sp)
                     callee == _PLATFORM_GUARD_CALL ||
                         push!(
-                            violations,
-                            "$rel:$name first body statement must be $(_PLATFORM_GUARD_CALL)!(), got $(repr(callee))",
-                        )
+                        violations,
+                        "$rel:$name first body statement must be $(_PLATFORM_GUARD_CALL)!(), got $(repr(callee))",
+                    )
                 end
             elseif haskey(exempt_seen, key)
                 exempt_seen[key] = true
