@@ -10,8 +10,8 @@ end
 res = AgentRuleLint.check("."; paths = [CORPUS])
 ok = any(
     d ->
-        d.rule_id == "test-integrity" && !d.suppressed &&
-            occursin("trivially true", d.message) && d.anchor_line in isa_lines,
+    d.rule_id == "test-integrity" && !d.suppressed &&
+        occursin("trivially true", d.message) && d.anchor_line in isa_lines,
     res.violations,
 )
 exit(ok ? 0 : 42)
