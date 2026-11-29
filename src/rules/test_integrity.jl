@@ -101,7 +101,8 @@ function test_integrity_effective_level(policy::PolicyBundle, det::TestIntegrity
     base = test_integrity_builtin_level(det)
     base == Level.FORBID && return Level.FORBID
     if base == Level.ALLOW
-        return _test_integrity_heuristic_rows_active() ? Level.DENY : Level.ALLOW
+        active = Base.invokelatest(_test_integrity_heuristic_rows_active)
+        return active ? Level.DENY : Level.ALLOW
     end
     rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
     rule === nothing && return Level.DENY
