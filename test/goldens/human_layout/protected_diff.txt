@@ -1,9 +1,11 @@
-Needs owner approval (ask the owner; do not edit these files to clear the finding)
-protected-paths (1): protected; changed lines 2 (+1 -1)
-.JETLSConfig.toml:1:1-1:5
-@@ -1,2 +1,2 @@
--line2
-+changed
+Needs owner approval:
+  (ask the owner; do not edit these files to clear the finding)
+
+  protected-paths (1): protected; changed lines 2 (+1 -1)
+        .JETLSConfig.toml:1:1 (+1 -1)
+          @@ -1,2 +1,2 @@
+          -line2
+          +changed
 
 Explain one finding: agentrulelint explain protected-paths
 FAILED (exit 1): ask 1 (protected-paths 1). Do not edit protected files to clear them.

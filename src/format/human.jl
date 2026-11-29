@@ -1,32 +1,52 @@
+const HUMAN_DISPOSITION_HINT_INDENT = "  "
+const HUMAN_RULE_INDENT = "  "
+const HUMAN_FINDING_INDENT = "        "
+const HUMAN_DIFF_INDENT = "          "
+
 function _human_heading_styled(io::IO, plain::AbstractString)
     color_enabled(io) || return plain
     return emit_plain_or_styled(io, plain; bold = true)
 end
 
-function _human_excerpt_line(root::AbstractString, d::Violation, width::Int)
-    loc = format_span_loc(d)
-    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && (loc = d.path)
-    snip = snippet_for_violation(root, d)
-    line = isempty(snip) ? loc : "$loc `$(snip)`"
-    visible_textwidth(line) <= width && return line
-    return _truncate_chars(line, width, with_ellipsis = true)
+function _human_print_line!(buf::IO, width::Int, line::AbstractString)
+    visible_textwidth(line) <= width && (println(buf, line); return nothing)
+    println(buf, _truncate_chars(line, width, with_ellipsis = true))
+    return nothing
 end
 
-function _human_print_protected_diff!(buf::IO, preview::AbstractString, width::Int)
-    for ln in split(String(preview), '\n'; keepempty = false)
-        visible_textwidth(ln) <= width && (println(buf, ln); continue)
-        println(buf, _truncate_chars(ln, width, with_ellipsis = true))
+function _human_print_wrapped!(buf::IO, width::Int, prefix::AbstractString, body::AbstractString)
+    for ln in wrap_prose_lines(prefix, prefix, body, width)
+        _human_print_line!(buf, width, ln)
     end
     return nothing
 end
 
-function _human_protected_loc_line(d::Violation, include_diff::Bool, width::Int)
-    loc = format_span_loc(d)
-    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && (loc = d.path)
+function _human_print_protected_diff!(buf::IO, preview::AbstractString, width::Int)
+    for ln in split(String(preview), '\n'; keepempty = false)
+        _human_print_line!(buf, width, HUMAN_DIFF_INDENT * ln)
+    end
+    return nothing
+end
+
+function _human_protected_loc_line(d::Violation, width::Int)
+    loc = format_human_loc(d)
     stats = _protected_stats_suffix(d.message)
-    line = include_diff ? loc : loc * stats
+    return HUMAN_FINDING_INDENT * loc * stats
+end
+
+function _human_finding_line(root::AbstractString, d::Violation, show_excerpt::Bool, width::Int)
+    loc = format_human_loc(d)
+    loc_part = HUMAN_FINDING_INDENT * loc
+    if !show_excerpt
+        return loc_part
+    end
+    snip = snippet_for_violation(root, d)
+    isempty(snip) && return loc_part
+    line = loc_part * " `$snip`"
     visible_textwidth(line) <= width && return line
-    return _truncate_chars(line, width, with_ellipsis = true)
+    budget = width - visible_textwidth(loc_part) - 2
+    budget < 1 && return _truncate_chars(loc_part, width, with_ellipsis = true)
+    return loc_part * " `" * _truncate_chars(snip, budget, with_ellipsis = true) * "`"
 end
 
 function format_human(
@@ -48,25 +68,18 @@ function format_human(
     location_cap_hit = false
 
     for sec in sections
-        heading = _human_heading_styled(io, human_disposition_heading(sec.disposition))
-        println(buf, heading)
+        title = _human_heading_styled(io, human_disposition_title(sec.disposition))
+        _human_print_line!(buf, width, title)
+        hint = "($(human_disposition_hint(sec.disposition)))"
+        _human_print_line!(buf, width, HUMAN_DISPOSITION_HINT_INDENT * hint)
+        println(buf)
+
         for rg in sec.rule_groups
             count = length(rg.findings)
-            head = "$(rg.rule_id) ($count): $(rg.message)"
-            if visible_textwidth(head) <= width
-                println(buf, head)
-            else
-                println(buf, _truncate_chars(head, width, with_ellipsis = true))
-            end
+            head = HUMAN_RULE_INDENT * "$(rg.rule_id) ($count): $(rg.message)"
+            _human_print_line!(buf, width, head)
             if !isempty(rg.fix)
-                fix_ln = "fix: $(rg.fix)"
-                if visible_textwidth(fix_ln) <= width
-                    println(buf, fix_ln)
-                else
-                    for ln in wrap_prose_lines("", "", fix_ln, width)
-                        println(buf, ln)
-                    end
-                end
+                _human_print_wrapped!(buf, width, HUMAN_RULE_INDENT * "fix: ", rg.fix)
             end
             protected_diff_shown = false
             for (i, d) in enumerate(rg.findings)
@@ -76,22 +89,13 @@ function format_human(
                 show_diff = is_prot && !protected_diff_shown && !isempty(d.diff_preview)
                 show_diff && (protected_diff_shown = true)
                 if show_diff
-                    println(buf, _human_protected_loc_line(d, true, width))
+                    _human_print_line!(buf, width, _human_protected_loc_line(d, width))
                     _human_print_protected_diff!(buf, d.diff_preview, width)
                 elseif is_prot
-                    println(buf, _human_protected_loc_line(d, false, width))
+                    _human_print_line!(buf, width, _human_protected_loc_line(d, width))
                 else
-                    loc = format_span_loc(d)
-                    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && (loc = d.path)
-                    line = loc
-                    if i <= HUMAN_EXCERPT_CAP
-                        snip = snippet_for_violation(root, d)
-                        !isempty(snip) && (line = "$loc `$snip`")
-                    end
-                    if visible_textwidth(line) > width
-                        line = _truncate_chars(line, width, with_ellipsis = true)
-                    end
-                    println(buf, line)
+                    line = _human_finding_line(root, d, i <= HUMAN_EXCERPT_CAP, width)
+                    _human_print_line!(buf, width, line)
                 end
             end
             location_cap_hit && break
@@ -102,17 +106,16 @@ function format_human(
 
     if location_cap_hit
         omitted = length(violations) - locations_shown
-        omitted > 0 && println(buf, "... ($omitted finding locations omitted; display cap $(HUMAN_LOCATION_CAP_TOTAL))")
+        omitted > 0 &&
+            println(buf, "... ($omitted finding locations omitted; display cap $(HUMAN_LOCATION_CAP_TOTAL))")
     end
 
     println(buf, human_explain_line(sections))
-    verdict = human_verdict_line(result, violations)
-    if result.approval_by_review && any(
-            d -> d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL,
-            violations,
-        )
-        verdict = verdict * " Approval-required findings are excluded from exit until reviewed."
-    end
-    println(buf, verdict)
+    println(buf, human_verdict_line(result, violations))
     return String(take!(buf))
+end
+
+"""True when `text` uses Julia logging box-drawing (disallowed in human check output)."""
+function human_output_uses_box_drawing(text::AbstractString)
+  return occursin('┌', text) || occursin('│', text) || occursin('└', text)
 end

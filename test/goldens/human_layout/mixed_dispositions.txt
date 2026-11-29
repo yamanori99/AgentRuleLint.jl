@@ -1,11 +1,15 @@
-Must fix (fix the code; do not suppress the finding or weaken the test)
-test-integrity (1): must
-fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
-test/corpus/x.jl:1:1-1:5
+Must fix:
+  (fix the code; do not suppress the finding or weaken the test)
 
-Needs owner approval (ask the owner; do not edit these files to clear the finding)
-protected-paths (1): protected path changed; changed lines 1 (+1 -0)
-.JETLSConfig.toml:1:1-1:5 (+1 -0)
+  test-integrity (1): must
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/x.jl:1:1
+
+Needs owner approval:
+  (ask the owner; do not edit these files to clear the finding)
+
+  protected-paths (1): protected path changed; changed lines 1 (+1 -0)
+        .JETLSConfig.toml:1:1 (+1 -0)
 
 Explain one finding: agentrulelint explain test-integrity
-FAILED (exit 1): fix 1 (test-integrity 1), ask 1 (protected-paths 1). Do not edit protected files to clear them. Approval-required findings are excluded from exit until reviewed.
+FAILED (exit 1): fix 1 (test-integrity 1), ask 1 (protected-paths 1). Do not edit protected files to clear them.

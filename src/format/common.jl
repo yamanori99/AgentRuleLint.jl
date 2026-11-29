@@ -36,6 +36,12 @@ function format_span_loc(d::Violation)
     return "$(d.path):$(sl.start_line):$(sl.start_col)-$(sl.end_line):$(sl.end_col)"
 end
 
+function format_human_loc(d::Violation)
+    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && return d.path
+    sl = d.span
+    return "$(d.path):$(sl.start_line):$(sl.start_col)"
+end
+
 function source_line_at(root::AbstractString, d::Violation)
     path = joinpath(root, d.path)
     !isfile(path) && return ""

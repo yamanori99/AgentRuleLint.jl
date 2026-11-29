@@ -93,7 +93,8 @@ end
         colored = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => true))
         @test strip_ansi_local(colored) == plain
         @test !occursin("\e[36m", colored)
-        @test occursin("Must fix", colored)
+        @test occursin("Must fix:", colored)
+        @test !AgentRuleLint.human_output_uses_box_drawing(plain)
     end
 
     @testset "json schema validation" begin
@@ -191,7 +192,7 @@ end
         @test _golden_normalize_text(out) == _golden_normalize_text(expected)
     end
 
-    @testset "human non-TTY ignores COLUMNS for code gutter" begin
+    @testset "human non-TTY ignores COLUMNS" begin
         res = human_fixture_result([joinpath("test", "corpus")])
         plain = IOContext(IOBuffer(), :color => false)
         out_narrow = AgentRuleLint.format_human(res; root = ROOT, io = plain)

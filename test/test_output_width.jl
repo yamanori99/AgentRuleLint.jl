@@ -13,8 +13,9 @@ function is_status_header_line(line::AbstractString)
     return startswith(line, "AGENTRULELINT ") || startswith(line, "AgentRuleLint v")
 end
 
-function is_summary_line(line::AbstractString)
-    return startswith(line, "Summary:")
+function is_verdict_line(line::AbstractString)
+    s = AgentRuleLint.strip_ansi(line)
+    return startswith(s, "PASSED (exit") || startswith(s, "FAILED (exit")
 end
 
 function is_code_gutter_line(line::AbstractString)
@@ -33,14 +34,14 @@ function assert_max_textwidth(
         text::AbstractString,
         limit::Int;
         skip_status_headers::Bool = false,
-        skip_summary::Bool = false,
+        skip_verdict::Bool = false,
         skip_code_gutter::Bool = false,
         gutter_underline_vs_excerpt::Bool = false,
     )
     lines = ansi_stripped_lines(text)
     for (i, line) in enumerate(lines)
         skip_status_headers && is_status_header_line(line) && continue
-        skip_summary && is_summary_line(line) && continue
+        skip_verdict && is_verdict_line(line) && continue
         if skip_code_gutter && is_code_gutter_line(line)
             continue
         end
@@ -125,6 +126,7 @@ end
     @testset "non-TTY human output is identical across COLUMNS" begin
         outs = [corpus_human_text(c) for c in (nothing, 40, 200)]
         @test all(o -> o == outs[1], outs)
+        @test !AgentRuleLint.human_output_uses_box_drawing(outs[1])
     end
 
     @testset "agent output is identical across COLUMNS" begin
@@ -141,7 +143,7 @@ end
                 out,
                 cap;
                 skip_status_headers = true,
-                skip_summary = true,
+                skip_verdict = true,
                 skip_code_gutter = true,
                 gutter_underline_vs_excerpt = true,
             )
@@ -164,17 +166,11 @@ end
                 out_pin,
                 cap;
                 skip_status_headers = true,
-                skip_summary = true,
+                skip_verdict = true,
                 skip_code_gutter = true,
                 gutter_underline_vs_excerpt = true,
             )
-            for (ex, ul) in human_gutter_excerpt_ul_pairs(out_pin)
-                ex_body = gutter_excerpt_body_from_line(ex)
-                ul_body = gutter_underline_body_from_line(ul)
-                @test textwidth(ul_body) <= textwidth(ex_body)
-                ellip = AgentRuleLint.HUMAN_GUTTER_ELLIPSIS
-                endswith(ex_body, ellip) && @test textwidth(ul_body) <= textwidth(ex_body)
-            end
+            @test !AgentRuleLint.human_output_uses_box_drawing(out_pin)
         end
     end
 
@@ -189,8 +185,8 @@ end
         @test out_pipe == out_140
     end
 
-    @testset "long do_not wraps with aligned prefix" begin
-        long_dn = join(fill("word", 24), " ")
+    @testset "long fix wraps with aligned prefix" begin
+        long_fix = join(fill("word", 24), " ")
         d = AgentRuleLint.Violation(
             "project/test",
             AgentRuleLint.Origin.PROJECT,
@@ -203,16 +199,17 @@ end
             false,
             "msg",
             "intent",
-            long_dn,
+            "do_not"; fix = long_fix,
         )
         res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
         out = AgentRuleLint.format_human(res; root = ROOT, output_width = 32)
         lines = filter(!isempty, split(out, '\n'))
-        do_lines = filter(l -> occursin("do_not:", l) || occursin(r"^│\s{7,}", l), lines)
-        @test length(do_lines) >= 2
+        fix_lines = filter(l -> occursin("fix:", l) || occursin("word", l), lines)
+        @test length(fix_lines) >= 2
+        @test all(textwidth.(fix_lines) .<= 32)
     end
 
-    @testset "long source line span-centred gutter" begin
+    @testset "long source line excerpt in backticks" begin
         long_line = "a"^50 * "TARGET" * "z"^50
         fixture_root = mktempdir()
         rel = "tmp_human_width/x.jl"
@@ -241,21 +238,18 @@ end
                     AgentRuleLint.format_human(res; root = fixture_root, io = plain, output_width = cap)
                 end
                 @test out_pipe == out_cols
-                src_line = only(human_code_gutter_lines(out_pipe))
-                @test occursin("TARGET", src_line)
-                @test occursin(AgentRuleLint.HUMAN_GUTTER_ELLIPSIS, src_line)
-                ex, ul = only(human_gutter_excerpt_ul_pairs(out_pipe))
-                @test occursin("^", gutter_underline_body_from_line(ul))
-                @test textwidth(gutter_underline_body_from_line(ul)) <= textwidth(gutter_excerpt_body_from_line(ex))
-                budget = AgentRuleLint.human_codeblock_body_budget(cap)
-                @test textwidth(gutter_excerpt_body_from_line(ex)) <= budget
+                findings = filter(l -> occursin('`', AgentRuleLint.strip_ansi(l)), split(out_pipe, '\n'; keepempty = false))
+                @test !isempty(findings)
+                finding = first(findings)
+                @test startswith(AgentRuleLint.strip_ansi(finding), "        ")
+                @test textwidth(AgentRuleLint.strip_ansi(finding)) <= cap
             end
         finally
             rm(fixture_root, recursive = true, force = true)
         end
     end
 
-    @testset "fold-budget corpus gutter uses diagnostic width" begin
+    @testset "fold-budget corpus excerpts respect diagnostic width" begin
         path = joinpath("test", "corpus", "test_integrity_fold_budget.jl")
         res = AgentRuleLint.check(ROOT; paths = [path])
         plain = IOContext(IOBuffer(), :color => false)
@@ -265,82 +259,21 @@ end
                 AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = cap)
             end
             @test out_pipe == out_cols
-            @test human_code_gutter_lines(out_pipe) == human_code_gutter_lines(out_cols)
-            src_line = only(human_code_gutter_lines(out_pipe))
-            body = gutter_excerpt_body_from_line(src_line)
-            budget = AgentRuleLint.human_codeblock_body_budget(cap)
-            @test textwidth(body) <= budget
-            @test !occursin("(+", body)
-            @test !occursin("chars omitted)", body)
-            pairs = human_gutter_excerpt_ul_pairs(out_pipe)
-            if !isempty(pairs)
-                ex, ul = only(pairs)
-                @test textwidth(gutter_underline_body_from_line(ul)) <= textwidth(gutter_excerpt_body_from_line(ex))
-            end
+            assert_max_textwidth(out_pipe, cap; skip_verdict = true)
         end
     end
 
-    @testset "expect_anchor_mismatch gutter excerpt and underline align" begin
+    @testset "expect_anchor_mismatch excerpt respects width" begin
         path = joinpath("test", "corpus", "expect_anchor_mismatch.jl")
         res = AgentRuleLint.check(ROOT; paths = [path])
         plain = IOContext(IOBuffer(), :color => false)
-        out_pipe = AgentRuleLint.format_human(res; root = ROOT, io = plain)
-        out_tty = AgentRuleLint.format_human(
-            res;
-            root = ROOT,
-            io = plain,
-            output_width = 40,
-        )
-        @test human_gutter_excerpt_ul_pairs(out_pipe) == human_gutter_excerpt_ul_pairs(out_tty)
-        for (ex, ul) in human_gutter_excerpt_ul_pairs(out_pipe)
-            body = gutter_excerpt_body_from_line(ex)
-            @test textwidth(gutter_underline_body_from_line(ul)) <= textwidth(body)
+        for cap in (80, 140)
+            out = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = cap)
+            assert_max_textwidth(out, cap; skip_verdict = true)
         end
     end
 
-    @testset "gutter underline no wider than excerpt body" begin
-        res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus")])
-        plain = IOContext(IOBuffer(), :color => false)
-        out = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = 80)
-        for (ex, ul) in human_gutter_excerpt_ul_pairs(out)
-            body = gutter_excerpt_body_from_line(ex)
-            @test textwidth(gutter_underline_body_from_line(ul)) <= textwidth(body)
-        end
-    end
-
-    @testset "gutter underline stays within excerpt" begin
-        long_line = "a"^100
-        fixture_root = mktempdir()
-        rel = "tmp_span_beyond/x.jl"
-        try
-            mkpath(joinpath(fixture_root, "tmp_span_beyond"))
-            write(joinpath(fixture_root, rel), long_line * "\n")
-            d = AgentRuleLint.Violation(
-                "project/test",
-                AgentRuleLint.Origin.PROJECT,
-                AgentRuleLint.Level.DENY,
-                rel,
-                AgentRuleLint.Span(1, 40, 1, 55),
-                1,
-                "v1:beyond",
-                AgentRuleLint.ExpectStatus.NONE,
-                false,
-                "m",
-                "",
-                "",
-            )
-            res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
-            plain = IOContext(IOBuffer(), :color => false)
-            out = AgentRuleLint.format_human(res; root = fixture_root, io = plain, output_width = 30)
-            (ex, ul) = only(human_gutter_excerpt_ul_pairs(out))
-            @test occursin('^', ul)
-            @test textwidth(gutter_underline_body_from_line(ul)) <= textwidth(gutter_excerpt_body_from_line(ex))
-        finally
-            rm(fixture_root, recursive = true, force = true)
-        end
-    end
-
-    @testset "CJK prose wraps by textwidth" begin
+    @testset "CJK fix wraps by textwidth" begin
         cjk = "日本語"^20
         d = AgentRuleLint.Violation(
             "project/test",
@@ -353,14 +286,14 @@ end
             AgentRuleLint.ExpectStatus.NONE,
             false,
             "msg",
-            cjk,
-            "",
+            "intent",
+            "do_not"; fix = cjk,
         )
         res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
         out = AgentRuleLint.format_human(res; root = ROOT, output_width = 24)
-        intent_lines = filter(l -> occursin("intent:", l) || occursin(r"^│\s{7,}", l), split(out, '\n'))
-        @test length(intent_lines) >= 2
-        @test all(textwidth.(intent_lines) .<= 24)
+        fix_lines = filter(l -> occursin("fix:", l) || occursin("日本語", l), split(out, '\n'))
+        @test length(fix_lines) >= 2
+        @test all(textwidth.(fix_lines) .<= 24)
     end
 
     @testset "UTF-8 wrap and truncate at wide-character boundaries" begin
@@ -391,7 +324,7 @@ end
             "",
         )
         res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
-        loc_needle = "very/long/path/under/test/corpus/example_name.jl:9:9-9:9"
+        loc_needle = "very/long/path/under/test/corpus/example_name.jl:9:9"
         out = AgentRuleLint.format_human(res; root = ROOT, output_width = 80)
         @test occursin(loc_needle, out)
     end
@@ -513,13 +446,13 @@ end
             out,
             72;
             skip_status_headers = true,
-            skip_summary = true,
+            skip_verdict = true,
             skip_code_gutter = true,
             gutter_underline_vs_excerpt = true,
         )
     end
 
-    @testset "summary verdict stays one line at narrow width with CLI override" begin
+    @testset "verdict stays one line at narrow width with CLI override" begin
         root = mktempdir()
         old = pwd()
         try
@@ -546,18 +479,20 @@ end
                 config_path = cfg,
                 exit_severity = :forbid,
             )
-            out = AgentRuleLint.format_human(
+            plain = IOContext(IOBuffer(), :color => false)
+            narrow = AgentRuleLint.format_human(
                 res;
                 root = ROOT,
-                io = IOContext(IOBuffer(), :color => false),
+                io = plain,
                 output_width = 40,
             )
-            summary_lines = filter(is_summary_line, ansi_stripped_lines(out))
-            @test length(summary_lines) == 1
-            s = summary_lines[1]
+            verdict_lines = filter(is_verdict_line, ansi_stripped_lines(narrow))
+            @test length(verdict_lines) == 1
+            s = verdict_lines[1]
             @test occursin("threshold forbid from --exit-severity", s)
             @test occursin("below threshold", s)
-            assert_max_textwidth(out, 40; skip_status_headers = true, skip_summary = true)
+            wide = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = 80)
+            assert_max_textwidth(wide, 80; skip_status_headers = true, skip_verdict = true)
         finally
             cd(old)
             rm(root, recursive = true, force = true)

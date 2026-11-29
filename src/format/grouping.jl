@@ -59,13 +59,19 @@ function group_human_findings(violations::Vector{Violation})::Vector{HumanDispos
     return out
 end
 
-function human_disposition_heading(disp::FindingDisposition.T)
+function human_disposition_title(disp::FindingDisposition.T)
+    disp == FindingDisposition.MUST_FIX && return "Must fix:"
+    disp == FindingDisposition.NEEDS_HUMAN_APPROVAL && return "Needs owner approval:"
+    disp == FindingDisposition.INFORMATION && return "Information:"
+    throw(InternalError("internal: unknown disposition $disp"))
+end
+
+function human_disposition_hint(disp::FindingDisposition.T)
     disp == FindingDisposition.MUST_FIX &&
-        return "Must fix (fix the code; do not suppress the finding or weaken the test)"
+        return "fix the code; do not suppress the finding or weaken the test"
     disp == FindingDisposition.NEEDS_HUMAN_APPROVAL &&
-        return "Needs owner approval (ask the owner; do not edit these files to clear the finding)"
-    disp == FindingDisposition.INFORMATION &&
-        return "Information (context only; no action required)"
+        return "ask the owner; do not edit these files to clear the finding"
+    disp == FindingDisposition.INFORMATION && return "context only; no action required"
     throw(InternalError("internal: unknown disposition $disp"))
 end
 
@@ -107,8 +113,14 @@ function human_verdict_line(result::CheckResult, violations::Vector{Violation})
     end
     counts = _human_verdict_counts(violations)
     line = "$status (exit $(result.exit_code)): $counts."
-    any(d -> d.rule_id == PROTECTED_PATHS_RULE, violations) &&
+    any(d -> d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL, violations) &&
         (line = line * " Do not edit protected files to clear them.")
+    if result.exit_severity_source == SeveritySource.CLI &&
+            result.exit_severity != result.baseline_exit_severity
+        baseline_word =
+            result.baseline_exit_severity_source == SeveritySource.DEFAULT ? "default" : "config"
+        line = line * " threshold $(wire_name(result.exit_severity)) from --exit-severity, $(baseline_word) $(wire_name(result.baseline_exit_severity))."
+    end
     below = _below_threshold_phrase(result)
     !isempty(below) && (line = line * " $(below).")
     return line

@@ -59,6 +59,16 @@ end
 @testset "human layout goldens" begin
     io = IOContext(IOBuffer(), :color => false)
 
+    @testset "no box drawing or logging frame" begin
+        res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus", "split_string.jl")])
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        @test !AgentRuleLint.human_output_uses_box_drawing(out)
+        @test !occursin("AgentRuleLint v", out)
+        @test !occursin("intent:", out)
+        @test !occursin("do_not:", out)
+        @test !startswith(out, "Summary:")
+    end
+
     @testset "no findings" begin
         res = _layout_result(AgentRuleLint.Violation[]; exit_code = 0)
         out = AgentRuleLint.format_human(res; root = ROOT, io = io)
@@ -134,9 +144,12 @@ end
         res = _layout_result(vs; approval_by_review = true)
         out = AgentRuleLint.format_human(res; root = ROOT, io = io)
         _assert_layout_golden("mixed_dispositions.txt", out)
-        @test occursin("Must fix", out)
-        @test occursin("Needs owner approval", out)
-        @test occursin("Approval-required findings", out)
+        @test occursin("Must fix:", out)
+        @test occursin("Needs owner approval:", out)
+        @test occursin("Do not edit protected files", out)
+        tail = join(split(strip(out), '\n')[max(1, end - 2):end], '\n')
+        @test occursin("FAILED (exit", tail)
+        @test occursin("protected-paths", tail)
     end
 
     @testset "protected diff preview" begin
