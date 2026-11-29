@@ -203,7 +203,7 @@ struct GitError <: Exception
     msg::String
 end
 
-struct ParseError <: Exception
+struct SourceError <: Exception
     msg::String
 end
 
@@ -243,6 +243,7 @@ struct RuleSpec
     do_not::String
     extra::Dict{Symbol, String}
 end
+public CheckResult, ConfigError, GitError, InternalError, RuleSpec, SourceError, Span, Violation
 
 """One built-in or preset rule: identity, defaults, and registration metadata.
 
@@ -398,7 +399,7 @@ function validate_kebab_rule_id(id::AbstractString, label::AbstractString)
 end
 
 is_fail_closed(err) =
-    err isa ConfigError || err isa GitError || err isa ParseError
+    err isa ConfigError || err isa GitError || err isa SourceError
 
 function origin_label(o::Origin.T)::String
     if o == Origin.AGENTRULELINT

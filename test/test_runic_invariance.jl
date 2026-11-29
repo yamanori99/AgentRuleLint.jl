@@ -17,7 +17,7 @@ function runic_format_str(code::String)
     end
 end
 
-function diagnostic_signatures(result::CheckResult)
+function diagnostic_signatures(result::AgentRuleLint.CheckResult)
     return Set(
         (
             d.rule_id,

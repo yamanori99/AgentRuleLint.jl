@@ -193,7 +193,7 @@
     @testset "parse error: sources entry not a table" begin
         dir = init_git_fixture(joinpath(FIXTURES, "negative_sources_not_table"))
         try
-            @test_throws AgentRuleLint.ParseError ms_violations(dir)
+            @test_throws AgentRuleLint.SourceError ms_violations(dir)
         finally
             rm(dir, recursive = true, force = true)
         end
@@ -279,7 +279,7 @@
     @testset "parse error: malformed manifest dep entry" begin
         dir = init_git_fixture(joinpath(FIXTURES, "negative_malformed_dep"))
         try
-            @test_throws AgentRuleLint.ParseError ms_violations(dir)
+            @test_throws AgentRuleLint.SourceError ms_violations(dir)
         finally
             rm(dir, recursive = true, force = true)
         end
@@ -296,7 +296,7 @@
         bad = joinpath(dir, "Manifest.toml")
         try
             write(bad, "manifest_format = \"2.0\"\n[[deps.Foo\n")
-            @test_throws AgentRuleLint.ParseError ms_violations(dir)
+            @test_throws AgentRuleLint.SourceError ms_violations(dir)
         finally
             rm(dir, recursive = true, force = true)
         end

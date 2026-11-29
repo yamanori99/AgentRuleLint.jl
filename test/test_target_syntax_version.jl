@@ -69,7 +69,7 @@ end
     @testset "dotted .&& (JuliaSyntax >= 1.7) fails at compat floor" begin
         mktempdir() do dir
             _write_min_pkg!(dir, "1.6")
-            @test_throws AgentRuleLint.ParseError AgentRuleLint.check(dir; paths = ["src.jl"])
+            @test_throws AgentRuleLint.SourceError AgentRuleLint.check(dir; paths = ["src.jl"])
             ok = AgentRuleLint.check(dir; paths = ["src.jl"], syntax_version_cli = "1.11")
             @test ok isa AgentRuleLint.CheckResult
         end

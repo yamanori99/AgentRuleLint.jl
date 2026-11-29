@@ -62,9 +62,9 @@ end
 
 function _read_worktree_text(root::AbstractString, relpath::AbstractString)
     ap = joinpath(root, relpath)
-    !isfile(ap) && throw(ParseError("tracked file missing on disk: $relpath"))
+    !isfile(ap) && throw(SourceError("tracked file missing on disk: $relpath"))
     bytes = read(ap)
-    isvalid(String, bytes) || throw(ParseError("file is not valid UTF-8: $relpath"))
+    isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
     return String(bytes)
 end
 
@@ -73,14 +73,14 @@ function _parse_toml_or_throw(text::AbstractString, label::AbstractString)
         return TOML.parse(String(text))
     catch err
         err isa InterruptException && rethrow()
-        throw(ParseError("TOML parse error in $label: $(format_error(err))"))
+        throw(SourceError("TOML parse error in $label: $(format_error(err))"))
     end
 end
 
 function _toml_get_dict(raw, key::AbstractString, label::AbstractString)
     !haskey(raw, key) && return Dict{String, Any}()
     v = raw[key]
-    v isa Dict || throw(ParseError("expected table for $key in $label"))
+    v isa Dict || throw(SourceError("expected table for $key in $label"))
     return Dict{String, Any}(String(k) => v for (k, v) in v)
 end
 
@@ -113,7 +113,7 @@ end
 function _custom_manifest_rel(proj::Dict, project_rel::AbstractString)
     !haskey(proj, "manifest") && return nothing
     m = proj["manifest"]
-    m isa AbstractString || throw(ParseError("Project.toml manifest key must be a string ($project_rel)"))
+    m isa AbstractString || throw(SourceError("Project.toml manifest key must be a string ($project_rel)"))
     return normalize_path(joinpath(dirname(project_rel), String(m)))
 end
 
@@ -210,24 +210,24 @@ end
 
 function _manifest_dep_record(pkg::AbstractString, entry, manifest_rel::AbstractString)
     label = "deps.$pkg in $manifest_rel"
-    entry isa AbstractVector || throw(ParseError("$label must be an array of tables"))
-    isempty(entry) && throw(ParseError("$label must not be empty"))
+    entry isa AbstractVector || throw(SourceError("$label must be an array of tables"))
+    isempty(entry) && throw(SourceError("$label must not be empty"))
     rec = first(entry)
-    rec isa Dict || throw(ParseError("$label entry must be a table"))
+    rec isa Dict || throw(SourceError("$label entry must be a table"))
     return rec
 end
 
 function _manifest_dep_uuid!(rec::Dict, pkg::AbstractString, manifest_rel::AbstractString)
     label = "deps.$pkg in $manifest_rel"
-    !haskey(rec, "uuid") && throw(ParseError("missing uuid in $label"))
+    !haskey(rec, "uuid") && throw(SourceError("missing uuid in $label"))
     u = rec["uuid"]
-    u isa AbstractString || throw(ParseError("uuid in $label must be a string"))
+    u isa AbstractString || throw(SourceError("uuid in $label must be a string"))
     return String(strip(u))
 end
 
 function _manifest_deps_map(man::Dict, manifest_rel::AbstractString)
     raw = get(man, "deps", Dict())
-    raw isa Dict || throw(ParseError("manifest deps must be a table ($manifest_rel)"))
+    raw isa Dict || throw(SourceError("manifest deps must be a table ($manifest_rel)"))
     names = Set{String}()
     uuids = Dict{String, String}()
     internal = Dict{String, Vector{String}}()
@@ -576,7 +576,7 @@ function _check_uuid_uniqueness!(
 end
 
 function _project_sources_entry(pkg::AbstractString, src, project_rel::AbstractString)
-    src isa Dict || throw(ParseError("sources entry for '$pkg' in $project_rel must be a table"))
+    src isa Dict || throw(SourceError("sources entry for '$pkg' in $project_rel must be a table"))
     return Dict{String, Any}(String(k) => v for (k, v) in src)
 end
 

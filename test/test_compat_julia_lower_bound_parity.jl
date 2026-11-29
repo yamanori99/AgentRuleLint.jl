@@ -38,7 +38,7 @@ end
 
 function _arl_accepts(s::AbstractString)
     return try
-        lowest_compat_julia_version(s)
+        AgentRuleLint.lowest_compat_julia_version(s)
         true
     catch err
         err isa ArgumentError && return false
@@ -149,7 +149,7 @@ const _REJECTED_CORPUS = String[
         @test _pkg_accepts(s)
         @test _arl_accepts(s)
         pkg_lo = _pkg_lowest_minor(s)
-        arl_lo = lowest_compat_julia_version(s)
+        arl_lo = AgentRuleLint.lowest_compat_julia_version(s)
         @test arl_lo == pkg_lo
     end
 
