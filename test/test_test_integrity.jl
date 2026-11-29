@@ -995,11 +995,11 @@
         fp_all = ti_skip_reason_hits(rel("test_integrity_fp_skip_reason.jl"))
         fp = filter(
             d ->
-                occursin("@test_skip requires", d.message) ||
-                    occursin("@test_broken requires", d.message) ||
-                    occursin("@test with skip=", d.message) ||
-                    occursin("@test with broken=", d.message) ||
-                    occursin("context= keyword", d.message),
+            occursin("@test_skip requires", d.message) ||
+                occursin("@test_broken requires", d.message) ||
+                occursin("@test with skip=", d.message) ||
+                occursin("@test with broken=", d.message) ||
+                occursin("context= keyword", d.message),
             fp_all,
         )
         @test isempty(fp)
