@@ -247,10 +247,12 @@ function _ti_class_run_checks(root::AbstractString)
     doc = joinpath(root, "docs", "test-integrity-classification.md")
     rule_src = joinpath(root, "src", "rules", "test_integrity.jl")
     skip_src = joinpath(root, "src", "rules", "test_integrity_skip_reason.jl")
-    templates = unique(vcat(
-        _ti_class_collect_rule_diag_templates(rule_src),
-        _ti_class_collect_rule_diag_templates(skip_src),
-    ))
+    templates = unique(
+        vcat(
+            _ti_class_collect_rule_diag_templates(rule_src),
+            _ti_class_collect_rule_diag_templates(skip_src),
+        ),
+    )
     detection_rows = _ti_class_parse_detections_table(doc)
     mapped_labels = Set{String}()
 
