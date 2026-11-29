@@ -41,9 +41,16 @@ function test_integrity_detection_default_level_wire(det::TestIntegrityDetection
     return lvl == Level.ALLOW ? "off" : lowercase(string(lvl))
 end
 
+const _TI_HEURISTIC_MUTATION_ACTIVE = Ref(false)
+
 function _test_integrity_heuristic_rows_active()
-    v = get(ENV, "AGENTRULELINT_TI_HEURISTIC_MUTATION", "")
-    return v == "1" || lowercase(v) == "true"
+    return _TI_HEURISTIC_MUTATION_ACTIVE[]
+end
+
+"""Test/mutation only: enable heuristic test-integrity rows (broad @test_throws, tolerance)."""
+function test_integrity_heuristic_mutation_active!(active::Bool)
+    _TI_HEURISTIC_MUTATION_ACTIVE[] = active
+    return nothing
 end
 
 const _TEST_INTEGRITY_EXPLAIN_DETAIL = """

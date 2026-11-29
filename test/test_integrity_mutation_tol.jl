@@ -5,7 +5,7 @@ include(joinpath(@__DIR__, "git_test_helpers.jl"))
 const run_git_cmd = AgentRuleLint.run_git_cmd
 const ROOT = normpath(joinpath(@__DIR__, ".."))
 cfg = read(joinpath(ROOT, ".AgentRuleLint.jl.toml"), String)
-withenv("AGENTRULELINT_TI_HEURISTIC_MUTATION" => "1") do
+AgentRuleLint.test_integrity_heuristic_mutation_active!(true)
 AgentRuleLint.git_run_scope() do
     dir = abspath(mktempdir())
     try
@@ -24,5 +24,4 @@ AgentRuleLint.git_run_scope() do
     finally
         rm(dir, recursive = true, force = true)
     end
-end
 end
