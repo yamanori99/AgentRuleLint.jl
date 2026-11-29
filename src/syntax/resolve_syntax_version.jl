@@ -7,10 +7,11 @@ function _stdlib_semver_spec(spec_str::AbstractString)
         isfile(_STDLIB_PKG_VERSIONS) ||
             throw(InternalError("stdlib Pkg Versions.jl missing: $_STDLIB_PKG_VERSIONS"))
         mod = Module()
-        Core.eval(mod, :(include($(_STDLIB_PKG_VERSIONS))))
-        _SEMVER_SPEC_FN[] = getfield(getfield(mod, :Versions), :semver_spec)
+        Base.include(mod, _STDLIB_PKG_VERSIONS)
+        _SEMVER_SPEC_FN[] =
+            Base.invokelatest(getfield, Base.invokelatest(getfield, mod, :Versions), :semver_spec)
     end
-    return _SEMVER_SPEC_FN[](String(strip(spec_str)))
+    return Base.invokelatest(_SEMVER_SPEC_FN[], String(strip(spec_str)))
 end
 
 const _SYNTAX_VERSION_CLI_PATTERN = r"^[0-9]+\.[0-9]+$"
