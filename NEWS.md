@@ -12,6 +12,14 @@ See `docs/test-integrity-skip-reasons.md`. Default-off until a later ratchet; di
 skip/broken counts are unchanged. Out of scope: open-issue checks and removed-assertion
 commit trailers.
 
+### UTF-8: `slice_line_codepoint_cols` end column
+
+Spans whose end column falls on a multi-byte codepoint no longer raise
+`StringIndexError` when building anchor text or excerpts. Fingerprint v1 is
+unchanged for anchors that already succeeded; violations that previously failed
+during fingerprint assignment now receive stable `v1:` fingerprints
+([#210](https://github.com/yamanori99/AgentRuleLint.jl/issues/210)).
+
 ### Preset `moved-definition` (opt-in, `--diff`)
 
 Enable with `presets = ["moved-definition"]`. Under `--diff`, reports `function`,
