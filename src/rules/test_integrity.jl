@@ -656,7 +656,7 @@ function _base_runtests_include_set(
     base_src = git_show_blob_at_commit(root, sha, RUNTESTS_REL)
     return Set(
         _normalize_test_include_path(p) for p in
-        literal_include_graph(base_src; syntax_version = syntax_version) if p != RUNTESTS_REL
+            literal_include_graph(base_src; syntax_version = syntax_version) if p != RUNTESTS_REL
     )
 end
 
@@ -668,10 +668,10 @@ function _head_runtests_include_set(
     isempty(head_src) && return Set{String}()
     return Set(
         _normalize_test_include_path(p) for p in literal_include_graph(
-            head_src;
-            tree = tree,
-            syntax_version = syntax_version,
-        ) if p != RUNTESTS_REL
+                head_src;
+                tree = tree,
+                syntax_version = syntax_version,
+            ) if p != RUNTESTS_REL
     )
 end
 
