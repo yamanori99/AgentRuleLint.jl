@@ -78,7 +78,7 @@ function comment_standalone_hash_lines(tree::SyntaxTree, source::AbstractString)
     return out
 end
 
-"""`(line_no, message)` for trailing inline expects (`code # agentrulelint-expect:`) from comment trivia."""
+"""`(line_no, message)` for trailing inline expects (code with end-of-line comment trivia) from the parse tree."""
 function comment_trailing_inline_expects(tree::SyntaxTree, source::AbstractString)
     source = normalize_source(source)
     diags = Vector{Tuple{Int, String}}()
