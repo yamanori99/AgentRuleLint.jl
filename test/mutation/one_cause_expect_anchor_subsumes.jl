@@ -5,8 +5,8 @@ const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 run_source_mutation(;
     name = "expect anchor mismatch still emits unused expect",
     rel_path = "src/expect.jl",
-    needle = "    \"expect not anchored to rule target syntax\",",
-    replacement = "",
+    needle = "        _placement_subsumes_unused(prior, path, ex.line) && continue",
+    replacement = "        false && continue",
     verify = root -> begin
         script = """
         using AgentRuleLint
