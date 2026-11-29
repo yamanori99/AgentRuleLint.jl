@@ -11,10 +11,10 @@ run_source_mutation(;
         script = """
         using AgentRuleLint
         root = normpath(joinpath(dirname(pathof(AgentRuleLint)), ".."))
-        line = "a" ^ 80 * "TARGET"
-        win = AgentRuleLint.human_snippet_window(line, 81, 86, 24)
+        line = "a" ^ 50 * "TARGET" * "z" ^ 50
+        win = AgentRuleLint.human_snippet_window(line, 51, 56, 30)
         occursin("TARGET", win.excerpt) || exit($_DETECT)
-        startswith(win.excerpt, AgentRuleLint.HUMAN_GUTTER_ELLIPSIS) || exit($_DETECT)
+        occursin("aTARGET", win.excerpt) || exit($_DETECT)
         exit(0)
         """
         return mutation_verify_script(root, script; dir = root)
@@ -28,12 +28,29 @@ run_source_mutation(;
     replacement = "println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline, \"xxxx\"))",
     verify = root -> begin
         script = """
-        using AgentRuleLint
-        root = normpath(joinpath(dirname(pathof(AgentRuleLint)), ".."))
-        path = joinpath("test", "corpus", "expect_anchor_mismatch.jl")
-        res = AgentRuleLint.check(root; paths = [path])
+        using AgentRuleLint, Base.Unicode
+        fixture = mktempdir()
+        rel = "mut_gutter_ul.jl"
+        line = "    run(Base.Cmd([\\\"pkill\\\", \\\"x\\\"]))"
+        mkpath(dirname(joinpath(fixture, rel)))
+        write(joinpath(fixture, rel), line * "\\n")
+        d = AgentRuleLint.Violation(
+            "shell-safety/process-pattern",
+            AgentRuleLint.Origin.PRESET,
+            AgentRuleLint.Level.DENY,
+            rel,
+            AgentRuleLint.Span(1, 18, 1, 31),
+            1,
+            "v1:mut",
+            AgentRuleLint.ExpectStatus.NONE,
+            false,
+            "hazardous shell pattern (pkill)",
+            "",
+            "",
+        )
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
         io = IOContext(IOBuffer(), :color => false)
-        out = AgentRuleLint.format_human(res; root = root, io = io, output_width = 80)
+        out = AgentRuleLint.format_human(res; root = fixture, io = io, output_width = 80)
         ul_prefix = AgentRuleLint.HUMAN_UNDERLINE_PREFIX
         code_prefix = AgentRuleLint.HUMAN_CODE_PREFIX
         lines = split(out, '\\n'; keepempty = false)
@@ -42,18 +59,15 @@ run_source_mutation(;
             startswith(s, code_prefix) || continue
             body = rstrip(s[(length(code_prefix) + 1):end])
             for j in (i + 1):length(lines)
-                ul = lines[j]
-                ul_s = AgentRuleLint.strip_ansi(ul)
-                if startswith(ul_s, code_prefix)
-                    break
-                end
+                ul_s = AgentRuleLint.strip_ansi(lines[j])
+                startswith(ul_s, code_prefix) && break
                 startswith(ul_s, ul_prefix) || continue
-                occursin('^', ul) || continue
-                ub = rstrip(ul_s[(length(ul_prefix) + 1):end])
-                Base.Unicode.textwidth(ub) > Base.Unicode.textwidth(body) ? exit($_DETECT) : exit(0)
+                ub = strip(ul_s[(length(ul_prefix) + 1):end])
+                all(c -> c in (' ', '^', '_'), ub) || continue
+                textwidth(ub) > textwidth(body) ? exit($_DETECT) : exit(0)
             end
         end
-        exit(0)
+        exit($_DETECT)
         """
         return mutation_verify_script(root, script; dir = root)
     end,
