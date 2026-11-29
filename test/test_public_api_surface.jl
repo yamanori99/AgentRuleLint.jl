@@ -24,12 +24,7 @@ const _EXPECTED_PUBLIC = Set{Symbol}([
 
   @testset "public names match the supported API list" begin
     syms = names(AgentRuleLint; all = true, imported = false)
-    public = Set(
-      s
-      for s in syms
-      if Base.ispublic(AgentRuleLint, s) && s != :AgentRuleLint
-      end,
-    )
+    public = Set(s for s in syms if Base.ispublic(AgentRuleLint, s) && s != :AgentRuleLint)
     @test public == _EXPECTED_PUBLIC
   end
 end
