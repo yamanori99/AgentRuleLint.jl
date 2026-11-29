@@ -890,6 +890,276 @@
         end
     end
 
+    @testset "rename-pair message helper" begin
+        pairs = [("src/a.jl", "src/b.jl")]
+        msg = AgentRuleLint._moved_definition_message(
+            "src/a.jl",
+            "old_binding",
+            "src/b.jl",
+            "new_binding",
+            false,
+            pairs,
+        )
+        @test occursin("src/a.jl", msg)
+        @test occursin("src/b.jl", msg)
+        @test occursin("renamed across", msg)
+    end
+
+    @testset "diff git rename pairs" begin
+        run_mv = AgentRuleLint.run_git_cmd
+
+        @testset "pure rename with identical content: no findings" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg("deny"))
+                mkpath(joinpath(dir, "src"))
+                write(
+                    joinpath(dir, "src", "a.jl"),
+                    """
+                    function first_fn(x)
+                        return x + 1
+                    end
+                    function second_fn(y)
+                        return y + 2
+                    end
+                    """,
+                )
+                git_commit_all!(dir, "base")
+                run_mv(dir, "mv", "src/a.jl", "src/b.jl"; cwd = dir)
+                git_commit_all!(dir, "rename")
+                @test isempty(_moved_diff_hits!(dir))
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "rename plus one function edited: unchanged defs not reported" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg("deny"))
+                mkpath(joinpath(dir, "src"))
+                write(
+                    joinpath(dir, "src", "a.jl"),
+                    """
+                    function keep_fn(x)
+                        return x
+                    end
+                    function tweak_fn(y)
+                        return y + 1
+                    end
+                    """,
+                )
+                git_commit_all!(dir, "base")
+                run_mv(dir, "mv", "src/a.jl", "src/b.jl"; cwd = dir)
+                git_commit_all!(dir, "rename")
+                replace_file = read(joinpath(dir, "src", "b.jl"), String)
+                replace_file = replace(
+                    replace_file,
+                    "function tweak_fn(y)\n    return y + 1\nend" =>
+                        "function tweak_fn(y)\n    return y + 2\nend",
+                )
+                write(joinpath(dir, "src", "b.jl"), replace_file)
+                git_commit_all!(dir, "edit")
+                hits = _moved_diff_hits!(dir)
+                tweak = filter(d -> occursin("tweak_fn", d.message), hits)
+                @test isempty(tweak)
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "rename plus one function moved out to a third file" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg("deny"))
+                mkpath(joinpath(dir, "src"))
+                write(
+                    joinpath(dir, "src", "a.jl"),
+                    """
+                    function stay_fn(x)
+                        return x
+                    end
+                    function leave_fn(y)
+                        return y + 1
+                    end
+                    """,
+                )
+                mkpath(joinpath(dir, "lib"))
+                write(joinpath(dir, "lib", "c.jl"), "# pad\n")
+                git_commit_all!(dir, "base")
+                run_mv(dir, "mv", "src/a.jl", "src/b.jl"; cwd = dir)
+                git_commit_all!(dir, "rename")
+                b_txt = read(joinpath(dir, "src", "b.jl"), String)
+                b_txt = replace(
+                    b_txt,
+                    """
+                    function leave_fn(y)
+                        return y + 1
+                    end
+                    """ => "",
+                )
+                write(joinpath(dir, "src", "b.jl"), b_txt)
+                write(
+                    joinpath(dir, "lib", "c.jl"),
+                    """
+                    function moved_out_fn(z)
+                        return z + 1
+                    end
+                    """,
+                )
+                git_commit_all!(dir, "move out")
+                hits = _moved_diff_hits!(dir)
+                @test length(hits) == 1
+                @test occursin("leave_fn", hits[1].message)
+                @test occursin("moved_out_fn", hits[1].message)
+                @test occursin("src/a.jl", hits[1].message) || hits[1].path == "lib/c.jl"
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "rename plus one function renamed inside the pair" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg("deny"))
+                mkpath(joinpath(dir, "src"))
+                write(
+                    joinpath(dir, "src", "a.jl"),
+                    """
+                    function stable_fn(x)
+                        return x
+                    end
+                    function old_binding(y)
+                        return y + 1
+                    end
+                    """,
+                )
+                git_commit_all!(dir, "base")
+                run_mv(dir, "mv", "src/a.jl", "src/b.jl"; cwd = dir)
+                git_commit_all!(dir, "rename path")
+                b_txt = read(joinpath(dir, "src", "b.jl"), String)
+                b_txt = replace(b_txt, "function old_binding(y)" => "function new_binding(y)")
+                write(joinpath(dir, "src", "b.jl"), b_txt)
+                git_commit_all!(dir, "rename fn")
+                hits = _moved_diff_hits!(dir)
+                rename_hits = filter(
+                    d -> occursin("old_binding", d.message) && occursin("new_binding", d.message),
+                    hits,
+                )
+                @test length(rename_hits) == 1
+                @test occursin("same file, renamed", rename_hits[1].message)
+                @test rename_hits[1].path == "src/b.jl"
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "function deleted from a third file reappearing in the renamed file" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg("deny"))
+                mkpath(joinpath(dir, "src"))
+                write(
+                    joinpath(dir, "src", "a.jl"),
+                    """
+                    function anchor_fn(x)
+                        return x
+                    end
+                    """,
+                )
+                write(
+                    joinpath(dir, "src", "donor.jl"),
+                    """
+                    function donor_fn(p)
+                        return p + 3
+                    end
+                    """,
+                )
+                git_commit_all!(dir, "base")
+                run_mv(dir, "mv", "src/a.jl", "src/b.jl"; cwd = dir)
+                git_commit_all!(dir, "rename")
+                write(joinpath(dir, "src", "donor.jl"), "# gone\n")
+                b_txt = read(joinpath(dir, "src", "b.jl"), String)
+                write(
+                    joinpath(dir, "src", "b.jl"),
+                    b_txt *
+                    """
+
+                    function grafted_fn(p)
+                        return p + 3
+                    end
+                    """,
+                )
+                git_commit_all!(dir, "graft")
+                hits = _moved_diff_hits!(dir)
+                graft = filter(
+                    d -> occursin("donor_fn", d.message) && occursin("grafted_fn", d.message),
+                    hits,
+                )
+                @test length(graft) == 1
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "file copy (C) keeps cross-path matching" begin
+            events = [
+                AgentRuleLint.DiffPathEvent('C', "src/clone.jl", "src/orig.jl"),
+            ]
+            @test isempty(AgentRuleLint._moved_definition_git_rename_pairs(events))
+            payload = "C100\0src/orig.jl\0src/clone.jl\0"
+            parsed = AgentRuleLint._parse_diff_path_events_payload(payload)
+            @test only(parsed).status == 'C'
+        end
+
+        @testset "rename event without old_path is fail-closed" begin
+            pairs = AgentRuleLint._moved_definition_git_rename_pairs([
+                AgentRuleLint.DiffPathEvent('R', "src/b.jl", ""),
+            ])
+            @test isempty(pairs)
+        end
+
+        @testset "duplicate identical definitions: one finding remains" begin
+            pairs = [("src/a.jl", "src/b.jl")]
+            tree = AgentRuleLint.parse_source("function twin_fn(x)\n    return x\nend\n")
+            src = AgentRuleLint.normalize_source("function twin_fn(x)\n    return x\nend\n")
+            defs = AgentRuleLint.collect_toplevel_definitions(tree, src)
+            def = defs[1]
+            removed_all = [("src/a.jl", def), ("src/a.jl", def)]
+            added_all = [("src/b.jl", def, src)]
+            budgets = AgentRuleLint._moved_definition_exact_rename_suppress_budgets(
+                removed_all,
+                added_all,
+                pairs,
+            )
+            @test budgets[("src/a.jl", "src/b.jl", "twin_fn", AgentRuleLint.definition_fingerprint(def))] == 1
+            suppress = Dict(budgets)
+            @test AgentRuleLint._moved_definition_try_exact_rename_suppress!(
+                suppress,
+                "src/a.jl",
+                "twin_fn",
+                AgentRuleLint.definition_fingerprint(def),
+                "src/b.jl",
+                "twin_fn",
+                AgentRuleLint.definition_fingerprint(def),
+            )
+            @test !AgentRuleLint._moved_definition_try_exact_rename_suppress!(
+                suppress,
+                "src/a.jl",
+                "twin_fn",
+                AgentRuleLint.definition_fingerprint(def),
+                "src/b.jl",
+                "twin_fn",
+                AgentRuleLint.definition_fingerprint(def),
+            )
+        end
+    end
+
     @testset "preset inactive: no hits" begin
         dir = abspath(mktempdir())
         try
