@@ -21,6 +21,7 @@ function _run_ci_dogfood_prove(
     env["GITHUB_WORKSPACE"] = repo
     env["GITHUB_BASE_REF"] = String(base_ref)
     env["CI_DOGFOOD_RUNNER_TEMP"] = abspath(String(runner_temp))
+    delete!(env, "RUNNER_TEMP")
     env["PATH"] = get(ENV, "PATH", "")
     for (k, v) in extra_env
         if v === nothing
@@ -87,7 +88,8 @@ end
             @test isfile(run_script)
             @test occursin("CI_DOGFOOD_SCRIPT_MARKER=BASE", read(run_script, String))
             @test digest == _file_sha256(run_script)
-            extracted = joinpath(runner_temp, "dogfood-base.sh")
+            extracted = get(parsed, "extracted_path", "")
+            @test !isempty(extracted)
             @test isfile(extracted)
             @test read(extracted, String) == read(run_script, String)
         finally
