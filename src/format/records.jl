@@ -15,6 +15,12 @@ function ConfigSourceRecord(cs::ConfigSource)
     return ConfigSourceRecord(cs.kind, path, ref, sha)
 end
 
+"""Pattern for the `parser` header field (defined once; schema `pattern` matches this)."""
+const PARSER_IDENTITY_PATTERN = raw"^JuliaSyntax@[^+]+\+(?:[0-9a-f]{12}|unknown)$"
+
+"""Pattern for the per-run `syntax_version` header field (`MAJOR.MINOR`)."""
+const SYNTAX_VERSION_HEADER_PATTERN = raw"^[0-9]+\.[0-9]+$"
+
 """JSONL `header` object (field order matches sorted JSON key order)."""
 struct HeaderRecord
     config_source::ConfigSourceRecord
@@ -23,6 +29,7 @@ struct HeaderRecord
     julia_version::String
     parser::String
     position_encoding::String
+    syntax_version::String
     type::String
     version::String
 end
@@ -35,6 +42,7 @@ function HeaderRecord(result::CheckResult)
         string(VERSION),
         parser_rev_string(),
         "utf8-codepoint-1based",
+        syntax_version_string(),
         "header",
         string(AGENTRULELINT_VERSION),
     )
@@ -72,6 +80,7 @@ struct ReportHeaderRecord
     julia_version::String
     parser::String
     position_encoding::String
+    syntax_version::String
     type::String
 end
 
@@ -81,6 +90,7 @@ function ReportHeaderRecord()
         string(VERSION),
         parser_rev_string(),
         "utf8-codepoint-1based",
+        syntax_version_string(),
         "header",
     )
 end

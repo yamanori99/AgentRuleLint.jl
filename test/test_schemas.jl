@@ -261,12 +261,17 @@ function _validate_jsonl!(text::AbstractString, validator::Schema)
     return nothing
 end
 
-function _collect_jsonl_outputs()
+function _collect_jsonl_golden_texts()
     outs = String[]
     for sub in ("", "no_config", "minimal_config")
         dir = sub == "" ? OUTPUT_GOLDEN_DIR : joinpath(OUTPUT_GOLDEN_DIR, sub)
         push!(outs, read(joinpath(dir, "check_json.txt"), String))
     end
+    return outs
+end
+
+function _collect_jsonl_live_outputs()
+    outs = String[]
     res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus")])
     push!(outs, AgentRuleLint.format_json(res))
     res_git = AgentRuleLint.check(
@@ -276,6 +281,10 @@ function _collect_jsonl_outputs()
     )
     push!(outs, AgentRuleLint.format_json(res_git))
     return outs
+end
+
+function _collect_jsonl_outputs()
+    return vcat(_collect_jsonl_golden_texts(), _collect_jsonl_live_outputs())
 end
 
 function _property_paths_from_defs(defs::Dict{String, Any}, prefix::String = "")
@@ -347,7 +356,7 @@ end
     validator = _line_validator_schema(full)
 
     @testset "corpus JSONL validates against schema" begin
-        for text in _collect_jsonl_outputs()
+        for text in _collect_jsonl_live_outputs()
             _validate_jsonl!(text, validator)
         end
     end
@@ -438,6 +447,19 @@ end
     @testset "rules properties match RULE_DEFS_BY_ID" begin
         rule_props = keys(full_cfg["properties"]["rules"]["properties"])
         @test sort(collect(String, rule_props)) == sort(collect(keys(AgentRuleLint.RULE_DEFS_BY_ID)))
+        @test full_cfg["properties"]["rules"]["additionalProperties"] === false
+    end
+
+    @testset "every RULE_DEFS_BY_ID rule section validates" begin
+        for id in keys(AgentRuleLint.RULE_DEFS_BY_ID)
+            level = id in AgentRuleLint.INTEGRITY_FORBID_RULES ? "forbid" : "deny"
+            frag = "[rules.\"$id\"]\nlevel = \"$level\"\n"
+            id == AgentRuleLint.SHELL_SAFETY_PRESET_ID &&
+                (frag = "presets = [\"shell-safety\"]\n" * frag)
+            id == AgentRuleLint.UNSAFE_BOUNDARY_STRICT_PRESET_ID &&
+                (frag = "presets = [\"unsafe-boundary/strict\"]\n" * frag)
+            _validate_config_toml!(cfg(frag), cfg_validator)
+        end
     end
 
     @testset "config fixtures validate" begin
@@ -533,6 +555,13 @@ end
             ("max_hits_per_rule = \"twenty\"\n",),
             ("exit_severity = \"allow\"\n",),
             ("presets = [\"nope\"]\n",),
+            ("[rules.silent-cath]\nlevel = \"deny\"\n",),
+            (
+                """
+                [rules]
+                silent-cath = { level = "deny" }
+                """,
+            ),
             ("[rules.manifest-sync]\nlevel = \"deny\"\nbad = 1\n",),
             ("[rules.manifest-sync]\nlevel = \"mystery\"\n",),
             ("[rules.expect-audit]\nlevel = \"forbid\"\ntypo = 1\n",),

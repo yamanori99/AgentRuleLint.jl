@@ -9,14 +9,28 @@ struct SchemaContractChange
     reason::String
 end
 
+@enum SchemaContractDirection SCHEMA_INPUT SCHEMA_OUTPUT
+
+"""Explicit variance per pinned schema file; anything else is fail-closed."""
+const SCHEMA_CONTRACT_FILE_DIRECTION = Dict{String, SchemaContractDirection}(
+    "schemas/config.schema.json" => SCHEMA_INPUT,
+    "schemas/check-jsonl.schema.json" => SCHEMA_OUTPUT,
+)
+
 const _SCHEMA_CONTRACT_DIR = "schemas"
 const _FINGERPRINTS_REL = "src/fingerprints.jl"
 const _PROJECT_REL = "Project.toml"
+
+const _DOCUMENTATION_NODE_KEYS = Set(["description", "title", "\$comment"])
 
 _schema_object(x) = x isa Dict{String, Any}
 
 function _json_dict(text::AbstractString)
     return JSON.parse(String(text); dicttype = Dict{String, Any})
+end
+
+function schema_contract_direction(rel::AbstractString)
+    return get(SCHEMA_CONTRACT_FILE_DIRECTION, String(rel), nothing)
 end
 
 function _type_set(node::Dict{String, Any})
@@ -57,6 +71,31 @@ function _push_change!(out::Vector{SchemaContractChange}, path::String, compatib
     return nothing
 end
 
+function _json_nodes_equal_ignoring_documentation(old, new)
+    old == new && return true
+    if _schema_object(old) && _schema_object(new)
+        old_keys = Set(keys(old))
+        new_keys = Set(keys(new))
+        for k in union(old_keys, new_keys)
+            k in _DOCUMENTATION_NODE_KEYS && continue
+            ok = get(old, k, missing)
+            nk = get(new, k, missing)
+            ok === nk && continue
+            if ok === missing || nk === missing
+                return false
+            end
+            _json_nodes_equal_ignoring_documentation(ok, nk) || return false
+        end
+        return true
+    end
+    old isa AbstractVector && new isa AbstractVector || return false
+    length(old) == length(new) || return false
+    for (a, b) in zip(old, new)
+        _json_nodes_equal_ignoring_documentation(a, b) || return false
+    end
+    return true
+end
+
 function _compare_type!(out::Vector{SchemaContractChange}, path::String, old::Dict, new::Dict)
     ot, nt = _type_set(old), _type_set(new)
     ot == nt && return nothing
@@ -93,6 +132,8 @@ const _RECOGNIZED_NODE_KEYS = Set(
         "items",
         "\$defs",
         "description",
+        "title",
+        "\$comment",
         "\$schema",
         "\$id",
         "additionalProperties",
@@ -108,29 +149,61 @@ const _RECOGNIZED_NODE_KEYS = Set(
     ]
 )
 
+function _classify_required_added!(
+        out::Vector{SchemaContractChange},
+        path::String,
+        k::String,
+        direction::SchemaContractDirection,
+    )
+    if direction == SCHEMA_INPUT
+        _push_change!(out, path, false, "required property added: $k")
+    else
+        _push_change!(out, path, true, "required property added: $k")
+    end
+    return nothing
+end
+
+function _classify_required_removed!(
+        out::Vector{SchemaContractChange},
+        path::String,
+        k::String,
+        direction::SchemaContractDirection,
+    )
+    if direction == SCHEMA_INPUT
+        _push_change!(out, path, true, "required property removed (optional): $k")
+    else
+        _push_change!(out, path, false, "required property removed: $k")
+    end
+    return nothing
+end
 
 """
-    classify_json_schema_diff(old, new, path="/") -> Vector{SchemaContractChange}
+    classify_json_schema_diff(old, new, path="/"; direction=SCHEMA_INPUT) -> Vector{SchemaContractChange}
 
 Deterministic fail-closed diff between two JSON Schema object nodes.
+`direction` is input (config) or output (JSONL) variance for required-field rules.
 """
 function classify_json_schema_diff(
         old::Dict{String, Any},
         new::Dict{String, Any},
-        path::AbstractString = "/",
+        path::AbstractString = "/";
+        direction::SchemaContractDirection = SCHEMA_INPUT,
     )
     out = SchemaContractChange[]
     path = String(path)
+
+    old == new && return out
+    _json_nodes_equal_ignoring_documentation(old, new) && return out
 
     _compare_type!(out, path, old, new)
     _compare_enum!(out, path, old, new)
 
     old_req, new_req = _required_set(old), _required_set(new)
     for k in setdiff(new_req, old_req)
-        _push_change!(out, path, false, "required property added: $k")
+        _classify_required_added!(out, path, k, direction)
     end
     for k in setdiff(old_req, new_req)
-        _push_change!(out, path, true, "required property removed (optional): $k")
+        _classify_required_removed!(out, path, k, direction)
     end
 
     old_props, new_props = _properties_dict(old), _properties_dict(new)
@@ -140,7 +213,7 @@ function classify_json_schema_diff(
     for k in setdiff(Set(keys(new_props)), Set(keys(old_props)))
         subpath = _json_pointer_join(path, "properties/$k")
         if k in new_req
-            _push_change!(out, subpath, false, "required property added: $k")
+            _classify_required_added!(out, subpath, k, direction)
         else
             _push_change!(out, subpath, true, "optional property added: $k")
         end
@@ -149,8 +222,11 @@ function classify_json_schema_diff(
         sub_old, sub_new = old_props[k], new_props[k]
         if sub_old != sub_new
             subpath = _json_pointer_join(path, "properties/$k")
+            if _json_nodes_equal_ignoring_documentation(sub_old, sub_new)
+                continue
+            end
             if _schema_object(sub_old) && _schema_object(sub_new)
-                append!(out, classify_json_schema_diff(sub_old, sub_new, subpath))
+                append!(out, classify_json_schema_diff(sub_old, sub_new, subpath; direction))
             else
                 _push_change!(out, subpath, false, "property schema changed: $k")
             end
@@ -160,8 +236,10 @@ function classify_json_schema_diff(
     old_items, new_items = get(old, "items", nothing), get(new, "items", nothing)
     if old_items != new_items
         item_path = _json_pointer_join(path, "items")
-        if _schema_object(old_items) && _schema_object(new_items)
-            append!(out, classify_json_schema_diff(old_items, new_items, item_path))
+        if _json_nodes_equal_ignoring_documentation(old_items, new_items)
+            nothing
+        elseif _schema_object(old_items) && _schema_object(new_items)
+            append!(out, classify_json_schema_diff(old_items, new_items, item_path; direction))
         elseif old_items === nothing && _schema_object(new_items)
             _push_change!(out, item_path, false, "unrecognized schema change at key \"items\"")
         elseif new_items === nothing && _schema_object(old_items)
@@ -192,12 +270,18 @@ function classify_json_schema_diff(
         end
         for k in intersect(Set(keys(old_defs)), Set(keys(new_defs)))
             sub_old, sub_new = old_defs[k], new_defs[k]
-            if sub_old != sub_new && _schema_object(sub_old) && _schema_object(sub_new)
+            if sub_old == sub_new
+                continue
+            end
+            if _json_nodes_equal_ignoring_documentation(sub_old, sub_new)
+                continue
+            end
+            if _schema_object(sub_old) && _schema_object(sub_new)
                 append!(
                     out,
-                    classify_json_schema_diff(sub_old, sub_new, _json_pointer_join(path, "\$defs/$k")),
+                    classify_json_schema_diff(sub_old, sub_new, _json_pointer_join(path, "\$defs/$k"); direction),
                 )
-            elseif sub_old != sub_new
+            else
                 _push_change!(
                     out,
                     _json_pointer_join(path, "\$defs/$k"),
@@ -207,11 +291,13 @@ function classify_json_schema_diff(
             end
         end
     elseif old_defs != new_defs
-        _push_change!(out, path, false, "unrecognized schema change at key \"\$defs\"")
+        _json_nodes_equal_ignoring_documentation(old_defs, new_defs) ||
+            _push_change!(out, path, false, "unrecognized schema change at key \"\$defs\"")
     end
 
     for k in union(Set(keys(old)), Set(keys(new)))
         k in ("type", "properties", "required", "enum", "items", "\$defs") && continue
+        k in _DOCUMENTATION_NODE_KEYS && continue
         ov, nv = get(old, k, missing), get(new, k, missing)
         ov == nv && continue
         if k in _RECOGNIZED_NODE_KEYS
@@ -248,8 +334,13 @@ function classify_fingerprint_generation_diff(old_text::AbstractString, new_text
     return out
 end
 
-function classify_schema_file_diff(old_obj::Dict{String, Any}, new_obj::Dict{String, Any}, rel::AbstractString)
-    return classify_json_schema_diff(old_obj, new_obj, "/" * String(rel))
+function classify_schema_file_diff(
+        old_obj::Dict{String, Any},
+        new_obj::Dict{String, Any},
+        rel::AbstractString,
+        direction::SchemaContractDirection,
+    )
+    return classify_json_schema_diff(old_obj, new_obj, "/" * String(rel); direction)
 end
 
 function project_version_string(text::AbstractString)
@@ -338,10 +429,18 @@ function collect_schema_contract_changes(
             _push_change!(changes, "/$rel", false, "schema file added: $rel")
             continue
         end
+        direction = schema_contract_direction(rel)
+        if direction === nothing
+            _push_change!(changes, "/$rel", false, "schema file has no contract direction: $rel")
+            continue
+        end
         old_text = git_show_text(read_git_file, repo, tag, rel)
         new_text = git_show_text(read_git_file, repo, "HEAD", rel)
         old_text == new_text && continue
-        append!(changes, classify_schema_file_diff(_json_dict(old_text), _json_dict(new_text), rel))
+        append!(
+            changes,
+            classify_schema_file_diff(_json_dict(old_text), _json_dict(new_text), rel, direction),
+        )
     end
 
     fp_old = git_show_text(read_git_file, repo, tag, _FINGERPRINTS_REL)

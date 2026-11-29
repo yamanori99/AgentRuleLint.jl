@@ -14,7 +14,7 @@ function _schema_contract_verify_script(repo_root::AbstractString)
             "    \"properties\" => Dict(\"a\" => Dict(\"type\" => \"string\"), \"b\" => Dict(\"type\" => \"integer\")),",
             "    \"required\" => [\"b\"],",
             ")",
-            "ch = classify_json_schema_diff(old, new)",
+            "ch = classify_json_schema_diff(old, new; direction = SCHEMA_INPUT)",
             "if any(c -> !c.compatible && occursin(\"required property added\", c.reason), ch)",
             "    exit(0)",
             "else",

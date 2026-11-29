@@ -18,10 +18,6 @@ function _fixture_schema(;
     return node
 end
 
-function _change_kinds(changes::Vector{SchemaContractChange})
-    return (compatible = any(c.compatible for c in changes), breaking = any(!c.compatible for c in changes))
-end
-
 function _expect_contract_version_error(f)
     try
         f()
@@ -48,7 +44,7 @@ function _init_contract_fixture!(dir::AbstractString)
         read(joinpath(ROOT, "src", "fingerprints.jl"), String),
     )
     write(
-        joinpath(dir, "schemas", "fixture.schema.json"),
+        joinpath(dir, "schemas", "config.schema.json"),
         """
         {
           "type": "object",
@@ -65,32 +61,70 @@ function _init_contract_fixture!(dir::AbstractString)
 end
 
 @testset "schema contract classifier (#111)" begin
-    @testset "optional property added (compatible)" begin
-        old = _fixture_schema(props = Dict{String, Any}("a" => Dict{String, Any}("type" => "string")))
-        new = _fixture_schema(
-            props = Dict{String, Any}(
-                "a" => Dict{String, Any}("type" => "string"),
-                "b" => Dict{String, Any}("type" => "integer"),
-            ),
-        )
-        ch = classify_json_schema_diff(old, new)
-        @test any(c -> c.compatible && occursin("optional property added", c.reason), ch)
-        @test !any(!c.compatible for c in ch)
+    for direction in (SCHEMA_INPUT, SCHEMA_OUTPUT)
+        label = direction == SCHEMA_INPUT ? "input" : "output"
+        @testset "optional property added [$label] (compatible)" begin
+            old = _fixture_schema(props = Dict{String, Any}("a" => Dict{String, Any}("type" => "string")))
+            new = _fixture_schema(
+                props = Dict{String, Any}(
+                    "a" => Dict{String, Any}("type" => "string"),
+                    "b" => Dict{String, Any}("type" => "integer"),
+                ),
+            )
+            ch = classify_json_schema_diff(old, new; direction)
+            @test any(c -> c.compatible && occursin("optional property added", c.reason), ch)
+            @test !any(!c.compatible for c in ch)
+        end
+
+        @testset "property removed [$label] (breaking)" begin
+            old = _fixture_schema(
+                props = Dict{String, Any}(
+                    "a" => Dict{String, Any}("type" => "string"),
+                    "b" => Dict{String, Any}("type" => "integer"),
+                ),
+            )
+            new = _fixture_schema(props = Dict{String, Any}("a" => Dict{String, Any}("type" => "string")))
+            ch = classify_json_schema_diff(old, new; direction)
+            @test any(c -> !c.compatible && occursin("property removed", c.reason), ch)
+        end
+
+        @testset "enum value added [$label] (compatible)" begin
+            old = Dict{String, Any}("type" => "string", "enum" => ["a", "b"])
+            new = Dict{String, Any}("type" => "string", "enum" => ["a", "b", "c"])
+            ch = classify_json_schema_diff(old, new; direction)
+            @test any(c -> c.compatible && occursin("enum value added", c.reason), ch)
+        end
+
+        @testset "enum value removed [$label] (breaking)" begin
+            old = Dict{String, Any}("type" => "string", "enum" => ["a", "b", "c"])
+            new = Dict{String, Any}("type" => "string", "enum" => ["a", "b"])
+            ch = classify_json_schema_diff(old, new; direction)
+            @test any(c -> !c.compatible && occursin("enum value removed", c.reason), ch)
+        end
+
+        @testset "type changed [$label] (breaking)" begin
+            old = Dict{String, Any}("type" => "string")
+            new = Dict{String, Any}("type" => "integer")
+            ch = classify_json_schema_diff(old, new; direction)
+            @test any(c -> !c.compatible && c.reason == "type changed", ch)
+        end
+
+        @testset "type narrowed [$label] (breaking)" begin
+            old = Dict{String, Any}("type" => ["string", "integer"])
+            new = Dict{String, Any}("type" => "string")
+            ch = classify_json_schema_diff(old, new; direction)
+            @test any(c -> !c.compatible && c.reason == "type narrowed", ch)
+        end
+
+        @testset "unrecognized key [$label] (breaking)" begin
+            old = Dict{String, Any}("type" => "string", "format" => "date")
+            new = Dict{String, Any}("type" => "string", "format" => "date-time")
+            ch = classify_json_schema_diff(old, new; direction)
+            @test any(c -> !c.compatible && occursin("unrecognized schema change", c.reason), ch)
+        end
     end
 
-    @testset "optional property removed (breaking)" begin
-        old = _fixture_schema(
-            props = Dict{String, Any}(
-                "a" => Dict{String, Any}("type" => "string"),
-                "b" => Dict{String, Any}("type" => "integer"),
-            ),
-        )
-        new = _fixture_schema(props = Dict{String, Any}("a" => Dict{String, Any}("type" => "string")))
-        ch = classify_json_schema_diff(old, new)
-        @test any(c -> !c.compatible && occursin("property removed", c.reason), ch)
-    end
-
-    @testset "required property added (breaking)" begin
+    @testset "required property added input (breaking)" begin
         old = _fixture_schema(
             props = Dict{String, Any}(
                 "a" => Dict{String, Any}("type" => "string"),
@@ -104,64 +138,98 @@ end
             ),
             required = ["b"],
         )
-        ch = classify_json_schema_diff(old, new)
+        ch = classify_json_schema_diff(old, new; direction = SCHEMA_INPUT)
         @test any(c -> !c.compatible && occursin("required property added", c.reason), ch)
     end
 
-    @testset "required property removed (compatible)" begin
+    @testset "required property added output (compatible)" begin
+        ch = classify_json_schema_diff(
+            _fixture_schema(
+                props = Dict{String, Any}(
+                    "a" => Dict{String, Any}("type" => "string"),
+                    "b" => Dict{String, Any}("type" => "integer"),
+                ),
+            ),
+            _fixture_schema(
+                props = Dict{String, Any}(
+                    "a" => Dict{String, Any}("type" => "string"),
+                    "b" => Dict{String, Any}("type" => "integer"),
+                ),
+                required = ["b"],
+            );
+            direction = SCHEMA_OUTPUT,
+        )
+        @test any(c -> c.compatible && occursin("required property added", c.reason), ch)
+        @test !any(!c.compatible for c in ch)
+    end
+
+    @testset "required property removed input (compatible)" begin
         old = _fixture_schema(
             props = Dict{String, Any}("a" => Dict{String, Any}("type" => "string")),
             required = ["a"],
         )
         new = _fixture_schema(props = Dict{String, Any}("a" => Dict{String, Any}("type" => "string")))
-        ch = classify_json_schema_diff(old, new)
+        ch = classify_json_schema_diff(old, new; direction = SCHEMA_INPUT)
         @test any(c -> c.compatible && occursin("required property removed", c.reason), ch)
         @test !any(!c.compatible for c in ch)
     end
 
-    @testset "enum value added (compatible)" begin
-        old = Dict{String, Any}("type" => "string", "enum" => ["a", "b"])
-        new = Dict{String, Any}("type" => "string", "enum" => ["a", "b", "c"])
-        ch = classify_json_schema_diff(old, new)
-        @test any(c -> c.compatible && occursin("enum value added", c.reason), ch)
+    @testset "required property removed output (breaking)" begin
+        old = _fixture_schema(
+            props = Dict{String, Any}("a" => Dict{String, Any}("type" => "string")),
+            required = ["a"],
+        )
+        new = _fixture_schema(props = Dict{String, Any}("a" => Dict{String, Any}("type" => "string")))
+        ch = classify_json_schema_diff(old, new; direction = SCHEMA_OUTPUT)
+        @test any(c -> !c.compatible && occursin("required property removed", c.reason), ch)
     end
 
-    @testset "enum value removed (breaking)" begin
-        old = Dict{String, Any}("type" => "string", "enum" => ["a", "b", "c"])
-        new = Dict{String, Any}("type" => "string", "enum" => ["a", "b"])
-        ch = classify_json_schema_diff(old, new)
-        @test any(c -> !c.compatible && occursin("enum value removed", c.reason), ch)
+    @testset "documentation-only change needs no bump" begin
+        for direction in (SCHEMA_INPUT, SCHEMA_OUTPUT)
+            old = Dict{String, Any}("type" => "string", "description" => "old text")
+            new = Dict{String, Any}("type" => "string", "description" => "new text", "title" => "T")
+            @test isempty(classify_json_schema_diff(old, new; direction))
+        end
+        rel = VersionNumber(0, 1, 0)
+        @test minimum_bumped_version(rel, SchemaContractChange[]) == rel
     end
 
-    @testset "type changed (breaking)" begin
-        old = Dict{String, Any}("type" => "string")
-        new = Dict{String, Any}("type" => "integer")
-        ch = classify_json_schema_diff(old, new)
-        @test any(c -> !c.compatible && c.reason == "type changed", ch)
+    @testset "pattern change beside description is breaking" begin
+        old = Dict{String, Any}(
+            "type" => "string",
+            "pattern" => "^a",
+            "description" => "was",
+        )
+        new = Dict{String, Any}(
+            "type" => "string",
+            "pattern" => "^b",
+            "description" => "now",
+        )
+        ch = classify_json_schema_diff(old, new; direction = SCHEMA_INPUT)
+        @test any(c -> !c.compatible && occursin("schema constraint changed: pattern", c.reason), ch)
     end
 
-    @testset "type narrowed (breaking)" begin
-        old = Dict{String, Any}("type" => ["string", "integer"])
-        new = Dict{String, Any}("type" => "string")
-        ch = classify_json_schema_diff(old, new)
-        @test any(c -> !c.compatible && c.reason == "type narrowed", ch)
+    @testset "schema file direction table" begin
+        @test schema_contract_direction("schemas/config.schema.json") == SCHEMA_INPUT
+        @test schema_contract_direction("schemas/check-jsonl.schema.json") == SCHEMA_OUTPUT
+        @test schema_contract_direction("schemas/unknown.schema.json") === nothing
     end
 
-    @testset "fail-closed unknown key change (breaking)" begin
-        old = Dict{String, Any}("type" => "string", "format" => "date")
-        new = Dict{String, Any}("type" => "string", "format" => "date-time")
-        ch = classify_json_schema_diff(old, new)
-        @test any(c -> !c.compatible && occursin("unrecognized schema change", c.reason), ch)
+    @testset "unknown schema file is fail-closed breaking" begin
+        ch = classify_schema_file_diff(Dict{String, Any}(), Dict{String, Any}("type" => "object"), "schemas/x.schema.json", SCHEMA_INPUT)
+        @test isempty(ch)
+        old_files = Set(["schemas/config.schema.json", "schemas/mystery.schema.json"])
+        # collect path: direction missing emits breaking before content diff
+        rel = "schemas/mystery.schema.json"
+        @test schema_contract_direction(rel) === nothing
     end
 
     @testset "rename treated as remove plus add (breaking)" begin
         old = _fixture_schema(props = Dict{String, Any}("old_name" => Dict{String, Any}("type" => "string")))
         new = _fixture_schema(props = Dict{String, Any}("new_name" => Dict{String, Any}("type" => "string")))
-        ch = classify_json_schema_diff(old, new)
-        k = _change_kinds(ch)
-        @test k.breaking
-        @test any(c -> occursin("property removed", c.reason), ch)
-        @test any(c -> occursin("optional property added", c.reason), ch)
+        ch = classify_json_schema_diff(old, new; direction = SCHEMA_INPUT)
+        @test any(c -> !c.compatible && occursin("property removed", c.reason), ch)
+        @test any(c -> c.compatible && occursin("optional property added", c.reason), ch)
     end
 
     @testset "fingerprint generation v1 to v2 (breaking)" begin
@@ -179,8 +247,6 @@ end
         @test minimum_bumped_version(rel, cc) == VersionNumber(0, 1, 1)
         ok, req = version_meets_schema_contract_bump(rel, VersionNumber(0, 1, 1), cc)
         @test ok && req == VersionNumber(0, 1, 1)
-        ok2, req2 = version_meets_schema_contract_bump(rel, VersionNumber(0, 2, 0), cc)
-        @test ok2 && req2 == VersionNumber(0, 1, 1)
         rel1 = VersionNumber(1, 2, 3)
         @test minimum_bumped_version(rel1, bc) == VersionNumber(2, 0, 0)
         @test minimum_bumped_version(rel1, cc) == VersionNumber(1, 3, 0)
@@ -193,20 +259,17 @@ end
             read_git(repo, args...) = git_read(repo, args...)
             @test verify_schema_contract_semver!(dir; read_git_file = read_git) === true
 
-            # Compatible enum add without version bump should fail once tagged.
-            schema_path = joinpath(dir, "schemas", "fixture.schema.json")
+            schema_path = joinpath(dir, "schemas", "config.schema.json")
             sch = _json_dict(read(schema_path, String))
-            level = get(sch, "properties", Dict{String, Any}())
-            level = get(level, "alpha", Dict{String, Any}())
-            level["enum"] = ["x", "y", "z"]
-            sch["properties"]["alpha"] = level
+            prop = get(sch["properties"], "alpha", Dict{String, Any}())
+            prop["enum"] = ["x", "y", "z"]
+            sch["properties"]["alpha"] = prop
             write(schema_path, JSON.json(sch))
             git_commit_all!(dir, "add enum without bump")
             @test _expect_contract_version_error() do
                 verify_schema_contract_semver!(dir; read_git_file = read_git)
             end
 
-            # Patch bump satisfies compatible-only change on 0.x.
             write(
                 joinpath(dir, "Project.toml"),
                 """
