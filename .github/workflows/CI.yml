@@ -402,16 +402,90 @@ jobs:
         with:
           cache-scratchspaces: false
 
-      - name: Run dogfood script (PR tree until base branch ships scripts/dogfood.sh)
+      - name: Run dogfood script from base ref (not PR tree)
         shell: bash
         env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
           DOGFOOD_DIR: ${{ runner.temp }}/dogfood
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           : "${GITHUB_BASE_REF:?GITHUB_BASE_REF unset (pull_request only)}"
-          ./scripts/dogfood.sh "origin/${GITHUB_BASE_REF}" "${DOGFOOD_DIR}" "human,json"
+          : "${DOGFOOD_DIR:?DOGFOOD_DIR unset}"
+          : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE unset}"
+          : "${RUNNER_TEMP:?RUNNER_TEMP unset}"
+
+          die() {
+            echo "ci_dogfood_from_base: $*" >&2
+            exit 1
+          }
+
+          path_is_under() {
+            local child="$1" parent="$2"
+            child="$(cd "$(dirname "${child}")" && pwd)/$(basename "${child}")"
+            parent="$(cd "${parent}" && pwd)"
+            case "${child}" in
+              "${parent}" | "${parent}/"*) return 0 ;;
+            esac
+            return 1
+          }
+
+          ws="$(cd "${GITHUB_WORKSPACE}" && pwd)"
+          rt="${RUNNER_TEMP}"
+          base_ref="${GITHUB_BASE_REF}"
+          git_base_ref="origin/${base_ref}"
+
+          if path_is_under "${rt}" "${ws}"; then
+            die "RUNNER_TEMP must not be inside GITHUB_WORKSPACE"
+          fi
+
+          git -C "${ws}" rev-parse --verify "${git_base_ref}^{commit}" >/dev/null 2>&1 \
+            || die "missing base ref ${git_base_ref}"
+
+          git -C "${ws}" cat-file -e "${git_base_ref}:scripts/dogfood.sh" 2>/dev/null \
+            || die "base ref has no scripts/dogfood.sh (${git_base_ref})"
+
+          base_sha="$(git -C "${ws}" rev-parse "${git_base_ref}^{commit}")"
+
+          extracted="${rt}/dogfood-base.sh"
+          git -C "${ws}" show "${git_base_ref}:scripts/dogfood.sh" > "${extracted}"
+          chmod 0755 "${extracted}"
+
+          if path_is_under "${extracted}" "${ws}"; then
+            die "refuse: extracted script path is inside GITHUB_WORKSPACE: ${extracted}"
+          fi
+
+          wt_parent="${rt}/dogfood-wt-parent"
+          run_wt="${wt_parent}/run"
+          rm -rf "${wt_parent}"
+          mkdir -p "${wt_parent}"
+          git -C "${ws}" worktree add --detach "${run_wt}" HEAD >&2
+
+          mkdir -p "${run_wt}/scripts"
+          install -m 0755 "${extracted}" "${run_wt}/scripts/dogfood.sh"
+          CI_DOGFOOD_RUN_SCRIPT="${run_wt}/scripts/dogfood.sh"
+
+          if path_is_under "${CI_DOGFOOD_RUN_SCRIPT}" "${ws}"; then
+            die "refuse: dogfood runner script is inside GITHUB_WORKSPACE: ${CI_DOGFOOD_RUN_SCRIPT}"
+          fi
+
+          if ! cmp -s "${extracted}" "${CI_DOGFOOD_RUN_SCRIPT}"; then
+            die "runner script bytes differ from base extraction"
+          fi
+
+          if command -v sha256sum >/dev/null 2>&1; then
+            digest="$(sha256sum "${extracted}" | awk '{print $1}')"
+          else
+            digest="$(shasum -a 256 "${extracted}" | awk '{print $1}')"
+          fi
+
+          echo "ci_dogfood_from_base: base_sha=${base_sha}" >&2
+          echo "ci_dogfood_from_base: script_sha256=${digest}" >&2
+          echo "ci_dogfood_from_base: extracted_path=${extracted}" >&2
+          echo "ci_dogfood_from_base: runner_script=${CI_DOGFOOD_RUN_SCRIPT}" >&2
+
+          exec "${CI_DOGFOOD_RUN_SCRIPT}" "${git_base_ref}" "${DOGFOOD_DIR}" "human,json"
 
       - name: Upload dogfood findings
         if: always()
