@@ -326,13 +326,6 @@ function catch_swallows_exception(
     )
 end
 
-struct _TryCaptureContext
-    block::GreenNode
-    block_pos::Int
-    stmt_idx::Int
-    storage::Symbol
-end
-
 function _assign_identifier_lhs_rhs(node::GreenNode, pos::Int, src::AbstractString)
     kind(node) != KAssign && return nothing, nothing, 0
     left = nothing
@@ -423,19 +416,21 @@ function _storage_var_for_capture_stmt(
         src::AbstractString,
         site::TryCatchSite,
     )
-    _catch_body_other_than_capture(site.catch_body, site.catch_body_pos, src, site.catch_var) &&
+    body = site.catch_body
+    body === nothing && return nothing
+    _catch_body_other_than_capture(body, site.catch_body_pos, src, site.catch_var) &&
         return nothing
     if kind(stmt) == KAssign
-        sym, rhs, rpos = _assign_identifier_lhs_rhs(stmt, sp, src)
+        sym, rhs, _ = _assign_identifier_lhs_rhs(stmt, sp, src)
         sym === nothing && return nothing
         rhs === nothing && return nothing
         kind(rhs) != KTry && return nothing
-        _catch_returns_catchvar_only(site.catch_body, site.catch_body_pos, src, site.catch_var) ||
+        _catch_returns_catchvar_only(body, site.catch_body_pos, src, site.catch_var) ||
             return nothing
         return sym
     elseif kind(stmt) == KTry && sp == site.try_pos
         return _catch_assigns_catchvar_only(
-            site.catch_body,
+            body,
             site.catch_body_pos,
             src,
             site.catch_var,
@@ -488,27 +483,28 @@ function _try_capture_context_in_block(
         inner !== nothing && return inner
         storage = _storage_var_for_capture_stmt(st, sp, src, site)
         storage === nothing && continue
-        return _TryCaptureContext(block, block_pos, i, storage)
+        return (; block, block_pos, stmt_idx = i, storage)
     end
     return nothing
 end
 
 function _find_try_capture_context(tree::GreenNode, src::AbstractString, site::TryCatchSite)
     try_pos = site.try_pos
-    found = nothing
-    function walk(node::GreenNode, pos::Int)
-        found !== nothing && return nothing
-        if kind(node) == KBlock
-            ctx = _try_capture_context_in_block(node, pos, src, try_pos, site)
-            ctx !== nothing && (found = ctx)
-        end
+    blocks = Tuple{GreenNode, Int}[]
+    stack = Tuple{GreenNode, Int}[(tree, 1)]
+    while !isempty(stack)
+        node, pos = pop!(stack)
+        kind(node) == KBlock && push!(blocks, (node, pos))
         for (c, p) in _child_positions(node, pos)[1]
-            walk(c, p)
+            push!(stack, (c, p))
         end
-        return nothing
     end
-    walk(tree, 1)
-    return found
+    for i in length(blocks):-1:1
+        block, block_pos = blocks[i]
+        ctx = _try_capture_context_in_block(block, block_pos, src, try_pos, site)
+        ctx !== nothing && return ctx
+    end
+    return nothing
 end
 
 function _macro_is_test_assert(node::GreenNode, pos::Int, src::AbstractString)
@@ -558,11 +554,5 @@ end
 function captured_exception_test_asserted(tree::GreenNode, src::AbstractString, site::TryCatchSite)
     ctx = _find_try_capture_context(tree, src, site)
     ctx === nothing && return false
-    return _later_linear_test_asserts_var(
-        ctx.block,
-        ctx.block_pos,
-        src,
-        ctx.stmt_idx,
-        ctx.storage,
-    )
+    return _later_linear_test_asserts_var(ctx.block, ctx.block_pos, src, ctx.stmt_idx, ctx.storage)
 end
