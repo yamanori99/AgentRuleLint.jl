@@ -80,8 +80,8 @@ end
                     gutter = protected_paths_gutter_lines(human)
                     want_after = read(joinpath(LONGLINE_GOLDEN_DIR, "after_w$(w)_gutter.txt"), String)
                     want_before = read(joinpath(LONGLINE_GOLDEN_DIR, "before_w$(w)_gutter.txt"), String)
-                    @test gutter == want_after
-                    @test gutter != want_before
+                    @test gutter == chomp(want_after)
+                    @test gutter != chomp(want_before)
                     prefix = AgentRuleLint.HUMAN_CODE_PREFIX
                     code_line = only(filter(l -> startswith(l, prefix), split(gutter, '\n'; keepempty = true)))
                     body = strip(code_line[(length(prefix) + 1):end])
