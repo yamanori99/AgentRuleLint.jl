@@ -4,10 +4,21 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Preset `moved-definition` (opt-in, `--diff`)
+
+Enable with `presets = ["moved-definition"]`. Under `--diff`, reports `function`,
+`const`, and `macro` definitions removed on the base side that reappear on the head
+side with the same alpha-renamed syntax tree when the name or path differs. Default
+level is `warn` when only the preset is set.
+
+```toml
+presets = ["moved-definition"]
+```
+
 ### **[CI-breaking]** test-integrity: per-detection default levels
 
 Built-in `test-integrity` findings now use row-specific default levels
-(`TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL` in `test_integrity.jl`, mirrored in
+(`test_integrity_builtin_level` in `test_integrity.jl`, mirrored in
 `docs/test-integrity-classification.md`):
 
 - `forbid`: trivial `@test` fold; `exit(...)` in the driver; deleted
@@ -15,13 +26,13 @@ Built-in `test-integrity` findings now use row-specific default levels
 - `deny`: `@test_skip` / `@test_broken` count increase; runtests
   `include` / `@testset` removal; deleted test file still referenced from base
   runtests.
-- `off` (not reported at rule `deny`): broad `@test_throws`; `isapprox`/`≈`
-  tolerance loosened (opt-in when the rule level is `forbid` until a preset
-  exists).
+- `off`: broad `@test_throws`; `isapprox`/`≈` tolerance loosened (no config
+  opt-in before 0.1.0).
 
 Config that omits `[rules.test-integrity]` still enables the rule at `deny`.
-Rule `level = "warn"` cannot downgrade `forbid` rows. `analysis-incomplete` for
-fold budget stays `forbid`.
+`forbid` rows stay `forbid` for every configured rule level, including `allow`.
+Rule `level = "allow"` or `warn` only affects deny rows. `analysis-incomplete`
+for fold budget stays `forbid`.
 
 ### test-integrity: head-reachable diff matching for driver refactors
 

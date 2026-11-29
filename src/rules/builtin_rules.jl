@@ -5,6 +5,7 @@ include("analysis_incomplete.jl")
 include("ceiling_ratchet.jl")
 include("expect_audit.jl")
 include("manifest_sync.jl")
+include("moved_definition.jl")
 include("protected_paths.jl")
 include("scope_paths.jl")
 include("shell_safety.jl")
@@ -19,6 +20,7 @@ const RULE_DEFS = (
     CEILING_RATCHET_RULE_DEF,
     EXPECT_AUDIT_RULE_DEF,
     MANIFEST_SYNC_RULE_DEF,
+    MOVED_DEFINITION_RULE_DEF,
     PROTECTED_PATHS_RULE_DEF,
     SCOPE_PATHS_RULE_DEF,
     SHELL_SAFETY_RULE_DEF,
