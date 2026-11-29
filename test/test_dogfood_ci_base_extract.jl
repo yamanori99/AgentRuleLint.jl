@@ -1,4 +1,3 @@
-using SHA
 using Test
 
 include(joinpath(@__DIR__, "git_test_helpers.jl"))
@@ -6,7 +5,8 @@ include(joinpath(@__DIR__, "git_test_helpers.jl"))
 const _CI_DOGFOOD_HELPER = joinpath(@__DIR__, "support", "ci_dogfood_from_base.sh")
 
 function _file_sha256(path::AbstractString)
-    return bytes2hex(sha256(read(path)))
+    out = read(`shasum -a 256 $path`, String)
+    return strip(split(out)[1])
 end
 
 function _run_ci_dogfood_prove(
@@ -21,7 +21,7 @@ function _run_ci_dogfood_prove(
     env["GITHUB_WORKSPACE"] = repo
     env["GITHUB_BASE_REF"] = String(base_ref)
     env["CI_DOGFOOD_RUNNER_TEMP"] = abspath(String(runner_temp))
-  env["PATH"] = get(ENV, "PATH", "")
+    env["PATH"] = get(ENV, "PATH", "")
     for (k, v) in extra_env
         if v === nothing
             delete!(env, k)
@@ -35,7 +35,15 @@ function _run_ci_dogfood_prove(
     out_s = strip(String(take!(stdout)))
     err_s = String(take!(stderr))
     out_lines = filter(!isempty, split(out_s, '\n'))
-    return proc, out_lines, err_s
+    parsed = Dict{String, String}()
+    for line in split(err_s, '\n')
+        startswith(line, "ci_dogfood_from_base: ") || continue
+        kv = strip(line[length("ci_dogfood_from_base: "):end])
+        eq = findfirst('=', kv)
+        eq === nothing && continue
+        parsed[kv[1:(eq - 1)]] = kv[(eq + 1):end]
+    end
+    return proc, out_lines, err_s, parsed
 end
 
 function _ci_pr_repo_with_divergent_dogfood()
@@ -67,13 +75,14 @@ end
             base_script_path = joinpath(repo, "scripts", "dogfood.sh")
             @test occursin("PR_HEAD", read(base_script_path, String))
 
-            proc, out_lines, err_s = _run_ci_dogfood_prove(repo, runner_temp)
+            proc, out_lines, err_s, parsed = _run_ci_dogfood_prove(repo, runner_temp)
             @test proc.exitcode == 0
             @test length(out_lines) == 2
             run_script, digest = out_lines[1], out_lines[2]
 
-            @test occursin("ci_dogfood_from_base: base_sha=${base_sha}", err_s)
-            @test occursin("ci_dogfood_from_base: script_sha256=${digest}", err_s)
+            @test get(parsed, "base_sha", "") == base_sha
+            @test get(parsed, "script_sha256", "") == digest
+            @test get(parsed, "runner_script", "") == run_script
             @test !startswith(abspath(run_script), abspath(repo) * "/")
             @test isfile(run_script)
             @test occursin("CI_DOGFOOD_SCRIPT_MARKER=BASE", read(run_script, String))
@@ -91,7 +100,7 @@ end
         repo = mktempdir()
         runner_temp = mktempdir()
         try
-            proc, _, _ = _run_ci_dogfood_prove(
+            proc, _, _, _ = _run_ci_dogfood_prove(
                 repo,
                 runner_temp;
                 extra_env = ["GITHUB_BASE_REF" => nothing],
@@ -112,7 +121,7 @@ end
             git_commit_all!(dir, "base")
             base_sha = strip(git_read(dir, "rev-parse", "HEAD"))
             run_git_cmd(dir, "update-ref", "refs/remotes/origin/main", base_sha; cwd = dir)
-            proc, _, err_s = _run_ci_dogfood_prove(dir, runner_temp)
+            proc, _, err_s, _ = _run_ci_dogfood_prove(dir, runner_temp)
             @test proc.exitcode != 0
             @test occursin("has no scripts/dogfood.sh", err_s)
         finally

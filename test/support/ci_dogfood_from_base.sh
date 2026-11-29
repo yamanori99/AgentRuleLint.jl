@@ -80,7 +80,7 @@ ci_dogfood_prepare() {
   run_wt="${wt_parent}/run"
   rm -rf "${wt_parent}"
   mkdir -p "${wt_parent}"
-  git -C "${ws}" worktree add --detach "${run_wt}" HEAD
+  git -C "${ws}" worktree add --detach "${run_wt}" HEAD >&2
 
   mkdir -p "${run_wt}/scripts"
   install -m 0755 "${extracted}" "${run_wt}/scripts/dogfood.sh"
@@ -94,7 +94,11 @@ ci_dogfood_prepare() {
     die "runner script bytes differ from base extraction"
   fi
 
-  digest="$(sha256sum "${extracted}" | awk '{print $1}')"
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest="$(sha256sum "${extracted}" | awk '{print $1}')"
+  else
+    digest="$(shasum -a 256 "${extracted}" | awk '{print $1}')"
+  fi
 
   echo "ci_dogfood_from_base: base_sha=${base_sha}" >&2
   echo "ci_dogfood_from_base: script_sha256=${digest}" >&2
