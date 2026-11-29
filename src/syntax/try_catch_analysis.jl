@@ -715,12 +715,60 @@ function _macro_test_args(node::GreenNode, pos::Int)
     return out
 end
 
+function _test_macro_effective_condition(arg::GreenNode, ap::Int)
+    if kind(arg) == KBlock
+        stmts = _block_statements(arg, ap)
+        length(stmts) >= 2 || return arg, ap
+        return stmts[end]
+    end
+    return arg, ap
+end
+
+function _kor_chain_operands(node::GreenNode, pos::Int)
+    kind(node) == KOr || return nothing
+    out = Tuple{GreenNode, Int}[]
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        kind(c) == KOr && continue
+        push!(out, (c, cp))
+    end
+    length(out) == 2 && return out
+    return nothing
+end
+
+function _expr_short_circuits_to_literal_true(node::GreenNode, pos::Int, src::AbstractString)
+    kor = _kor_chain_operands(node, pos)
+    if kor !== nothing
+        right, rp = kor[2]
+        kind(right) == KBool || return false
+        return _node_text_trim(right, src, rp) == "true"
+    end
+    infix = _infix_call_operands(node, pos)
+    infix === nothing && return false
+    opname = _node_text_trim(infix[2][1], src, infix[2][2])
+    opname == "||" || return false
+    right, rp = infix[3]
+    kind(right) == KBool || return false
+    return _node_text_trim(right, src, rp) == "true"
+end
+
+function _test_condition_trivial_for_capture(node::GreenNode, pos::Int, src::AbstractString)
+    if kind(node) == KBool && _node_text_trim(node, src, pos) == "true"
+        return true
+    end
+    _expr_short_circuits_to_literal_true(node, pos, src) && return true
+    return classify_vacuous_test_condition(node, src, pos) != TEST_COND_NOT_VACUOUS
+end
+
 function _test_macro_valid_for_var(node::GreenNode, pos::Int, src::AbstractString, var::Symbol)
     _macro_is_test_assert(node, pos, src) || return false
     vname = String(var)
     _stmt_tree_may_rebind_var(node, pos, src, var; skip_function_bodies = false) && return false
     for (arg, ap) in _macro_test_args(node, pos)
-        _expr_has_value_reference_to_var(arg, ap, src, vname, nothing, 0, false) && return true
+        cond, cp = _test_macro_effective_condition(arg, ap)
+        _expr_has_value_reference_to_var(cond, cp, src, vname, nothing, 0, false) || continue
+        _test_condition_trivial_for_capture(cond, cp, src) && continue
+        return true
     end
     return false
 end

@@ -49,6 +49,10 @@
                 "silent_catch_capture_assert_in_eval.jl",
                 "silent_catch_capture_assert_in_quote.jl",
                 "silent_catch_capture_assert_after_return.jl",
+                "silent_catch_capture_assert_vacuous_block.jl",
+                "silent_catch_capture_assert_vacuous_self_eq.jl",
+                "silent_catch_capture_assert_vacuous_isa_any.jl",
+                "silent_catch_capture_assert_vacuous_or_true.jl",
             )
             @test silent_hits(f; suppressed = false)
         end
