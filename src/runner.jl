@@ -93,8 +93,8 @@ function build_file_context(
     end
     expects = if julia_source_path(relpath)
         tree === nothing ?
-        extract_expect_lines_text(parsed.normalized) :
-        extract_expect_lines(parsed.normalized, tree)
+            extract_expect_lines_text(parsed.normalized) :
+            extract_expect_lines(parsed.normalized, tree)
     else
         extract_expect_lines_text(parsed.normalized)
     end
