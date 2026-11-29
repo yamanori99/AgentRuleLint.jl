@@ -333,6 +333,28 @@
           "required": [],
           "type": "object"
         },
+        "test-integrity-skip-reason": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
         "unsafe-boundary": {
           "additionalProperties": false,
           "properties": {
