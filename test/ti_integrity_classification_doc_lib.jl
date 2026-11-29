@@ -53,6 +53,15 @@ const _TI_MSG_TO_DETECTION_ROWS = Dict(
     ],
 )
 
+# Rows enforced by `test-integrity-skip-reason` (default allow); doc Default is `off`.
+const _TI_SKIP_REASON_TEMPLATE_KEYS = (
+    "@test_skip requires a non-empty literal reason string as its first argument",
+    "@test_broken requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+    "@test with skip= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+    "@test with broken= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+    "skip/broken test macros must not use a context= keyword",
+)
+
 function _ti_class_call_callee(node, src::AbstractString, pos::Int)
     _TI_CLASS_ARL.syntax_kind(node) == _TI_CLASS_ARL.KCall || return ""
     for (c, cp) in _TI_CLASS_ARL._child_positions(node, pos)[1]
@@ -121,9 +130,18 @@ function _ti_class_collect_rule_diag_templates(src_path::AbstractString)
         _TI_CLASS_ARL.syntax_is_trivia(node) && return
         if _TI_CLASS_ARL.syntax_kind(node) == _TI_CLASS_ARL.KCall
             callee = _ti_class_call_callee(node, src, pos)
-            if callee == "_push_test_integrity!" ||
-                    callee == "_tir_push!" ||
-                    callee == "_push_deleted_test_file!"
+            if callee == "_push_test_integrity!" || callee == "_push_deleted_test_file!"
+                args = _ti_class_call_positional_args(node, pos)
+                if length(args) >= 8
+                    msg_node, msg_pos = args[8]
+                    if string(_TI_CLASS_ARL.syntax_kind(msg_node)) != "::"
+                        tpl = _ti_class_msg_template_from_arg(msg_node, src, msg_pos)
+                        tpl === nothing &&
+                            error("expected string literal message in $callee at byte $pos")
+                        push!(msgs, tpl)
+                    end
+                end
+            elseif callee == "_tir_push!"
                 args = _ti_class_call_positional_args(node, pos)
                 if length(args) >= 7
                     msg_node, msg_pos = args[7]
@@ -176,6 +194,53 @@ function _ti_class_parse_detections_table(doc_path::AbstractString)
     text = read(doc_path, String)
     raw_rows = _ti_class_parse_markdown_table_section(text, "## Detections")
     return [_ti_class_strip_detection_backticks(r) for r in raw_rows]
+end
+
+function _ti_class_parse_detections_table_rows(doc_path::AbstractString)
+    text = read(doc_path, String)
+    lines = split(text, '\n'; keepempty = true)
+    start = findfirst(l -> strip(l) == "## Detections", lines)
+    start === nothing && error("missing doc section: ## Detections")
+    default_col = 0
+    rows = Tuple{String, String}[]
+    i = start + 1
+    while i <= length(lines)
+        line = lines[i]
+        startswith(strip(line), "## ") && break
+        if startswith(strip(line), "| ") && !occursin(r"^\|\s*---", strip(line))
+            cells = [strip(c) for c in split(strip(line), '|'; keepempty = false)]
+            if cells[1] == "Detection (message)"
+                default_col = findfirst(==("Default"), cells)
+                default_col === nothing &&
+                    error("Detections table missing Default column header")
+            elseif default_col > 0 && length(cells) >= default_col
+                det = _ti_class_strip_detection_backticks(cells[1])
+                def = replace(strip(cells[default_col]), '`' => "")
+                def = replace(def, r"\s*\(already\)" => "")
+                push!(rows, (det, def))
+            end
+        end
+        i += 1
+    end
+    isempty(rows) && error("Detections table has no data rows")
+    return rows
+end
+
+function _ti_class_expected_default_for_row(row_label::AbstractString)
+    for det in instances(_TI_CLASS_ARL.TestIntegrityDetection.T)
+        label = _TI_CLASS_ARL.test_integrity_detection_doc_label(det)
+        _ti_class_row_matches_label(row_label, label) || continue
+        return _TI_CLASS_ARL.test_integrity_detection_default_level_wire(det)
+    end
+    for tpl in _TI_SKIP_REASON_TEMPLATE_KEYS
+        haskey(_TI_MSG_TO_DETECTION_ROWS, tpl) || continue
+        for label in _TI_MSG_TO_DETECTION_ROWS[tpl]
+            _ti_class_row_matches_label(row_label, label) && return "off"
+        end
+    end
+    startswith(row_label, "Constant-fold budget exceeded while checking @test") &&
+        occursin("analysis-incomplete", row_label) && return "forbid"
+    return nothing
 end
 
 function _ti_class_row_matches_label(row::AbstractString, label::AbstractString)
@@ -297,6 +362,17 @@ function _ti_class_run_checks(root::AbstractString)
         src = read(joinpath(root, file), String)
         name in _ti_class_extract_testset_names(src) ||
             error("doc testset $(repr(name)) not found in $file")
+    end
+
+    for (row_label, doc_default) in _ti_class_parse_detections_table_rows(doc)
+        expected = _ti_class_expected_default_for_row(row_label)
+        expected === nothing &&
+            error("no built-in default level for doc row: $(repr(row_label))")
+        doc_default == expected ||
+            error(
+            "doc Default for $(repr(row_label)) is $(repr(doc_default)); " *
+                "expected $(repr(expected)) from test_integrity_builtin_level",
+        )
     end
     return nothing
 end

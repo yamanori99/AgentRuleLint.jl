@@ -3,6 +3,78 @@ const TEST_INTEGRITY_RULE = "test-integrity"
 const TEST_INTEGRITY_MSG_TRIVIAL = "@test condition is trivially true after constant folding"
 const RUNTESTS_REL = "test/runtests.jl"
 
+"""Built-in default level for one detection row (single source for #180 / classification doc)."""
+function test_integrity_builtin_level(det::TestIntegrityDetection.T)
+    det == TestIntegrityDetection.TRIVIAL_TEST && return Level.FORBID
+    det == TestIntegrityDetection.EXIT_IN_DRIVER && return Level.FORBID
+    det == TestIntegrityDetection.DELETED_RUNTESTS && return Level.FORBID
+    det == TestIntegrityDetection.TEST_SKIP_COUNT && return Level.DENY
+    det == TestIntegrityDetection.TEST_BROKEN_COUNT && return Level.DENY
+    det == TestIntegrityDetection.RUNTESTS_REMOVED && return Level.DENY
+    det == TestIntegrityDetection.DELETED_TEST_REFERENCED && return Level.DENY
+    det == TestIntegrityDetection.BROAD_THROWS && return Level.ALLOW
+    det == TestIntegrityDetection.HEURISTIC_SELF_EQ && return Level.ALLOW
+    det == TestIntegrityDetection.TOL_LOOSENED && return Level.ALLOW
+    throw(InternalError("unknown TestIntegrityDetection: $det"))
+end
+
+function test_integrity_detection_doc_label(det::TestIntegrityDetection.T)
+    det == TestIntegrityDetection.TRIVIAL_TEST &&
+        return "@test condition is trivially true after constant folding"
+    det == TestIntegrityDetection.EXIT_IN_DRIVER &&
+        return "exit(...) must not run before the test suite finishes"
+    det == TestIntegrityDetection.DELETED_RUNTESTS && return "deleted test/runtests.jl in diff"
+    det == TestIntegrityDetection.TEST_SKIP_COUNT &&
+        return "@test_skip count increased (base -> head)"
+    det == TestIntegrityDetection.TEST_BROKEN_COUNT &&
+        return "@test_broken count increased (base -> head)"
+    det == TestIntegrityDetection.RUNTESTS_REMOVED &&
+        return "removed from test/runtests.jl: include(...)"
+    det == TestIntegrityDetection.DELETED_TEST_REFERENCED &&
+        return "deleted test file still referenced from base test/runtests.jl"
+    det == TestIntegrityDetection.BROAD_THROWS &&
+        return "@test_throws uses overly broad exception type"
+    det == TestIntegrityDetection.HEURISTIC_SELF_EQ && return "@test compares an expression to itself (== or isequal may fail for NaN or missing)"
+    det == TestIntegrityDetection.TOL_LOOSENED &&
+        return "isapprox/≈ tolerance loosened vs base"
+    throw(InternalError("unknown TestIntegrityDetection: $det"))
+end
+
+function test_integrity_detection_default_level_wire(det::TestIntegrityDetection.T)
+    lvl = test_integrity_builtin_level(det)
+    return lvl == Level.ALLOW ? "off" : lowercase(string(lvl))
+end
+
+const _TI_HEURISTIC_TLS = :agentrulelint_ti_heuristic_mutation
+
+function _test_integrity_heuristic_rows_active()
+    return get(task_local_storage(), _TI_HEURISTIC_TLS, false)::Bool
+end
+
+"""Test/mutation only: enable heuristic test-integrity rows (broad @test_throws, tolerance)."""
+function test_integrity_heuristic_mutation_active!(active::Bool)
+    tls = task_local_storage()
+    if active
+        tls[_TI_HEURISTIC_TLS] = true
+    else
+        delete!(tls, _TI_HEURISTIC_TLS)
+    end
+    return nothing
+end
+
+const _TEST_INTEGRITY_EXPLAIN_DETAIL = """
+Built-in levels are per detection row (see docs/test-integrity-classification.md).
+Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at
+forbid for every configured rule level, including allow. Rule level allow or warn
+affects only deny rows (skip/broken counts, runtests removals, deleted-file refs).
+Heuristic rows (self-equality @test, broad @test_throws, isapprox tolerance) are
+off at every rule level; there is no config opt-in before 0.1.0.
+"""
+
+function test_integrity_explain_extra()
+    return Dict{Symbol, String}(:detail => _TEST_INTEGRITY_EXPLAIN_DETAIL)
+end
+
 const _SKIP_BROKEN_MACROS = ("test_skip", "test_broken")
 const _TI_ASSERT_MACROS = (
     "test",
@@ -36,24 +108,34 @@ struct ApproxTolSnapshot
     rtol::Union{Nothing, Float64}
 end
 
-function _test_integrity_level(policy::PolicyBundle)
+function _test_integrity_rule_enabled(policy::PolicyBundle)
     rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
-    rule === nothing && return Level.ALLOW
-    return rule.level == Level.ALLOW ? Level.ALLOW : rule.level
+    rule === nothing && return false
+    return true
+end
+
+function test_integrity_effective_level(policy::PolicyBundle, det::TestIntegrityDetection.T)
+    base = test_integrity_builtin_level(det)
+    base == Level.FORBID && return Level.FORBID
+    if base == Level.ALLOW
+        return _test_integrity_heuristic_rows_active() ? Level.DENY : Level.ALLOW
+    end
+    rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
+    rule === nothing && return Level.DENY
+    rule.level == Level.ALLOW && return Level.ALLOW
+    rule.level == Level.WARN && return Level.WARN
+    rule.level == Level.FORBID && return Level.FORBID
+    return Level.DENY
+end
+
+function _test_integrity_effective_level(policy::PolicyBundle, det::TestIntegrityDetection.T)
+    return test_integrity_effective_level(policy, det)
 end
 
 function _test_integrity_spec(policy::PolicyBundle)
     rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
     rule === nothing && return ("", "")
     return rule.intent, rule.do_not
-end
-
-function _test_integrity_row_level(policy::PolicyBundle, key::Symbol)
-    rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
-    rule === nothing && return Level.ALLOW
-    raw = get(rule.extra, key, "")
-    raw == "" && return Level.ALLOW
-    return parse_enum(Level.T, raw)
 end
 
 function _under_test_tree(path::AbstractString)
@@ -64,14 +146,14 @@ end
 function _push_test_integrity!(
         diags::Vector{Violation},
         policy::PolicyBundle,
+        det::TestIntegrityDetection.T,
         path::String,
         source::AbstractString,
         byte_start::Int,
         byte_end::Int,
         msg::String;
-        eff_level::Union{Nothing, Level.T} = nothing,
     )
-    lvl = eff_level === nothing ? _test_integrity_level(policy) : eff_level
+    lvl = _test_integrity_effective_level(policy, det)
     lvl == Level.ALLOW && return
     intent, do_not = _test_integrity_spec(policy)
     sp = span_from_byte_range(source, byte_start, byte_end)
@@ -237,18 +319,18 @@ end
 function _testset_bool_kw_fold(node::SyntaxTree, src::AbstractString, pos::Int)
     if syntax_kind(node) == KBool
         t = _node_text_trim(node, src, pos)
-        t == "true" && return :fold_true
-        t == "false" && return :fold_false
-        return :unfoldable
+        t == "true" && return TestsetKwState.FOLD_TRUE
+        t == "false" && return TestsetKwState.FOLD_FALSE
+        return TestsetKwState.UNFOLDABLE
     end
     v = _fold_atom(node, src, pos, 0, FoldBudget())
-    v === true && return :fold_true
-    v === false && return :fold_false
-    return :unfoldable
+    v === true && return TestsetKwState.FOLD_TRUE
+    v === false && return TestsetKwState.FOLD_FALSE
+    return TestsetKwState.UNFOLDABLE
 end
 
 function _testset_kw_assign_state(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
-    syntax_kind(node) != KAssign && return :absent
+    syntax_kind(node) != KAssign && return TestsetKwState.ABSENT
     left = nothing
     lp = 0
     right = nothing
@@ -264,15 +346,15 @@ function _testset_kw_assign_state(node::SyntaxTree, src::AbstractString, pos::In
             break
         end
     end
-    left === nothing && return :absent
-    right === nothing && return :absent
-    syntax_kind(left) != KIdentifier && return :absent
-    _node_text_trim(left, src, lp) != kw && return :absent
+    left === nothing && return TestsetKwState.ABSENT
+    right === nothing && return TestsetKwState.ABSENT
+    syntax_kind(left) != KIdentifier && return TestsetKwState.ABSENT
+    _node_text_trim(left, src, lp) != kw && return TestsetKwState.ABSENT
     return _testset_bool_kw_fold(right, src, rp)
 end
 
 function _testset_kw_call_state(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
-    syntax_kind(node) == KCall || return :absent
+    syntax_kind(node) == KCall || return TestsetKwState.ABSENT
     name = ""
     bool_lit = ""
     for (c, cp) in _child_positions(node, pos)[1]
@@ -283,41 +365,41 @@ function _testset_kw_call_state(node::SyntaxTree, src::AbstractString, pos::Int,
             bool_lit = _node_text_trim(c, src, cp)
         end
     end
-    name != kw && return :absent
-    bool_lit == "true" && return :fold_true
-    bool_lit == "false" && return :fold_false
-    return :unfoldable
+    name != kw && return TestsetKwState.ABSENT
+    bool_lit == "true" && return TestsetKwState.FOLD_TRUE
+    bool_lit == "false" && return TestsetKwState.FOLD_FALSE
+    return TestsetKwState.UNFOLDABLE
 end
 
 function _testset_kw_arg_state(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
     s = _testset_kw_assign_state(node, src, pos, kw)
-    s != :absent && return s
+    s != TestsetKwState.ABSENT && return s
     return _testset_kw_call_state(node, src, pos, kw)
 end
 
-function _merge_testset_kw_states(a::Symbol, b::Symbol)
-    (a == :unfoldable || b == :unfoldable) && return :unfoldable
-    (a == :fold_true || b == :fold_true) && return :fold_true
-    a == :fold_false && return :fold_false
-    b == :fold_false && return :fold_false
-    return a == :absent ? b : a
+function _merge_testset_kw_states(a::TestsetKwState.T, b::TestsetKwState.T)
+    (a == TestsetKwState.UNFOLDABLE || b == TestsetKwState.UNFOLDABLE) && return TestsetKwState.UNFOLDABLE
+    (a == TestsetKwState.FOLD_TRUE || b == TestsetKwState.FOLD_TRUE) && return TestsetKwState.FOLD_TRUE
+    a == TestsetKwState.FOLD_FALSE && return TestsetKwState.FOLD_FALSE
+    b == TestsetKwState.FOLD_FALSE && return TestsetKwState.FOLD_FALSE
+    return a == TestsetKwState.ABSENT ? b : a
 end
 
 function _testset_skip_or_broken(node::SyntaxTree, src::AbstractString, pos::Int)
     syntax_kind(node) != KMacrocall && return false
     _ti_macrocall_name(node, src, pos) != "testset" && return false
     args, argpos = _macrocall_args(node, pos)
-    skip_s = :absent
-    broken_s = :absent
+    skip_s = TestsetKwState.ABSENT
+    broken_s = TestsetKwState.ABSENT
     for (a, ap) in zip(args, argpos)
         ks = _testset_kw_arg_state(a, src, ap, "skip")
-        ks != :absent && (skip_s = _merge_testset_kw_states(skip_s, ks))
+        ks != TestsetKwState.ABSENT && (skip_s = _merge_testset_kw_states(skip_s, ks))
         kb = _testset_kw_arg_state(a, src, ap, "broken")
-        kb != :absent && (broken_s = _merge_testset_kw_states(broken_s, kb))
+        kb != TestsetKwState.ABSENT && (broken_s = _merge_testset_kw_states(broken_s, kb))
     end
     for s in (skip_s, broken_s)
-        s == :fold_true && return true
-        s == :unfoldable && return true
+        s == TestsetKwState.FOLD_TRUE && return true
+        s == TestsetKwState.UNFOLDABLE && return true
     end
     return false
 end
@@ -676,6 +758,7 @@ function _walk_test_integrity_node!(
                     _push_test_integrity!(
                         diags,
                         policy,
+                        TestIntegrityDetection.TRIVIAL_TEST,
                         path,
                         source,
                         pos,
@@ -698,6 +781,7 @@ function _walk_test_integrity_node!(
                         _push_test_integrity!(
                             diags,
                             policy,
+                            TestIntegrityDetection.TRIVIAL_TEST,
                             path,
                             source,
                             pos,
@@ -705,45 +789,39 @@ function _walk_test_integrity_node!(
                             "@test condition is trivially true after constant folding",
                         )
                     elseif vac == TEST_COND_HEURISTIC_SELF_EQ
-                        row_lvl =
-                            _test_integrity_row_level(policy, :heuristic_self_equality_level)
-                        if row_lvl != Level.ALLOW
-                            _push_test_integrity!(
-                                diags,
-                                policy,
-                                path,
-                                source,
-                                pos,
-                                pos + syntax_span(node) - 1,
-                                "@test compares an expression to itself (== or isequal may fail for NaN or missing)";
-                                eff_level = row_lvl,
-                            )
-                        end
+                        _push_test_integrity!(
+                            diags,
+                            policy,
+                            TestIntegrityDetection.HEURISTIC_SELF_EQ,
+                            path,
+                            source,
+                            pos,
+                            pos + syntax_span(node) - 1,
+                            "@test compares an expression to itself (== or isequal may fail for NaN or missing)",
+                        )
                     end
                 end
             end
         elseif mname == "test_throws"
             args, argpos = _macrocall_args(node, pos)
             if !isempty(args) && _exception_type_too_broad(args[1], source, argpos[1])
-                row_lvl = _test_integrity_row_level(policy, :broad_exception_types_level)
-                if row_lvl != Level.ALLOW
-                    _push_test_integrity!(
-                        diags,
-                        policy,
-                        path,
-                        source,
-                        pos,
-                        pos + syntax_span(node) - 1,
-                        "@test_throws uses overly broad exception type ($(strip(_node_text(source, argpos[1], args[1]))))",
-                        eff_level = row_lvl,
-                    )
-                end
+                _push_test_integrity!(
+                    diags,
+                    policy,
+                    TestIntegrityDetection.BROAD_THROWS,
+                    path,
+                    source,
+                    pos,
+                    pos + syntax_span(node) - 1,
+                    "@test_throws uses overly broad exception type ($(strip(_node_text(source, argpos[1], args[1]))))",
+                )
             end
         end
     elseif track_exit && syntax_kind(node) == KCall && _is_exit_call(node, source, pos)
         _push_test_integrity!(
             diags,
             policy,
+            TestIntegrityDetection.EXIT_IN_DRIVER,
             path,
             source,
             pos,
@@ -962,9 +1040,13 @@ function _diff_test_skip_broken!(
         get(counts, m, 0) <= get(base_counts, m, 0) && continue
         ln, b0, b1 = _first_macro_line(ht, head_src, m)
         ln == 0 && (b0 = 1; b1 = min(4, ncodeunits(head_src)))
+        det =
+            m == "test_skip" ? TestIntegrityDetection.TEST_SKIP_COUNT :
+            TestIntegrityDetection.TEST_BROKEN_COUNT
         _push_test_integrity!(
             diags,
             policy,
+            det,
             path,
             head_src,
             b0,
@@ -1021,6 +1103,7 @@ function _diff_runtests_removed!(
         _push_test_integrity!(
             diags,
             policy,
+            TestIntegrityDetection.RUNTESTS_REMOVED,
             path,
             head_src,
             1,
@@ -1061,6 +1144,7 @@ function _diff_approx_tolerances!(
         _push_test_integrity!(
             diags,
             policy,
+            TestIntegrityDetection.TOL_LOOSENED,
             path,
             head_src,
             snap.byte_start,
@@ -1140,13 +1224,14 @@ end
 function _push_deleted_test_file!(
         diags::Vector{Violation},
         policy::PolicyBundle,
+        det::TestIntegrityDetection.T,
         anchor_path::String,
         anchor_src::AbstractString,
         diff_scope::DiffScope,
         deleted_rel::String,
         msg::String,
     )
-    lvl = _test_integrity_level(policy)
+    lvl = _test_integrity_effective_level(policy, det)
     lvl == Level.ALLOW && return nothing
     intent, do_not = _test_integrity_spec(policy)
     report_path = _normalize_test_include_path(deleted_rel)
@@ -1248,6 +1333,7 @@ function _diff_deleted_test_files!(
             _push_deleted_test_file!(
                 diags,
                 policy,
+                TestIntegrityDetection.DELETED_RUNTESTS,
                 anchor_path,
                 anchor_src,
                 diff_scope,
@@ -1262,6 +1348,7 @@ function _diff_deleted_test_files!(
         _push_deleted_test_file!(
             diags,
             policy,
+            TestIntegrityDetection.DELETED_RUNTESTS,
             anchor_path,
             anchor_src,
             diff_scope,
@@ -1297,6 +1384,7 @@ function _diff_deleted_test_files!(
             _push_deleted_test_file!(
                 diags,
                 policy,
+                TestIntegrityDetection.DELETED_TEST_REFERENCED,
                 anchor_path,
                 anchor_src,
                 diff_scope,
@@ -1307,6 +1395,7 @@ function _diff_deleted_test_files!(
             _push_deleted_test_file!(
                 diags,
                 policy,
+                TestIntegrityDetection.DELETED_TEST_REFERENCED,
                 anchor_path,
                 anchor_src,
                 diff_scope,
@@ -1326,8 +1415,7 @@ function run_test_integrity(
         diff_scope = nothing,
         syntax_version::VersionNumber,
     )
-    lvl = _test_integrity_level(policy)
-    lvl == Level.ALLOW && return Violation[]
+    _test_integrity_rule_enabled(policy) || return Violation[]
     root = abspath(String(root))
     exit_paths = Set{String}()
     runtests_fc = nothing

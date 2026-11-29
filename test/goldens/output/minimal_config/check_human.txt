@@ -200,7 +200,7 @@ details)
 │     >     return try
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-┌ Error: [AgentRuleLint] test-integrity [deny] (13 violations, ceiling 0)
+┌ Error: [AgentRuleLint] test-integrity [forbid] (13 violations, ceiling 0)
 │   intent: Keep tests from being hollowed out or silently disabled.
 │   do_not: Replace assertions with trivially true forms, broaden throws, skip
 │           without reason, or drop covered tests.

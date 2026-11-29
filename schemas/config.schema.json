@@ -337,25 +337,7 @@
         "test-integrity": {
           "additionalProperties": false,
           "properties": {
-            "broad_exception_types_level": {
-              "enum": [
-                "allow",
-                "deny",
-                "forbid",
-                "warn"
-              ],
-              "type": "string"
-            },
             "do_not": {
-              "type": "string"
-            },
-            "heuristic_self_equality_level": {
-              "enum": [
-                "allow",
-                "deny",
-                "forbid",
-                "warn"
-              ],
               "type": "string"
             },
             "intent": {

@@ -5,6 +5,7 @@ include(joinpath(@__DIR__, "git_test_helpers.jl"))
 const run_git_cmd = AgentRuleLint.run_git_cmd
 const ROOT = normpath(joinpath(@__DIR__, ".."))
 cfg = read(joinpath(ROOT, ".AgentRuleLint.jl.toml"), String)
+AgentRuleLint.test_integrity_heuristic_mutation_active!(true)
 AgentRuleLint.git_run_scope() do
     dir = abspath(mktempdir())
     try

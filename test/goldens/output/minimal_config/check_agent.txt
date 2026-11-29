@@ -64,7 +64,7 @@ HIT test/corpus/silent_catch_nested.jl:5:1-5:11 | try
 HIT test/corpus/silent_catch_or_true_evasion.jl:2:1-2:14 | return try
 HIT test/corpus/silent_catch_underscore_nothing.jl:2:1-2:14 | return try
 
-RULE [AgentRuleLint] test-integrity level=deny count=13 ceiling=-
+RULE [AgentRuleLint] test-integrity level=forbid count=13 ceiling=-
 intent: Keep tests from being hollowed out or silently disabled.
 do_not: Replace assertions with trivially true forms, broaden throws, skip without reason, or drop covered tests.
 HIT test/corpus/test_integrity_const_fold.jl:2:1-2:15 | @test ALWAYS_OK

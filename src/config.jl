@@ -460,22 +460,6 @@ function _load_rules_table(raw::Dict)
                 "rules.silent-catch.warn_counts_as_handling",
             )
         end
-        if id == "test-integrity"
-            if haskey(content, "heuristic_self_equality_level")
-                lvl = _parse_rule_level(
-                    content["heuristic_self_equality_level"],
-                    "rules.test-integrity.heuristic_self_equality_level",
-                )
-                extra[:heuristic_self_equality_level] = wire_name(lvl)
-            end
-            if haskey(content, "broad_exception_types_level")
-                lvl = _parse_rule_level(
-                    content["broad_exception_types_level"],
-                    "rules.test-integrity.broad_exception_types_level",
-                )
-                extra[:broad_exception_types_level] = wire_name(lvl)
-            end
-        end
         eff_level = id in INTEGRITY_FORBID_RULES ? Level.FORBID : level
         rules[id] = fill_builtin_docs!(RuleSpec(id, origin, eff_level, intent, do_not, extra))
     end
@@ -495,6 +479,9 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     end
     if get(rules, SCOPE_PATHS_RULE, nothing) === nothing
         rules[SCOPE_PATHS_RULE] = rule_def_to_spec(SCOPE_PATHS_RULE_DEF)
+    end
+    if get(rules, TEST_INTEGRITY_RULE, nothing) === nothing
+        rules[TEST_INTEGRITY_RULE] = rule_def_to_spec(TEST_INTEGRITY_RULE_DEF)
     end
     return nothing
 end
