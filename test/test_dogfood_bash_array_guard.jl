@@ -1,6 +1,7 @@
+const _DOGFOOD_SCRIPT = joinpath(ROOT, "scripts", "dogfood.sh")
+
 @testset "dogfood.sh bash 3.2 set -u array expansion guards" begin
     include(joinpath(@__DIR__, "dogfood_shell_array_guard_lib.jl"))
-    const _DOGFOOD_SCRIPT = joinpath(ROOT, "scripts", "dogfood.sh")
 
     @testset "main script passes static guard audit" begin
         violations, records = dogfood_shell_array_guard_audit(read(_DOGFOOD_SCRIPT, String))
