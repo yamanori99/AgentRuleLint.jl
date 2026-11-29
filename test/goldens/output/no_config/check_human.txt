@@ -66,7 +66,7 @@ AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: 
 │     > x = 1 # agentrulelint-expect: expect-audit reason="inline"
 └ @ AgentRuleLint (run `agentrulelint explain expect-audit` for details)
 
-┌ Warning: [AgentRuleLint] silent-catch [warn] (21 violations, ceiling 0)
+┌ Warning: [AgentRuleLint] silent-catch [warn] (33 violations, ceiling 0)
 │   intent: Surface try/catch blocks that hide failures instead of rethrowing or
 │           throwing on unhandled paths.
 │   do_not: Use empty catch bodies, log-only handlers, or partial branches
@@ -95,7 +95,31 @@ AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: 
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
+│   test/corpus/silent_catch_capture_assert_after_return.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_field_name.jl:4:1-4:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_in_eval.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
 │   test/corpus/silent_catch_capture_assert_in_if.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_in_quote.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
@@ -115,42 +139,19 @@ AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: 
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
-│   test/corpus/silent_catch_capture_wrong_var.jl:4:1-4:7
+│   test/corpus/silent_catch_capture_reassign_begin.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
-│   test/corpus/silent_catch_dead_rethrow.jl:2:1-2:14
+│   test/corpus/silent_catch_capture_reassign_destructure.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     return try
-│   test/corpus/silent_catch_empty.jl:2:1-2:14
+│     >     try
+│   test/corpus/silent_catch_capture_reassign_if_stmt.jl:4:1-4:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     return try
-│   test/corpus/silent_catch_fake_emit.jl:6:1-6:14
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     return try
-│   test/corpus/silent_catch_info_not_warn.jl:2:1-2:14
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     return try
-│   test/corpus/silent_catch_log_only.jl:2:1-2:14
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     return try
-│   test/corpus/silent_catch_nested.jl:2:1-2:14
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     return try
-│   test/corpus/silent_catch_nested.jl:5:1-5:11
-│     catch binding uses a leading-underscore name but does not rethrow or throw
-│     >         try
-│   test/corpus/silent_catch_or_true_evasion.jl:2:1-2:14
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     return try
-│ ... (+1 omitted)
+│     >     try
+│ ... (+13 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-Summary: 41 violations across 2 rules (2 [AgentRuleLint]) — FAILED (exit 1)
+Summary: 53 violations across 2 rules (2 [AgentRuleLint]) — FAILED (exit 1)
