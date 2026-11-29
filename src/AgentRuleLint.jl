@@ -15,6 +15,7 @@ const JULIASYNTAX_LOADED_VERSION_STRING = string(pkgversion(JuliaSyntax))
 
 include("enums.jl")
 include("types.jl")
+include("platform.jl")
 include("fingerprints.jl")
 include("path_glob.jl")
 include("syntax/SyntaxAdapter.jl")
@@ -77,6 +78,7 @@ threads or tasks: each invocation uses its own policy resolution and built-in
 rule registry (no shared mutable linter state).
 """
 function check(root::AbstractString; kwargs...)
+    require_supported_platform!()
     try
         return run_check(root; kwargs...)
     catch err
@@ -331,6 +333,7 @@ function _cli_check(positional::Vector{String}, opts)
 end
 
 function _cli_init(::Vector{String}, ::Dict)
+    require_supported_platform!()
     root = pwd()
     reject_legacy_config_file!(root)
     path = joinpath(root, CONFIG_FILENAME)
@@ -469,6 +472,10 @@ function cli_main(args::AbstractVector{<:AbstractString})::Int
     argvec = String[string(a) for a in args]
     # agentrulelint-expect: silent-catch reason="CLI maps caught errors to fail-closed exit codes after Interrupt pass-through"
     try
+        if length(argvec) >= 1 && argvec[1] in ("--version", "-V")
+            println(string(AGENTRULELINT_VERSION))
+            return 0
+        end
         cmd = isempty(argvec) ? "check" : argvec[1]
         if cmd == "help" || cmd == "-h" || cmd == "--help"
             _print_cli_help("help")
