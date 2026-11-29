@@ -319,7 +319,7 @@ function expect_audit_text_diagnostics(fc::FileContext, policy::PolicyBundle)
         end
     end
 
-    return diags
+    return dedupe_expect_audit_placement_family!(diags)
 end
 
 function expects_eligible_for_suppression_text(expects::Vector{ExpectLine}, source::AbstractString)
@@ -423,7 +423,49 @@ function expect_audit_diagnostics(fc::FileContext, policy::PolicyBundle)
         end
     end
 
-    return diags
+    return dedupe_expect_audit_placement_family!(diags)
+end
+
+# One expect comment: at most one placement-family finding (Issue #110). Higher rank wins.
+function _expect_placement_family_rank(msg::AbstractString)
+    msg == "expect inside multiline call arguments" && return 50
+    msg == "expect inside runic:off region forbidden" && return 45
+    msg == "expect forbidden above catch" && return 40
+    msg == "blank line breaking expect attachment (unused)" && return 20
+    msg == "expect not anchored to rule target syntax" && return 10
+    return 0
+end
+
+function _expect_placement_family_message(msg::AbstractString)
+    return _expect_placement_family_rank(msg) > 0
+end
+
+function dedupe_expect_audit_placement_family!(diags::Vector{Violation})
+    by_key = Dict{Tuple{String, Int}, Vector{Int}}()
+    for (i, d) in enumerate(diags)
+        d.rule_id != "expect-audit" && continue
+        _expect_placement_family_message(d.message) || continue
+        key = (d.path, d.anchor_line)
+        push!(get!(by_key, key, Int[]), i)
+    end
+    drop = Set{Int}()
+    for (_, idxs) in by_key
+        length(idxs) <= 1 && continue
+        best_i = idxs[1]
+        best_rank = _expect_placement_family_rank(diags[best_i].message)
+        for i in idxs[2:end]
+            r = _expect_placement_family_rank(diags[i].message)
+            if r > best_rank
+                push!(drop, best_i)
+                best_i = i
+                best_rank = r
+            else
+                push!(drop, i)
+            end
+        end
+    end
+    isempty(drop) && return diags
+    return Violation[d for (i, d) in enumerate(diags) if i ∉ drop]
 end
 
 const _PLACEMENT_SUBSUMES_UNUSED = (
@@ -431,6 +473,8 @@ const _PLACEMENT_SUBSUMES_UNUSED = (
     "expect forbidden above catch",
     "expect inside multiline call arguments",
     "expect inside runic:off region forbidden",
+    "expect not anchored to rule target syntax",
+    "forbid rule suppression",
 )
 
 function _placement_subsumes_unused(prior::Vector{Violation}, path::AbstractString, line::Int)

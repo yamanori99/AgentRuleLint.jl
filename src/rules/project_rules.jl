@@ -16,6 +16,26 @@ function _text_literal_spans(source::AbstractString, lit::AbstractString)
     return out
 end
 
+"""`inner` byte range ⊆ `outer` (inclusive code-unit bounds)."""
+function _byte_range_contained(inner::Tuple{Int, Int}, outer::Tuple{Int, Int})
+    i0, i1 = inner
+    o0, o1 = outer
+    return o0 <= i0 && i1 <= o1
+end
+
+"""Keep widest ranges; drop strict subsets (same forbidden literal, one fold tree)."""
+function _dedupe_nested_byte_spans(ranges::Vector{Tuple{Int, Int}})
+    isempty(ranges) && return ranges
+    by_width = sort(ranges; by = r -> r[2] - r[1], rev = true)
+    kept = Tuple{Int, Int}[]
+    for r in by_width
+        any(k -> _byte_range_contained(r, k), kept) && continue
+        filter!(k -> !_byte_range_contained(k, r), kept)
+        push!(kept, r)
+    end
+    return kept
+end
+
 function _push_project_violation!(
         diags::Vector{Violation},
         rule_id::String,
@@ -63,12 +83,12 @@ function _run_project_rules_julia!(
     tree === nothing && return nothing
     collected = collect_folded_string_exprs(tree, source)
     for lit in pr.forbid_literals
-        seen_spans = Set{Tuple{Int, Int}}()
+        fold_spans = Tuple{Int, Int}[]
         for fold in collected.folds
             occursin(lit, fold.value) || continue
-            keyspan = (fold.byte_start, fold.byte_end)
-            keyspan in seen_spans && continue
-            push!(seen_spans, keyspan)
+            push!(fold_spans, (fold.byte_start, fold.byte_end))
+        end
+        for (byte_start, byte_end) in _dedupe_nested_byte_spans(fold_spans)
             msg = "forbidden literal matched (folded)"
             _push_project_violation!(
                 diags,
@@ -76,18 +96,21 @@ function _run_project_rules_julia!(
                 eff_level,
                 path,
                 source,
-                fold.byte_start,
-                fold.byte_end,
+                byte_start,
+                byte_end,
                 msg,
                 pr.intent,
                 pr.do_not,
             )
         end
+        folded_kept = _dedupe_nested_byte_spans(fold_spans)
         for (c, p) in _child_positions(tree, 1)[1]
             syntax_kind(c) == KStringExpr || continue
             raw = _collect_string_chars(c, source, p)
             raw === nothing && continue
             occursin(lit, raw) || continue
+            pend = p + syntax_span(c) - 1
+            any(fr -> _byte_range_contained((p, pend), fr), folded_kept) && continue
             msg = "forbidden literal matched"
             _push_project_violation!(
                 diags,
@@ -96,7 +119,7 @@ function _run_project_rules_julia!(
                 path,
                 source,
                 p,
-                p + syntax_span(c) - 1,
+                pend,
                 msg,
                 pr.intent,
                 pr.do_not,
