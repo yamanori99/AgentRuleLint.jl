@@ -12,6 +12,17 @@ unchanged for anchors that already succeeded; violations that previously failed
 during fingerprint assignment now receive stable `v1:` fingerprints
 ([#210](https://github.com/yamanori99/AgentRuleLint.jl/issues/210)).
 
+### Preset `moved-definition` (opt-in, `--diff`)
+
+Enable with `presets = ["moved-definition"]`. Under `--diff`, reports `function`,
+`const`, and `macro` definitions removed on the base side that reappear on the head
+side with the same alpha-renamed syntax tree when the name or path differs. Default
+level is `warn` when only the preset is set.
+
+```toml
+presets = ["moved-definition"]
+```
+
 ### test-integrity: head-reachable diff matching for driver refactors
 
 Diff mode no longer reports `removed from test/runtests.jl` when head still
