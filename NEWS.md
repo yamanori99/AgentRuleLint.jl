@@ -9,6 +9,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 Findings no longer fire for the test-only pattern that captures an exception and
 asserts on the bound variable with `@test` in the same scope before reassignment.
 
+### test-integrity: more trivially true `@test` conditions ([#37](https://github.com/yamanori99/AgentRuleLint.jl/issues/37))
+
+The forbid-level trivial-true row now covers `isa` / `<:` to `Any`, folded `!false` /
+`!!true`, literal comparisons, and same-expression `===` without calls. A new
+heuristic row (candidate default `off`) flags structural `==`, `isequal(x, x)`, and
+`≈` self-comparisons because they are not trivial for `NaN` or `missing`.
+
 ### Public API: no exports; `SourceError` replaces `ParseError` ([#52](https://github.com/yamanori99/AgentRuleLint.jl/issues/52))
 
 **[CI-breaking]** Library callers must qualify supported names (`AgentRuleLint.check`, …);
