@@ -104,5 +104,12 @@ function slice_source(source::AbstractString, byte_start::Int, byte_end::Int)
     byte_start < 1 && (byte_start = 1)
     byte_end > ncodeunits(source) && (byte_end = ncodeunits(source))
     byte_start > byte_end && return ""
+    while byte_start <= byte_end && !isvalid(source, byte_start)
+        byte_start += 1
+    end
+    while byte_end >= byte_start && !isvalid(source, byte_end)
+        byte_end -= 1
+    end
+    byte_start > byte_end && return ""
     return source[byte_start:byte_end]
 end
