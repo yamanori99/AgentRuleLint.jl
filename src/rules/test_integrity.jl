@@ -224,7 +224,7 @@ function _stmt_nodes_in_blocklike(node::SyntaxTree, src::AbstractString, pos::In
 end
 
 function _testset_kw_folded_true(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
-    syntax_kind(node) != KAssign && return false
+    syntax_kind(node) != KAssign && return _testset_flag_pair_true(node, src, pos, kw)
     left = nothing
     lp = 0
     right = nothing
@@ -244,7 +244,23 @@ function _testset_kw_folded_true(node::SyntaxTree, src::AbstractString, pos::Int
     right === nothing && return false
     syntax_kind(left) != KIdentifier && return false
     _node_text_trim(left, src, lp) != kw && return false
+    syntax_kind(right) == KBool && _node_text_trim(right, src, rp) == "true" && return true
     return _fold_atom(right, src, rp, 0, FoldBudget()) === true
+end
+
+function _testset_flag_pair_true(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
+    syntax_kind(node) == KCall || return false
+    name = ""
+    bool_true = false
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        if syntax_kind(c) == KIdentifier
+            name = _node_text_trim(c, src, cp)
+        elseif syntax_kind(c) == KBool && _node_text_trim(c, src, cp) == "true"
+            bool_true = true
+        end
+    end
+    return name == kw && bool_true
 end
 
 function _testset_skip_or_broken(node::SyntaxTree, src::AbstractString, pos::Int)
