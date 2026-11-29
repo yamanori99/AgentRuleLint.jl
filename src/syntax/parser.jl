@@ -2,6 +2,9 @@ const PARSER_TREE = JuliaSyntax.GreenNode
 
 const JULIASYNTAX_PKG_UUID = Base.UUID("70703baa-626e-46a2-a12c-08ffd08c73b4")
 
+"""Parse `version` for `parseall` when callers omit `syntax_version` (running Julia MAJOR.MINOR)."""
+const DEFAULT_PARSE_SYNTAX_VERSION = VersionNumber(VERSION.major, VERSION.minor, 0)
+
 # Test-only hook; default `nothing`. Scoped per `with_parse_source_observer` task.
 const PARSE_SOURCE_OBSERVER = Base.ScopedValues.ScopedValue{Any}(nothing)
 
@@ -9,7 +12,11 @@ function with_parse_source_observer(f::Function, observer)
     return Base.ScopedValues.with(f, PARSE_SOURCE_OBSERVER => observer)
 end
 
-function parse_source(text::AbstractString; syntax_version::VersionNumber, filename = nothing)
+function parse_source(
+        text::AbstractString;
+        syntax_version::VersionNumber = DEFAULT_PARSE_SYNTAX_VERSION,
+        filename = nothing,
+    )
     obs = PARSE_SOURCE_OBSERVER[]
     if obs !== nothing
         obs((; text = String(text), syntax_version = syntax_version, filename = filename))
@@ -140,6 +147,6 @@ function parser_rev_string()::String
 end
 
 function self_check_parser(text::AbstractString)
-    tree = parse_source(text; syntax_version = VersionNumber(VERSION.major, VERSION.minor, 0))
+    tree = parse_source(text)
     return tree !== nothing
 end
