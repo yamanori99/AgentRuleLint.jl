@@ -5,6 +5,17 @@ const _UNQUOTED_ARRAY_ALL = Regex(raw"\$\{([A-Za-z_][A-Za-z0-9_]*)\[@\]\}")
 const _LITERAL_ARRAY_ASSIGN =
     Regex(raw"^\s*(?:local\s+(?:-a\s+)?)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\((.*)\)\s*(?:#.*)?$")
 const _READ_ARRAY_ASSIGN = Regex(raw"read\s+(?:-(?:[^\s;|]+)\s+)*-a\s+([A-Za-z_][A-Za-z0-9_]*)\b")
+
+function _line_fills_array_via_read(line::AbstractString, var::AbstractString)
+    for m in eachmatch(_READ_ARRAY_ASSIGN, line)
+        String(m.captures[1]) == var && return true
+    end
+    m = match(Regex(raw"\bread\b(.*)$"), line)
+    m === nothing && return false
+    rest = String(m.captures[1])
+    occursin(Regex("\\b" * var * "\\b"), rest) || return false
+    return occursin(r"(?:\s|^)-a(?:\s|$)", rest) || occursin(r"(?:\s|^)-[a-zA-Z]*a(?:\s|$)", rest)
+end
 const _ARRAY_CLEAR_ASSIGN = Regex(raw"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\(\s*\)")
 const _IF_ARITH_LENGTH_GUARD =
     Regex(raw"^\s*if\s*\(\(\s*\$\{#([A-Za-z_][A-Za-z0-9_]*)\[@\]\}\s*>\s*0\s*\)\)\s*;\s*then\s*$")
@@ -50,6 +61,11 @@ function _dogfood_always_non_empty_constant_names(lines::Vector{SubString{String
         end
         for m in eachmatch(_READ_ARRAY_ASSIGN, line)
             push!(reads, String(m.captures[1]))
+        end
+        rm = match(Regex(raw"\bread\b\s+(?:-[^\s]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\b"), line)
+        if rm !== nothing
+            name = String(rm.captures[1])
+            _line_fills_array_via_read(line, name) && push!(reads, name)
         end
         if (m = match(_ARRAY_CLEAR_ASSIGN, line)) !== nothing
             push!(clears, String(m.captures[1]))
@@ -223,9 +239,7 @@ function _var_reassigned_before(lines::Vector{SubString{String}}, var::String, f
         if occursin(Regex("\\b$var\\b\\s*="), line)
             return true
         end
-        for m in eachmatch(_READ_ARRAY_ASSIGN, line)
-            String(m.captures[1]) == var && return true
-        end
+        _line_fills_array_via_read(line, var) && return true
     end
     return false
 end

@@ -178,7 +178,7 @@ end
         script = read(_DOGFOOD_SCRIPT, String)
         patch = """
         [[ \${#READ_AFTER[@]} -gt 0 ]] || die_setup "empty"
-        echo x | read -ra READ_AFTER
+        echo x | read -r -a READ_AFTER
         echo \"\${READ_AFTER[@]}\"
         """
         bad = script * patch
