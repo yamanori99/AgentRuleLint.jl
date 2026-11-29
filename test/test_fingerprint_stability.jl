@@ -253,6 +253,44 @@ end
             @test length(d.fingerprint) > 4
         end
 
+        @testset "UTF-8 slice fix does not change v1 for prior-stable anchors" begin
+            base = "hit = \"INTERNAL_CODENAME\"\n"
+            fp_ascii = sole_fp(
+                write_and_check(project_rel, base),
+                d -> d.rule_id == "project/no-internal-codename" && !d.suppressed,
+            )
+            fp_ascii2 = sole_fp(
+                write_and_check(project_rel, base),
+                d -> d.rule_id == "project/no-internal-codename" && !d.suppressed,
+            )
+            @test fp_ascii == fp_ascii2
+            unicode_eol = "x = \"INTERNAL_CODENAME🙂\"\n"
+            fp_eol = sole_fp(
+                write_and_check(project_rel, unicode_eol),
+                d -> d.rule_id == "project/no-internal-codename" && !d.suppressed,
+            )
+            @test startswith(fp_eol, "v1:")
+        end
+
+        @testset "UTF-8 end-column anchor fingerprint is stable" begin
+            cfg = read(joinpath(scratch, AgentRuleLint.CONFIG_FILENAME), String) * """
+
+            [[project_rules]]
+            id = "unicode-literal-probe"
+            level = "deny"
+            paths = ["probe/**"]
+            forbid_literals = ["TE🙂"]
+            intent = "slice UTF-8 probe"
+            do_not = "n/a"
+            """
+            write(joinpath(scratch, AgentRuleLint.CONFIG_FILENAME), cfg)
+            mkpath(joinpath(scratch, "probe"))
+            write(joinpath(scratch, "probe", "hit.md"), "prefix TE🙂ST suffix\n")
+            res = AgentRuleLint.check(scratch; paths = ["probe/hit.md"])
+            fp = sole_fp(res, d -> d.rule_id == "project/unicode-literal-probe")
+            @test fp == "v1:558f5959dc9a21e6d09219a6ac165e664a94fcf3"
+        end
+
         @testset "multi-line span uses multi-line anchor text branch" begin
             multi_rel = joinpath("test", "corpus", "fingerprint_multiline_span.jl")
             res = AgentRuleLint.check(scratch; paths = [multi_rel])
