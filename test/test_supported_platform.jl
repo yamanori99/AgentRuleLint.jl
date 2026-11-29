@@ -53,8 +53,10 @@ include("platform_test_helpers.jl")
         needle = "require_supported_platform!()"
         @test occursin("function check(root::AbstractString; kwargs...)\n    $needle", arl)
         @test occursin("function _cli_init(::Vector{String}, ::Dict)\n    $needle", arl)
-        @test occursin("function run_check(root::AbstractString; kwargs...)\n    $needle", run)
         @test occursin("function run_check_pipeline(root::AbstractString; kwargs...)\n    $needle", run)
+        run_check_chunk = split(run, "function run_check(root::AbstractString; kwargs...)")[2]
+        run_check_chunk = first(split(run_check_chunk, "function run_check_pipeline"))
+        @test !occursin(needle, run_check_chunk)
         @test occursin("_cli_check", arl) && occursin("check(\n        root;", arl)
         @test occursin("_cli_report", arl) && occursin("check(root)", arl)
         @test occursin("_cli_ratchet", arl) && occursin("run_check_pipeline(", arl)
