@@ -64,3 +64,25 @@ run_source_mutation(;
         return mutation_verify_script(root, script; dir = root)
     end,
 )
+
+run_source_mutation(;
+    name = "human inline excerpt budget uncapped",
+    rel_path = "src/format/human.jl",
+    needle = "return loc_part * \" `\" * _truncate_chars(snip, budget, with_ellipsis = true) * \"`\"",
+    replacement = "return loc_part * \" `\" * snip * \"`\"",
+    verify = root -> begin
+        script = """
+        using AgentRuleLint
+        root = normpath(joinpath(dirname(pathof(AgentRuleLint)), ".."))
+        path = joinpath("test", "corpus", "test_integrity_fold_budget.jl")
+        res = AgentRuleLint.check(root; paths = [path])
+        hits = filter(d -> !d.suppressed, res.violations)
+        isempty(hits) && exit(3)
+        d = first(hits)
+        cap = 80
+        line = AgentRuleLint._human_finding_line(root, d, true, cap)
+        AgentRuleLint.visible_textwidth(line) > 200 ? exit($_DETECT) : exit(0)
+        """
+        return mutation_verify_script(root, script; dir = root)
+    end,
+)
