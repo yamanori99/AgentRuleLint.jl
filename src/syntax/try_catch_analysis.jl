@@ -618,27 +618,20 @@ function _identifier_is_binding_lhs(
     )
     k = kind(parent)
     if k == KAssign
-        first_part = true
         for (c, cp) in _child_positions(parent, ppos)[1]
             syntax_is_trivia(c) && continue
-            if first_part
-                first_part = false
-                if c === node && cp == pos
-                    return true
-                end
-                if kind(c) == KColonColon
-                    return _lhs_binds_var(c, cp, src, Symbol(_identifier_name(node, src, pos)))
-                end
-                break
+            if c === node && cp == pos
+                return true
             end
+            if kind(c) == KColonColon
+                return _lhs_binds_var(c, cp, src, Symbol(_identifier_name(node, src, pos)))
+            end
+            break
         end
         return _assign_node_binds_var(parent, ppos, src, Symbol(_identifier_name(node, src, pos)))
     elseif k == KColonColon
-        first_child = true
         for (c, cp) in _child_positions(parent, ppos)[1]
             syntax_is_trivia(c) && continue
-            first_child || break
-            first_child = false
             return c === node && cp == pos
         end
     end
