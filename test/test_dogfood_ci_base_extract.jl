@@ -11,7 +11,13 @@ function _extract_ci_dogfood_step_run(repo_root::AbstractString)
     lines = readlines(path)
     start_i = findfirst(l -> occursin(_CI_DOGFOOD_STEP_MARKER, l), lines)
     start_i === nothing && error("CI dogfood step not found in $(path)")
-    run_i = findfirst(i -> i > start_i && occursin(r"^\s+run:\s*\|\s*$", lines[i]), start_i:length(lines))
+    run_i = nothing
+    for i in (start_i + 1):length(lines)
+        if occursin(r"^\s+run:\s*\|\s*$", lines[i])
+            run_i = i
+            break
+        end
+    end
     run_i === nothing && error("CI dogfood step run block not found in $(path)")
     body = String[]
     for i in (run_i + 1):length(lines)
