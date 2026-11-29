@@ -73,6 +73,13 @@ overrides. JSON headers add optional `syntax_version_source` (`compat`, `running
 `cli`). Under `--diff`, compat is read from the working tree (changing `[compat] julia`
 changes the parse version). Subpackage `Project.toml` files are out of scope.
 
+### Malformed target `Project.toml` `[compat]` fails closed ([#214](https://github.com/yamanori99/AgentRuleLint.jl/issues/214))
+
+A root `Project.toml` that is not valid TOML, a `compat` entry that is not a table, or a
+`julia` compat entry that is not a string now raises `ConfigError` (exit 2) naming the file.
+Missing `Project.toml` and a `[compat]` table without `julia` still fall back to the
+running Julia version (`syntax_version_source` = `running`).
+
 ### Preset `moved-definition` (opt-in, `--diff`)
 
 Enable with `presets = ["moved-definition"]`. Under `--diff`, reports `function`,

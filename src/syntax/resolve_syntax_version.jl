@@ -126,9 +126,16 @@ end
 
 function _compat_julia_spec_from_project(project_path::AbstractString)
     isfile(project_path) || return nothing
-    raw = TOML.parsefile(project_path)
+    local raw
+    try
+        raw = TOML.parsefile(project_path)
+    catch err
+        err isa InterruptException && rethrow()
+        throw(ConfigError("TOML parse error in $project_path: $(format_error(err))"))
+    end
     compat = get(raw, "compat", nothing)
-    compat isa Dict || return nothing
+    compat === nothing && return nothing
+    compat isa Dict || throw(ConfigError("malformed [compat] in $project_path: expected table"))
     haskey(compat, "julia") || return nothing
     spec = compat["julia"]
     spec isa AbstractString || throw(ConfigError("expected string for [compat] julia in $project_path"))
