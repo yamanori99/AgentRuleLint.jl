@@ -48,6 +48,10 @@ function merge_agent_instructions_preset_globs(
         presets::Vector{String},
     )
     AGENT_INSTRUCTIONS_PRESET in presets || return globs
+    # Skip preset rows only when the identical glob string is already configured.
+    # Overlapping patterns (e.g. configured `AGENTS.md` + preset `**/AGENTS.md`) stay
+    # on the policy list so nested paths use the preset; `_match_protected_glob_entry`
+    # returns the first match, so configured entries keep precedence on shared paths.
     configured = _protected_path_config_glob_patterns(raw, rules)
     out = copy(globs)
     for (glob, entry) in agent_instructions_preset_path_entries()

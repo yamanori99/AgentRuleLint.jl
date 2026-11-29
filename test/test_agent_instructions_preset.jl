@@ -133,14 +133,17 @@ RULE = "protected-paths"
         end
     end
 
-    @testset "configured glob duplicates preset path: one finding (nested)" begin
+    function assert_configured_reason_over_preset!(
+            relpath::AbstractString,
+            config_glob::AbstractString,
+            configured_reason::AbstractString,
+        )
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            relpath = "docs/pkg/AGENTS.md"
             extra = """
             paths = [
-              { glob = \"**/AGENTS.md\", reason = \"Explicit review required.\" },
+              { glob = \"$config_glob\", reason = \"$configured_reason\" },
             ]
             """
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg(extra; presets = true))
@@ -153,11 +156,28 @@ RULE = "protected-paths"
                 res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
                 hits = filter(h -> h.path == relpath, protected_hits(res))
                 @test length(hits) == 1
-                @test occursin("Explicit review required.", first(hits).message)
+                @test occursin(configured_reason, first(hits).message)
+                @test !occursin(AgentRuleLint.AGENT_INSTRUCTIONS_PRESET_REASON, first(hits).message)
             end
         finally
             rm(dir, recursive = true, force = true)
         end
+    end
+
+    @testset "configured AGENTS.md vs preset **/AGENTS.md: one finding, configured reason" begin
+        assert_configured_reason_over_preset!(
+            "AGENTS.md",
+            "AGENTS.md",
+            "Repo-root AGENTS.md review.",
+        )
+    end
+
+    @testset "configured .agents/** vs preset **/.agents/**: one finding, configured reason" begin
+        assert_configured_reason_over_preset!(
+            ".agents/skills/x/SKILL.md",
+            ".agents/**",
+            "Skills directory review.",
+        )
     end
 
     @testset "init template includes preset" begin
