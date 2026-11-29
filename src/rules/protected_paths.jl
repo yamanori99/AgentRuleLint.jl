@@ -489,8 +489,9 @@ Copy events differ from renames: a copy leaves the source in place, so only-dest
 is `added`, both match is `copied` on the destination only, and only-source match is silent.
 
 Opt-in preset `agent-instructions` (`presets = ["agent-instructions"]`) adds globs for
-agent instruction files (`AGENTS.md`, `CLAUDE.md`, `.agents/**`, `.cursor/**`, and related
-paths). It does not remove auto-protected or configured paths; a path listed in both
+agent instruction files at any depth (`**/AGENTS.md`, `**/.agents/**`, `**/.cursor/**`,
+`**/.cursorrules`, and related patterns; `.github/copilot-instructions.md` is repo-root
+only). It does not remove auto-protected or configured paths; a path listed in both
 configured `paths` and the preset is reported once.
 
 Missing or unparsable TOML on either side of a compared change fails closed (exit 2).

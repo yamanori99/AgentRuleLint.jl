@@ -55,7 +55,9 @@ const INTEGRITY_FORBID_RULES = Set(
     ]
 )
 const DEFAULT_PROJECT_TOML_POLICY = "semantic"
-const KNOWN_PRESET_NAMES = union(Set(keys(PRESET_RULE_TABLE_IDS)), POLICY_ONLY_PRESET_NAMES)
+const KNOWN_PRESET_NAMES = Set(
+    vcat(collect(String, keys(PRESET_RULE_TABLE_IDS)), collect(String, POLICY_ONLY_PRESET_NAMES)),
+)
 const MOVED_DEFINITION_RULE = "moved-definition"
 const SHELL_SAFETY_PRESET_ID = preset_rule_table_id("shell-safety")
 const UNSAFE_BOUNDARY_STRICT_PRESET_ID = preset_rule_table_id("unsafe-boundary/strict")

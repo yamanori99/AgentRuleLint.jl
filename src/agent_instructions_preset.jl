@@ -2,16 +2,16 @@
 
 const AGENT_INSTRUCTIONS_PRESET_REASON = "Agent instructions must not be weakened by agents."
 
-const AGENT_INSTRUCTIONS_PRESET_PATHS = [
-    ("AGENTS.md", AGENT_INSTRUCTIONS_PRESET_REASON),
-    ("CLAUDE.md", AGENT_INSTRUCTIONS_PRESET_REASON),
-    ("GEMINI.md", AGENT_INSTRUCTIONS_PRESET_REASON),
+const AGENT_INSTRUCTIONS_PRESET_PATHS = (
+    ("**/AGENTS.md", AGENT_INSTRUCTIONS_PRESET_REASON),
+    ("**/CLAUDE.md", AGENT_INSTRUCTIONS_PRESET_REASON),
+    ("**/GEMINI.md", AGENT_INSTRUCTIONS_PRESET_REASON),
     (".github/copilot-instructions.md", AGENT_INSTRUCTIONS_PRESET_REASON),
-    (".agents/**", AGENT_INSTRUCTIONS_PRESET_REASON),
-    (".claude/**", AGENT_INSTRUCTIONS_PRESET_REASON),
-    (".cursor/**", AGENT_INSTRUCTIONS_PRESET_REASON),
-    (".cursorrules", AGENT_INSTRUCTIONS_PRESET_REASON),
-]
+    ("**/.agents/**", AGENT_INSTRUCTIONS_PRESET_REASON),
+    ("**/.claude/**", AGENT_INSTRUCTIONS_PRESET_REASON),
+    ("**/.cursor/**", AGENT_INSTRUCTIONS_PRESET_REASON),
+    ("**/.cursorrules", AGENT_INSTRUCTIONS_PRESET_REASON),
+)
 
 function agent_instructions_preset_path_entries()
     out = Tuple{String, ProtectedGlobEntry}[]

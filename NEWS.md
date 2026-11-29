@@ -7,8 +7,9 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 ### Opt-in preset `agent-instructions` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
 
 Enable with `presets = ["agent-instructions"]` to extend `protected-paths` with agent
-instruction files (`AGENTS.md`, `CLAUDE.md`, `.agents/**`, `.cursor/**`, and related
-paths). Not auto-protected; `agentrulelint init` includes the preset in its template.
+instruction files at any depth (`**/AGENTS.md`, `**/.agents/**`, `**/.cursor/**`, and
+related globs; `.github/copilot-instructions.md` remains repo-root only). Not
+auto-protected; `agentrulelint init` includes the preset in its template.
 Compatible config-schema bump (new preset enum value).
 
 ### Public API: no exports; `SourceError` replaces `ParseError` ([#52](https://github.com/yamanori99/AgentRuleLint.jl/issues/52))
