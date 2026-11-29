@@ -134,8 +134,11 @@ end
 
 function _ti_comment_has_issue_ref(text::AbstractString)
     isempty(text) && return false
-    occursin(r"#\d+", text) && return true
-    occursin(r"https?://github\.com/[^/\s]+/[^/\s]+/issues/\d+", text) && return true
+    t = strip(text)
+    occursin(r"#\d+", t) && return true
+    # End-of-line `#35` yields comment body `35` (leading `#` is the delimiter).
+    occursin(r"^\d+\z", t) && return true
+    occursin(r"https?://github\.com/[^/\s]+/[^/\s]+/issues/\d+", t) && return true
     return false
 end
 
