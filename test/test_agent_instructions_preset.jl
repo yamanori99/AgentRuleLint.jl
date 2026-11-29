@@ -142,19 +142,16 @@ RULE = "protected-paths"
     end
 
     @testset "unknown preset name still rejected" begin
-        msg = try
-            raw = AgentRuleLint.load_toml_string(
+        err = @test_throws AgentRuleLint.ConfigError AgentRuleLint.policy_from_dict(
+            AgentRuleLint.load_toml_string(
                 """
                 agentrulelint_version = \"$(pkg_ver())\"
                 presets = [\"not-a-preset\"]
                 """,
                 "fixture",
-            )
-            AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml"))
-            ""
-        catch err
-            err isa AgentRuleLint.ConfigError ? err.msg : rethrow()
-        end
-        @test msg == "unknown preset 'not-a-preset' in presets"
+            ),
+            joinpath(ROOT, ".AgentRuleLint.jl.toml"),
+        )
+        @test err.value.msg == "unknown preset 'not-a-preset' in presets"
     end
 end
