@@ -75,7 +75,7 @@ RULE = "protected-paths"
         end
     end
 
-  # (label, root path, nested path, negative paths that must not match the pattern)
+    # (label, root path, nested path, negative paths that must not match the pattern)
     PATTERN_TARGETS = [
         ("AGENTS.md", "AGENTS.md", "docs/pkg/AGENTS.md", ("NOTAGENTS.md", "agents.md.bak")),
         ("CLAUDE.md", "CLAUDE.md", "pkg/CLAUDE.md", ("prefixCLAUDE.md",)),
