@@ -103,6 +103,25 @@ pair matching (fail-closed).
 presets = ["moved-definition"]
 ```
 
+### **[CI-breaking]** test-integrity: per-detection default levels
+
+Built-in `test-integrity` findings now use row-specific default levels
+(`test_integrity_builtin_level` in `test_integrity.jl`, mirrored in
+`docs/test-integrity-classification.md`):
+
+- `forbid`: trivial `@test` fold; `exit(...)` in the driver; deleted
+  `test/runtests.jl` in diff.
+- `deny`: `@test_skip` / `@test_broken` count increase; runtests
+  `include` / `@testset` removal; deleted test file still referenced from base
+  runtests.
+- `off`: broad `@test_throws`; `isapprox`/`≈` tolerance loosened (no config
+  opt-in before 0.1.0).
+
+Config that omits `[rules.test-integrity]` still enables the rule at `deny`.
+`forbid` rows stay `forbid` for every configured rule level, including `allow`.
+Rule `level = "allow"` or `warn` only affects deny rows. `analysis-incomplete`
+for fold budget stays `forbid`.
+
 ### test-integrity: head-reachable diff matching for driver refactors
 
 Diff mode no longer reports `removed from test/runtests.jl` when head still
