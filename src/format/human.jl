@@ -34,7 +34,7 @@ function _human_print_protected_diff!(buf::IO, preview::AbstractString, width::I
     return nothing
 end
 
-function _human_protected_loc_line(d::Violation, width::Int)
+function _human_protected_loc_line(d::Violation)
     loc = format_human_loc(d)
     stats = _protected_stats_suffix(d.message)
     return HUMAN_FINDING_INDENT * loc * stats
@@ -95,10 +95,10 @@ function format_human(
                 show_diff = is_prot && !protected_diff_shown && !isempty(d.diff_preview)
                 show_diff && (protected_diff_shown = true)
                 if show_diff
-                    _human_print_line!(buf, width, _human_protected_loc_line(d, width))
+                    _human_print_line!(buf, width, _human_protected_loc_line(d))
                     _human_print_protected_diff!(buf, d.diff_preview, width)
                 elseif is_prot
-                    _human_print_line!(buf, width, _human_protected_loc_line(d, width))
+                    _human_print_line!(buf, width, _human_protected_loc_line(d))
                 else
                     line = _human_finding_line(root, d, i <= HUMAN_EXCERPT_CAP, width)
                     _human_print_line!(buf, width, line)

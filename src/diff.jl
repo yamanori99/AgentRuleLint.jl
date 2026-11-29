@@ -256,9 +256,9 @@ function first_hunk_diff_preview(body::AbstractString)
         end
         in_hunk || continue
         if (startswith(line, "+") && !startswith(line, "+++")) ||
-            (startswith(line, "-") && !startswith(line, "---")) ||
-            startswith(line, " ") ||
-            startswith(line, "\\")
+                (startswith(line, "-") && !startswith(line, "---")) ||
+                startswith(line, " ") ||
+                startswith(line, "\\")
             push!(out, line)
         end
     end
