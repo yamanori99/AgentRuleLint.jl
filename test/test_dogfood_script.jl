@@ -186,6 +186,25 @@
                 }
                 if [[ "${fmt}" == "human" ]]; then
                   scenario="${STUB_REVIEW_SCENARIO:-}"
+                  if [[ "${scenario}" == "protected_dogfood_worktree" ]]; then
+                    repo_pwd="$(pwd)"
+                    if [[ -n "${DOGFOOD_ROOT:-}" ]]; then
+                      repo_pwd="${DOGFOOD_ROOT}"
+                    fi
+                    git -C "${repo_pwd}" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+                      || { echo "stub: protected_dogfood_worktree needs git repo" >&2; exit 125; }
+                    if git -C "${repo_pwd}" diff --quiet "${diff_arg}" HEAD -- scripts/dogfood.sh 2>/dev/null; then
+                      printf 'Summary: 0 violations across 0 rules — PASSED (exit 0)\n'
+                      exit 0
+                    fi
+                    if git -C "${repo_pwd}" diff --quiet HEAD -- scripts/dogfood.sh; then
+                      printf 'protected-paths  scripts/dogfood.sh:1  protected path changed\n'
+                      printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
+                      exit 1
+                    fi
+                    printf 'Summary: 0 violations across 0 rules — PASSED (exit 0)\n'
+                    exit 0
+                  fi
                   if [[ "${scenario}" == "protected_only" ]]; then
                     if [[ "${approval_by_review}" -eq 1 ]]; then
                       printf 'Needs human approval (1 findings, excluded from exit):\n'
@@ -247,6 +266,25 @@
         write(joinpath(dir, "src.jl"), "v = 2\n")
         git_commit_all!(dir, "head")
         return dir
+    end
+
+    function _repo_with_dogfood_pr_edit()
+        dir = mktempdir()
+        init_git_repo!(dir)
+        mkpath(joinpath(dir, "scripts"))
+        dogfood_path = joinpath(dir, "scripts", "dogfood.sh")
+        cp(_SOURCE_DOGFOOD, dogfood_path)
+        chmod(dogfood_path, 0o755)
+        write(joinpath(dir, "Project.toml"), "name = \"StubPkg\"\nversion = \"0.0.1\"\n")
+        write(joinpath(dir, "src.jl"), "v = 1\n")
+        git_commit_all!(dir, "base")
+        run_git_cmd(dir, "branch", _BASE_REF, "HEAD"; cwd = dir)
+        open(dogfood_path, "a") do io
+            println(io, "# DOGFOOD_PR_EDIT_MARKER")
+        end
+        git_commit_all!(dir, "pr-edit-dogfood")
+        base_script = git_read(dir, "show", "$(_BASE_REF):scripts/dogfood.sh")
+        return dir, base_script
     end
 
     function _unrelated_base_repo()
@@ -339,9 +377,14 @@
             formats = "human,json",
             jq_fail_dir = nothing,
             bash_executable = "bash",
+            script_path = nothing,
+            run_dir = nothing,
         )
         repo = abspath(String(repo))
-        script = joinpath(repo, "scripts", "dogfood.sh")
+        script =
+            script_path === nothing ? joinpath(repo, "scripts", "dogfood.sh") :
+            abspath(String(script_path))
+        subprocess_dir = run_dir === nothing ? repo : abspath(String(run_dir))
         out_arg = output_dir === nothing ? "" : abspath(String(output_dir))
         mb = _merge_base_if_any(repo)
         args = String[_BASE_REF]
@@ -376,6 +419,7 @@
             "STUB_REVIEW_SCENARIO" => nothing,
             "DOGFOOD_APPROVAL_BY_REVIEW" => nothing,
             "DOGFOOD_JULIA" => nothing,
+            "DOGFOOD_ROOT" => nothing,
         ]
         for (k, v) in extra_env
             env_pairs = [p for p in env_pairs if first(p) != k]
@@ -383,7 +427,7 @@
         end
         stdout = IOBuffer()
         stderr = IOBuffer()
-        proc = _dogfood_run_subprocess(cmd, repo, env_pairs; stdout, stderr)
+        proc = _dogfood_run_subprocess(cmd, subprocess_dir, env_pairs; stdout, stderr)
         wt_lines = split(strip(git_read(repo, "worktree", "list")), '\n')
         wt_count = count(!isempty, wt_lines)
         out_str = String(take!(stdout))
@@ -1055,7 +1099,7 @@
         end
     end
 
-    # Linux CI has no bash 3.2; macOS /bin/bash 3.2 reproduces empty-array set -u in dogfood.sh.
+    # Static audit in test_dogfood_bash_array_guard.jl covers Linux CI; runtime check on macOS bash 3.2.
     @testset "bash 3.2 set -u unset DOGFOOD_APPROVAL_BY_REVIEW" begin
         bash32 = _bash32_executable()
         if bash32 !== nothing
@@ -1218,6 +1262,115 @@
         finally
             rm(repo; force = true, recursive = true)
             rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "DOGFOOD_ROOT" begin
+        @testset "DOGFOOD_ROOT reports protected-paths on scripts/dogfood.sh from external script" begin
+            repo, base_script = _repo_with_dogfood_pr_edit()
+            bindir = _install_fake_julia_bin()
+            out = mktempdir()
+            ext_parent = mktempdir()
+            external = joinpath(ext_parent, "dogfood-base.sh")
+            try
+                write(external, base_script)
+                chmod(external, 0o755)
+                proc, _stdout, stderr, _out, wt, meta = _run_dogfood(
+                    repo,
+                    bindir;
+                    output_dir = out,
+                    script_path = external,
+                    run_dir = ext_parent,
+                    extra_env = [
+                        "DOGFOOD_ROOT" => repo,
+                        "STUB_REVIEW_SCENARIO" => "protected_dogfood_worktree",
+                    ],
+                )
+                @test proc.exitcode == 1
+                human = read(joinpath(out, "human.log"), String)
+                @test occursin("scripts/dogfood.sh", human)
+                @test meta !== nothing
+                @test meta["root"] == repo
+                @test occursin("dogfood: root=$(repo)", stderr)
+                status = strip(git_read(repo, "status", "--porcelain"))
+                @test isempty(status)
+                @test wt == 1
+            finally
+                rm(repo; force = true, recursive = true)
+                rm(bindir; force = true, recursive = true)
+                rm(ext_parent; force = true, recursive = true)
+            end
+        end
+
+        @testset "CI layout without DOGFOOD_ROOT hides scripts/dogfood.sh from protected-paths" begin
+            repo, base_script = _repo_with_dogfood_pr_edit()
+            bindir = _install_fake_julia_bin()
+            out = mktempdir()
+            try
+                write(joinpath(repo, "scripts", "dogfood.sh"), base_script)
+                chmod(joinpath(repo, "scripts", "dogfood.sh"), 0o755)
+                proc, _stdout, _stderr, _out, _wt, _meta = _run_dogfood(
+                    repo,
+                    bindir;
+                    output_dir = out,
+                    extra_env = ["STUB_REVIEW_SCENARIO" => "protected_dogfood_worktree"],
+                )
+                human = read(joinpath(out, "human.log"), String)
+                @test_broken occursin("scripts/dogfood.sh", human)
+                @test proc.exitcode == 0
+            finally
+                rm(repo; force = true, recursive = true)
+                rm(bindir; force = true, recursive = true)
+            end
+        end
+
+        @testset "unset DOGFOOD_ROOT leaves meta without root field" begin
+            repo = _two_commit_repo()
+            bindir = _install_fake_julia_bin()
+            out = mktempdir()
+            try
+                proc, _stdout, stderr, _out, _wt, meta = _run_dogfood(
+                    repo,
+                    bindir;
+                    output_dir = out,
+                )
+                @test proc.exitcode == 0
+                @test meta !== nothing
+                @test !haskey(meta, "root")
+                @test !occursin("dogfood: root=", stderr)
+            finally
+                rm(repo; force = true, recursive = true)
+                rm(bindir; force = true, recursive = true)
+            end
+        end
+
+        @testset "invalid DOGFOOD_ROOT exits 2 before checks" begin
+            repo = _two_commit_repo()
+            bindir = _install_fake_julia_bin()
+            non_repo = mktempdir()
+            missing_dir = joinpath(mktempdir(), "dogfood-root-missing-subdir")
+            assert_log = joinpath(mktempdir(), "assert.log")
+            cases = String["relative/path", missing_dir, non_repo]
+            try
+                for val in cases
+                    proc, _stdout, stderr, _out, _wt, meta = _run_dogfood(
+                        repo,
+                        bindir;
+                        output_dir = mktempdir(),
+                        assert_log,
+                        extra_env = ["DOGFOOD_ROOT" => val],
+                    )
+                    @test proc.exitcode == 2
+                    @test occursin("DOGFOOD_ROOT", stderr)
+                    @test meta === nothing
+                    log = isfile(assert_log) ? read(assert_log, String) : ""
+                    @test !occursin("AgentRuleLint check", log)
+                end
+            finally
+                rm(repo; force = true, recursive = true)
+                rm(bindir; force = true, recursive = true)
+                rm(non_repo; force = true, recursive = true)
+            end
         end
     end
 

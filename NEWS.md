@@ -28,6 +28,15 @@ character literals as real expects. Parsed Julia sources use JuliaSyntax `Commen
 unparseable `.jl` files keep the conservative text scan. Findings may disappear only where they
 were false positives (not CI-breaking).
 
+### Dogfood `DOGFOOD_ROOT` ([#230](https://github.com/yamanori99/AgentRuleLint.jl/issues/230) part 1)
+
+`scripts/dogfood.sh` honours `DOGFOOD_ROOT` as the repository root to check (and the
+git worktree source) when set to an absolute path to an existing git work tree; unset
+leaves behaviour and output byte-identical to before. Invalid values exit **2** before
+checks. `meta.json` and stderr record the resolved root when `DOGFOOD_ROOT` is set.
+Linter worktrees and artifact output stay outside the checked tree (`mktemp -d` or
+caller-supplied paths).
+
 ### Dogfood `DOGFOOD_APPROVAL_BY_REVIEW` ([#70](https://github.com/yamanori99/AgentRuleLint.jl/issues/70) step 2)
 
 `scripts/dogfood.sh` honours `DOGFOOD_APPROVAL_BY_REVIEW=1` by passing
