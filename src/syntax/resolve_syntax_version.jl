@@ -1,14 +1,11 @@
 # Semver compat parsing uses Julia's stdlib Pkg/Versions.jl (same as Pkg.Versions.semver_spec).
 const _STDLIB_PKG_VERSIONS = joinpath(Sys.STDLIB, "Pkg", "src", "Versions.jl")
 
-# Child module so stdlib Versions.jl is not evaluated into AgentRuleLint (precompile-safe).
 module _PkgVersionsBridge
-    include(joinpath(Sys.STDLIB, "Pkg", "src", "Versions.jl"))
+    include("_pkg_versions_shim.jl")
 end
 
 function _stdlib_semver_spec(spec_str::AbstractString)
-    isfile(_STDLIB_PKG_VERSIONS) ||
-        throw(InternalError("stdlib Pkg Versions.jl missing: $_STDLIB_PKG_VERSIONS"))
     semver_spec = getfield(_PkgVersionsBridge.Versions, :semver_spec)
     return semver_spec(String(strip(spec_str)))
 end
