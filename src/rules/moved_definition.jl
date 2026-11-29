@@ -34,6 +34,12 @@ and `json` output only.
 
 Cross-file and in-file reappearances after deletion are reported. When the deleted
 definition was under a protected path (per `protected-paths` policy), the message says so.
+
+For rename pairs from diff name-status (`R`, `old_path` → `path`), a definition removed on the old path
+that reappears on the new path with the same name and fingerprint is treated as unchanged
+(not reported). Renames inside the pair (same fingerprint, different binding name) are still
+reported. Git copy events (`C`) do not get this suppression. When a rename record has no
+`old_path`, rename-pair suppression is skipped (fail-closed).
 """
 
 function moved_definition_explain_extra()
@@ -78,8 +84,8 @@ function _moved_definition_docs(policy::PolicyBundle)
     return intent, do_not, eff
 end
 
-function _defs_from_source(text::AbstractString, path::AbstractString)
-    tree = parse_source(text; filename = path)
+function _defs_from_source(text::AbstractString, path::AbstractString, syntax_version::VersionNumber)
+    tree = parse_source(text; filename = path, syntax_version = syntax_version)
     src = normalize_source(text)
     defs = collect_toplevel_definitions(tree, src)
     return defs, src
@@ -124,16 +130,91 @@ function _moved_definition_jl_paths(path_events::Vector{DiffPathEvent})
     return sort!(collect(out))
 end
 
+"""Git rename pairs from diff path events (`R` with non-empty `old_path`); copies are excluded."""
+function _moved_definition_git_rename_pairs(path_events::Vector{DiffPathEvent})
+    pairs = Tuple{String, String}[]
+    for ev in path_events
+        ev.status == 'R' || continue
+        isempty(ev.old_path) && continue
+        julia_source_path(ev.path) || continue
+        julia_source_path(ev.old_path) || continue
+        push!(pairs, (normalize_path(ev.old_path), normalize_path(ev.path)))
+    end
+    return pairs
+end
+
+function _moved_definition_rename_pair(
+        deleted_path::String,
+        added_path::String,
+        pairs::Vector{Tuple{String, String}},
+    )
+    for (old_p, new_p) in pairs
+        deleted_path == old_p && added_path == new_p && return (old_p, new_p)
+    end
+    return nothing
+end
+
+function _moved_definition_exact_rename_suppress_budgets(
+        removed_all::Vector{Tuple{String, ToplevelDefinition}},
+        added_all::Vector{Tuple{String, ToplevelDefinition, String}},
+        pairs::Vector{Tuple{String, String}},
+    )
+    budgets = Dict{Tuple{String, String, String, String}, Int}()
+    for (old_p, new_p) in pairs
+        buckets = Dict{Tuple{String, String}, Vector{Tuple{String, ToplevelDefinition}}}()
+        for (path, d) in removed_all
+            path == old_p || continue
+            key = (d.name, definition_fingerprint(d))
+            push!(get!(buckets, key, Tuple{String, ToplevelDefinition}[]), (path, d))
+        end
+        for (path, d, _) in added_all
+            path == new_p || continue
+            key = (d.name, definition_fingerprint(d))
+            list = get(buckets, key, nothing)
+            (list === nothing || isempty(list)) && continue
+            pop!(list)
+            bk = (old_p, new_p, key[1], key[2])
+            budgets[bk] = get(budgets, bk, 0) + 1
+        end
+    end
+    return budgets
+end
+
+function _moved_definition_try_exact_rename_suppress!(
+        budgets::Dict{Tuple{String, String, String, String}, Int},
+        deleted_path::String,
+        deleted_name::String,
+        deleted_fp::String,
+        added_path::String,
+        added_name::String,
+        added_fp::String,
+    )
+    deleted_name != added_name && return false
+    deleted_fp != added_fp && return false
+    bk = (deleted_path, added_path, deleted_name, deleted_fp)
+    budget = get(budgets, bk, 0)
+    budget < 1 && return false
+    budgets[bk] = budget - 1
+    return true
+end
+
 function _moved_definition_message(
         deleted_path::String,
         deleted_name::String,
         added_path::String,
         added_name::String,
         protected_deleted::Bool,
+        rename_pairs::Vector{Tuple{String, String}},
     )
     core =
         "definition `$deleted_name` removed from $deleted_path reappears as `$added_name` with the same normalized syntax tree"
-    deleted_path == added_path && deleted_name != added_name && (core *= " (same file, renamed)")
+    if deleted_path == added_path && deleted_name != added_name
+        core *= " (same file, renamed)"
+    elseif deleted_path != added_path &&
+            deleted_name != added_name &&
+            _moved_definition_rename_pair(deleted_path, added_path, rename_pairs) !== nothing
+        core *= " (renamed across $deleted_path → $added_path)"
+    end
     protected_deleted && (core *= " (deleted side was a protected path)")
     return core
 end
@@ -142,6 +223,7 @@ function enforce_moved_definitions(
         root::AbstractString,
         base::AbstractString,
         policy::PolicyBundle,
+        syntax_version::VersionNumber,
     )
     cfg = policy.moved_definition
     !cfg.active && return Violation[]
@@ -150,6 +232,7 @@ function enforce_moved_definitions(
 
     sha = git_resolve_commit_sha(root, base)
     path_events = git_diff_path_events(root, base)
+    rename_pairs = _moved_definition_git_rename_pairs(path_events)
     paths = _moved_definition_jl_paths(path_events)
 
     removed_all = Tuple{String, ToplevelDefinition}[]
@@ -160,8 +243,8 @@ function enforce_moved_definitions(
         base_text = git_tree_path_exists(root, sha, path) ? git_show_blob_at_commit(root, sha, path) : ""
         head_path = joinpath(root, path)
         head_text = isfile(head_path) ? read(head_path, String) : ""
-        base_defs, _ = _defs_from_source(base_text, path)
-        head_defs, head_src = _defs_from_source(head_text, path)
+        base_defs, _ = _defs_from_source(base_text, path, syntax_version)
+        head_defs, head_src = _defs_from_source(head_text, path, syntax_version)
         removed, added = _diff_definition_pools(base_defs, head_defs)
         for d in removed
             push!(removed_all, (path, d))
@@ -170,6 +253,9 @@ function enforce_moved_definitions(
             push!(added_all, (path, d, head_src))
         end
     end
+
+    suppress_budgets =
+        _moved_definition_exact_rename_suppress_budgets(removed_all, added_all, rename_pairs)
 
     removed_by_fp = Dict{String, Vector{Tuple{String, ToplevelDefinition}}}()
     for (path, d) in removed_all
@@ -184,11 +270,27 @@ function enforce_moved_definitions(
         cands = get(removed_by_fp, fp, nothing)
         cands === nothing && continue
         for (del_path, deleted) in cands
+            _moved_definition_try_exact_rename_suppress!(
+                suppress_budgets,
+                del_path,
+                deleted.name,
+                fp,
+                add_path,
+                added.name,
+                fp,
+            ) && continue
             key = (add_path, added.byte_start)
             key in reported && continue
             push!(reported, key)
             protected, _ = classify_protected_path(del_path, policy)
-            msg = _moved_definition_message(del_path, deleted.name, add_path, added.name, protected)
+            msg = _moved_definition_message(
+                del_path,
+                deleted.name,
+                add_path,
+                added.name,
+                protected,
+                rename_pairs,
+            )
             _push_builtin_violation!(
                 diags,
                 MOVED_DEFINITION_RULE,

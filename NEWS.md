@@ -4,12 +4,60 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### One cause, one violation **[CI-breaking]** ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+`expect-audit` no longer reports both placement/anchor findings and a redundant
+`unused expect` for the same expect line, and drops lower-priority placement-family
+messages when a more specific one already applies (e.g. multiline call over not
+anchored on the same comment). Project rules dedupe nested constant-fold spans so one
+folded forbidden literal yields one diagnostic (wider span kept).
+Violation counts and fingerprints drop for affected corpora; ceiling files may need
+updating before the 0.1.0 tag.
+
+### Windows: fail closed for repository inspection (**[CI-breaking]**)
+
+On Windows, `check`, `init`, `ratchet --write`, and `report` now exit **2** with
+an explicit unsupported-platform error instead of silently matching nothing on
+backslash paths. `explain`, `--help`, and `--version` still work. Full Windows
+support is tracked in [#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99).
+
+### test-integrity-skip-reason: opt-in syntax for skip/broken reasons (#35 step 1)
+
+Built-in rule `test-integrity-skip-reason` (default `allow`) requires machine-checkable
+reasons on `@test_skip`, `@test_broken`, and keyword `skip=` / `broken=` `@test` forms.
+See `docs/test-integrity-skip-reasons.md`. Default-off until a later ratchet; diff
+skip/broken counts are unchanged. Out of scope: open-issue checks and removed-assertion
+commit trailers.
+
+### UTF-8: `slice_line_codepoint_cols` end column
+
+Spans whose end column falls on a multi-byte codepoint no longer raise
+`StringIndexError` when building anchor text or excerpts. Fingerprint v1 is
+unchanged for anchors that already succeeded; violations that previously failed
+during fingerprint assignment now receive stable `v1:` fingerprints
+([#210](https://github.com/yamanori99/AgentRuleLint.jl/issues/210)).
+
+### Target parse syntax version from `[compat] julia` ([#57](https://github.com/yamanori99/AgentRuleLint.jl/issues/57))
+
+`check` parses Julia sources at the lowest `MAJOR.MINOR` admitted by the target
+repository root `Project.toml` `[compat] julia` (minimal parser aligned with Pkg compat
+forms; see `test_compat_julia_lower_bound_parity.jl`). Missing
+`Project.toml` or a `julia` entry uses the running Julia version. `--syntax-version MAJOR.MINOR`
+overrides. JSON headers add optional `syntax_version_source` (`compat`, `running`, or
+`cli`). Under `--diff`, compat is read from the working tree (changing `[compat] julia`
+changes the parse version). Subpackage `Project.toml` files are out of scope.
+
 ### Preset `moved-definition` (opt-in, `--diff`)
 
 Enable with `presets = ["moved-definition"]`. Under `--diff`, reports `function`,
 `const`, and `macro` definitions removed on the base side that reappear on the head
 side with the same alpha-renamed syntax tree when the name or path differs. Default
 level is `warn` when only the preset is set.
+
+Whole-file git renames (`R` with `old_path` → `path`) no longer report definitions
+that are unchanged on both sides of the pair (same binding name and fingerprint).
+Git copy events (`C`) are unchanged. Rename records without `old_path` skip
+pair matching (fail-closed).
 
 ```toml
 presets = ["moved-definition"]

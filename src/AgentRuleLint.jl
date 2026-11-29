@@ -8,12 +8,14 @@ using TOML
 using SHA
 export CheckResult, RuleSpec, Span, Violation, check
 export ConfigError, GitError, InternalError, ParseError
+export lowest_compat_julia_version, parse_syntax_version_cli, resolve_target_syntax_version
 
 const AGENTRULELINT_VERSION = pkgversion(@__MODULE__)
 const JULIASYNTAX_LOADED_VERSION_STRING = string(pkgversion(JuliaSyntax))
 
 include("enums.jl")
 include("types.jl")
+include("platform.jl")
 include("fingerprints.jl")
 include("path_glob.jl")
 include("syntax/SyntaxAdapter.jl")
@@ -76,6 +78,7 @@ threads or tasks: each invocation uses its own policy resolution and built-in
 rule registry (no shared mutable linter state).
 """
 function check(root::AbstractString; kwargs...)
+    require_supported_platform!()
     try
         return run_check(root; kwargs...)
     catch err
@@ -120,6 +123,7 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         :allow_paths => nothing,
         :write_ratchet => false,
         :exit_severity => nothing,
+        :syntax_version => nothing,
         :diagnostic_width => nothing,
     )
     i = 1
@@ -180,6 +184,19 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
             opts[:allow_paths] !== nothing &&
                 throw(ArgumentError("duplicate --allow-paths"))
             opts[:allow_paths] = parse_allow_paths_cli(a[(length("--allow-paths=") + 1):end])
+        elseif a == "--syntax-version"
+            opts[:syntax_version] !== nothing &&
+                throw(ArgumentError("duplicate --syntax-version"))
+            if i + 1 > length(rest) || startswith(rest[i + 1], "-")
+                throw(ArgumentError("--syntax-version requires MAJOR.MINOR (e.g. 1.11)"))
+            end
+            opts[:syntax_version] = rest[i + 1]
+            i += 2
+            continue
+        elseif startswith(a, "--syntax-version=")
+            opts[:syntax_version] !== nothing &&
+                throw(ArgumentError("duplicate --syntax-version"))
+            opts[:syntax_version] = a[(length("--syntax-version=") + 1):end]
         elseif a == "--diagnostic-width"
             opts[:diagnostic_width] !== nothing &&
                 throw(ArgumentError("duplicate --diagnostic-width"))
@@ -297,6 +314,8 @@ function _cli_check(positional::Vector{String}, opts)
         config_from = opts[:config_from],
         worktree_config = opts[:worktree_config],
     )
+    syntax_cli = opts[:syntax_version]
+    syntax_cli !== nothing && parse_syntax_version_cli(syntax_cli)
     result = check(
         root;
         paths = paths,
@@ -306,6 +325,7 @@ function _cli_check(positional::Vector{String}, opts)
         diff_base = _resolve_diff_kw(opts),
         allow_paths = opts[:allow_paths],
         exit_severity = opts[:exit_severity],
+        syntax_version_cli = syntax_cli,
     )
     fmt = _resolve_emit_format(result, opts)
     _emit(result, fmt, opts; root = root)
@@ -313,6 +333,7 @@ function _cli_check(positional::Vector{String}, opts)
 end
 
 function _cli_init(::Vector{String}, ::Dict)
+    require_supported_platform!()
     root = pwd()
     reject_legacy_config_file!(root)
     path = joinpath(root, CONFIG_FILENAME)
@@ -339,7 +360,7 @@ function _cli_report(positional::Vector{String}, ::Dict)
     d = first(matches)
     ap = joinpath(root, d.path)
     src = isfile(ap) ? normalize_source(read(ap, String)) : ""
-    print(format_report(fp, d, src))
+    print(format_report(fp, d, src, result))
     return 0
 end
 
@@ -424,6 +445,7 @@ function _print_cli_help(cmd::String)
               --output <path>             Write formatted output to <path>
               --exit-severity forbid|deny|warn
                                           Fail at this level or above (default warn; CLI overrides config)
+              --syntax-version MAJOR.MINOR  Julia syntax version for parsing (overrides target [compat] julia)
               --diagnostic-width N          Human output width (default 140 off TTY, else terminal width)
 
             Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.
@@ -450,6 +472,10 @@ function cli_main(args::AbstractVector{<:AbstractString})::Int
     argvec = String[string(a) for a in args]
     # agentrulelint-expect: silent-catch reason="CLI maps caught errors to fail-closed exit codes after Interrupt pass-through"
     try
+        if length(argvec) >= 1 && argvec[1] in ("--version", "-V")
+            println(string(AGENTRULELINT_VERSION))
+            return 0
+        end
         cmd = isempty(argvec) ? "check" : argvec[1]
         if cmd == "help" || cmd == "-h" || cmd == "--help"
             _print_cli_help("help")

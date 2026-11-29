@@ -79,10 +79,11 @@ end
 
 """Index of the last code unit of 1-based codepoint column `col` within `line`."""
 function codepoint_col_end_index(line::AbstractString, col::Int)
-    i = codepoint_col_start_index(line, col)
-    i >= lastindex(line) && return lastindex(line)
-    nxt = nextind(line, i)
-    return nxt > lastindex(line) ? lastindex(line) : nxt - 1
+    isempty(line) && return lastindex(line)
+    ec = min(max(col, 1), length(line))
+    ec >= length(line) && return lastindex(line)
+    i_after = codepoint_col_start_index(line, ec + 1)
+    return prevind(line, i_after)
 end
 
 """Inclusive slice of one line by `Span` columns (1-based codepoints, per `byte_to_col`)."""
@@ -92,8 +93,11 @@ function slice_line_codepoint_cols(line::AbstractString, start_col::Int, end_col
     isempty(line) && return ""
     ec = min(ec, length(line))
     i0 = codepoint_col_start_index(line, sc)
-    i1 = codepoint_col_end_index(line, ec)
-    return line[i0:i1]
+    if ec >= length(line)
+        return line[i0:end]
+    end
+    i_after = codepoint_col_start_index(line, ec + 1)
+    return line[i0:prevind(line, i_after)]
 end
 
 function slice_source(source::AbstractString, byte_start::Int, byte_end::Int)

@@ -24,6 +24,7 @@ function builtin_explain_extras(id::AbstractString)
     id == SCOPE_PATHS_RULE && return scope_paths_explain_extra()
     id == PROTECTED_PATHS_RULE && return protected_paths_explain_extra()
     id == TEST_INTEGRITY_RULE && return test_integrity_explain_extra()
+    id == TEST_INTEGRITY_SKIP_REASON_RULE && return test_integrity_skip_reason_explain_extra()
     return Dict{Symbol, String}()
 end
 

@@ -126,7 +126,7 @@ function scan_enum_symbol_source(
     )
     ARL = AgentRuleLint
     src = ARL.normalize_source(source)
-    tree = ARL.parse_source(src; filename = rel)
+    tree = ARL.parse_source(src; filename = rel, syntax_version = VERSION)
     violations = Tuple{String, Int, String, String}[]
     used = Set{Tuple{String, String}}()
     _walk_enum_symbols!(tree, 1, src, rel, names, allowlist, violations, used, false)
