@@ -2,27 +2,22 @@
 
 const _QUOTED_ARRAY_ALL = Regex(raw"\"\$\{([A-Za-z_][A-Za-z0-9_]*)\[@\]\}\"")
 const _UNQUOTED_ARRAY_ALL = Regex(raw"\$\{([A-Za-z_][A-Za-z0-9_]*)\[@\]\}")
-const _ARRAY_DEF_ONELINE = Regex(raw"^\s*([A-Za-z_][A-Za-z0-9_]*)\=\((.*)\)\s*$")
-const _ARRAY_DEF_OPEN = Regex(raw"^\s*([A-Za-z_][A-Za-z0-9_]*)\=\(\s*$")
-const _ARRAY_DEF_OPEN_INLINE = Regex(raw"^\s*([A-Za-z_][A-Za-z0-9_]*)\=\((.*)$")
-const _LENGTH_IF_ARITH =
-    Regex(raw"if\s*\(\(\s*\$\{#([A-Za-z_][A-Za-z0-9_]*)\[@\]\}\s*>\s*0\s*\)\)\s*;\s*then\b")
-const _LENGTH_IF_TEST =
-    Regex(raw"if\s*\[\[\s*\$\{#([A-Za-z_][A-Za-z0-9_]*)\[@\]\}\s*-gt\s+0\s*\]\]\s*;\s*then\b")
-const _LENGTH_DIE_GUARD =
-    Regex(raw"\[\[\s*\$\{#([A-Za-z_][A-Za-z0-9_]*)\[@\]\}\s*-gt\s+0\s*\]\]\s*\|\|")
+const _LITERAL_ARRAY_ASSIGN =
+    Regex(raw"^\s*(?:local\s+(?:-a\s+)?)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\((.*)\)\s*(?:#.*)?$")
+const _READ_ARRAY_ASSIGN = Regex(raw"read\s+(?:-(?:[^\s;|]+)\s+)*-a\s+([A-Za-z_][A-Za-z0-9_]*)\b")
+const _ARRAY_CLEAR_ASSIGN = Regex(raw"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\(\s*\)")
+const _IF_ARITH_LENGTH_GUARD =
+    Regex(raw"^\s*if\s*\(\(\s*\$\{#([A-Za-z_][A-Za-z0-9_]*)\[@\]\}\s*>\s*0\s*\)\)\s*;\s*then\s*$")
+const _IF_BRACKET_LENGTH_GUARD =
+    Regex(raw"^\s*if\s*\[\[\s*\$\{#([A-Za-z_][A-Za-z0-9_]*)\[@\]\}\s*-gt\s*0\s*\]\]\s*;\s*then\s*$")
+const _ASSERT_LENGTH_GT0 = Regex(
+    raw"\[\[\s*\$\{#([A-Za-z_][A-Za-z0-9_]*)\[@\]\}\s*-gt\s*0\s*\]\]\s*\|\|",
+)
 
-function _regex_escape(s::AbstractString)
-    return replace(s, r"([\[\]\\^$.*+?(){}|])" => s"\\\1")
-end
-
-"""Listed always-non-empty arrays: name => reason (condition verified from the script)."""
-function _dogfood_always_nonempty_array_specs()::Vector{Pair{String, String}}
-    return [
-        "ALLOWED_FORMATS" => "wire names for OutputFormat (single non-empty literal assignment)",
-        "OUTPUT_ARTIFACTS" => "artifact basenames under OUTPUT_DIR (single non-empty literal assignment)",
-    ]
-end
+const _DOGFOOD_ALWAYS_NON_EMPTY_CONSTANTS = Dict(
+    "ALLOWED_FORMATS" => "wire names from OutputFormat; assigned once as a non-empty literal",
+    "OUTPUT_ARTIFACTS" => "fixed dogfood output basenames; assigned once as a non-empty multiline literal",
+)
 
 struct DogfoodArrayExpansionRecord
     line::Int
@@ -32,282 +27,338 @@ struct DogfoodArrayExpansionRecord
     reason::String
 end
 
-function _is_length_not_wordspec(line::AbstractString, offset::Int)
+function _literal_array_nonempty(inner::AbstractString)
+    inner = strip(String(inner))
+    isempty(inner) && return false
+    parts = String.(split(inner))
+    return any(!isempty, parts)
+end
+
+"""Rule 1: exactly one literal non-empty assign; no clear, no read -a, no second assign."""
+function _dogfood_always_non_empty_constant_names(lines::Vector{SubString{String}})
+    assigns = Dict{String, Vector{Pair{Int, Bool}}}() # lineno, nonempty
+    reads = Set{String}()
+    clears = Set{String}()
+    lineno = 1
+    while lineno <= length(lines)
+        raw = lines[lineno]
+        line = String(raw)
+        stripped = strip(line)
+        if stripped == "" || startswith(stripped, "#")
+            lineno += 1
+            continue
+        end
+        for m in eachmatch(_READ_ARRAY_ASSIGN, line)
+            push!(reads, String(m.captures[1]))
+        end
+        if (m = match(_ARRAY_CLEAR_ASSIGN, line)) !== nothing
+            push!(clears, String(m.captures[1]))
+        end
+        if (m = match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\(", line)) !== nothing
+            name = String(m.captures[1])
+            if (sm = match(_LITERAL_ARRAY_ASSIGN, line)) !== nothing
+                nonempty = _literal_array_nonempty(String(sm.captures[2]))
+                push!(get!(assigns, name, Pair{Int, Bool}[]), lineno => nonempty)
+                lineno += 1
+                continue
+            end
+            body = IOBuffer()
+            end_ln = lineno
+            while end_ln <= length(lines)
+                chunk = String(lines[end_ln])
+                if end_ln == lineno
+                    after = match(r"^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*\((.*)$", chunk)
+                    after === nothing && break
+                    write(body, after.captures[1])
+                else
+                    write(body, '\n')
+                    write(body, chunk)
+                end
+                strip(chunk) != ")" && !endswith(strip(chunk), ")") && (end_ln += 1; continue)
+                break
+            end
+            nonempty = _literal_array_nonempty(String(take!(body)))
+            push!(get!(assigns, name, Pair{Int, Bool}[]), lineno => nonempty)
+            lineno = end_ln + 1
+            continue
+        end
+        lineno += 1
+    end
+    allowed = Set{String}()
+    config_errors = DogfoodArrayExpansionRecord[]
+    for name in keys(_DOGFOOD_ALWAYS_NON_EMPTY_CONSTANTS)
+        reason = _DOGFOOD_ALWAYS_NON_EMPTY_CONSTANTS[name]
+        entries = get(assigns, name, Pair{Int, Bool}[])
+        if length(entries) != 1
+            push!(
+                config_errors,
+                DogfoodArrayExpansionRecord(
+                    isempty(entries) ? 0 : first(entries).first,
+                    name,
+                    "$(name)=(...)",
+                    :violation,
+                    "always-non-empty constant rule ($(reason)): expected exactly one literal assign, found $(length(entries))",
+                ),
+            )
+            continue
+        end
+        lone = only(entries)
+        if !lone.second
+            push!(
+                config_errors,
+                DogfoodArrayExpansionRecord(
+                    lone.first,
+                    name,
+                    "$(name)=()",
+                    :violation,
+                    "always-non-empty constant rule ($(reason)): literal assign is empty",
+                ),
+            )
+            continue
+        end
+        if name in reads
+            push!(
+                config_errors,
+                DogfoodArrayExpansionRecord(
+                    lone.first,
+                    name,
+                    "$(name)=(...)",
+                    :violation,
+                    "always-non-empty constant rule ($(reason)): array is filled via read -a",
+                ),
+            )
+            continue
+        end
+        if name in clears
+            push!(
+                config_errors,
+                DogfoodArrayExpansionRecord(
+                    lone.first,
+                    name,
+                    "$(name)=()",
+                    :violation,
+                    "always-non-empty constant rule ($(reason)): array was cleared or reassigned to empty",
+                ),
+            )
+            continue
+        end
+        push!(allowed, name)
+    end
+    return allowed, config_errors
+end
+
+const _IF_GENERIC = Regex(raw"^\s*if\b")
+
+function _find_if_fi_regions(lines::Vector{SubString{String}})
+    regions = Dict{String, Vector{Tuple{Int, Int}}}()
+    stack = Tuple{String, Int, Bool}[] # var, if_line, length_guard?
+    for (lineno, raw) in enumerate(lines)
+        line = strip(String(raw))
+        if (m = match(_IF_ARITH_LENGTH_GUARD, line)) !== nothing ||
+                (m = match(_IF_BRACKET_LENGTH_GUARD, line)) !== nothing
+            var = String(m.captures[1])
+            push!(stack, (var, lineno, true))
+            continue
+        end
+        if match(_IF_GENERIC, line) !== nothing
+            push!(stack, ("", lineno, false))
+            continue
+        end
+        if match(r"^\s*fi\b", line) !== nothing
+            isempty(stack) && continue
+            var, start_ln, is_length = pop!(stack)
+            if is_length
+                push!(get!(regions, var, Tuple{Int, Int}[]), (start_ln + 1, lineno - 1))
+            end
+        end
+    end
+    return regions
+end
+
+function _length_assertion_guards(lines::Vector{SubString{String}})
+    guards = Dict{String, Set{Int}}()
+    for (lineno, raw) in enumerate(lines)
+        line = String(raw)
+        for m in eachmatch(_ASSERT_LENGTH_GT0, line)
+            var = String(m.captures[1])
+            push!(get!(guards, var, Set{Int}()), lineno)
+        end
+    end
+    return guards
+end
+
+function _var_reassigned_before(lines::Vector{SubString{String}}, var::String, from::Int, to::Int)
+    for lineno in from:min(to, length(lines))
+        line = String(lines[lineno])
+        stripped = strip(line)
+        startswith(stripped, "#") && continue
+        if occursin(Regex("\\b$var\\b\\s*="), line)
+            return true
+        end
+        for m in eachmatch(_READ_ARRAY_ASSIGN, line)
+            String(m.captures[1]) == var && return true
+        end
+    end
+    return false
+end
+
+function _in_length_guard_region(regions, var::String, lineno::Int)
+    for (start_ln, end_ln) in get(regions, var, Tuple{Int, Int}[])
+        start_ln <= lineno <= end_ln && return true
+    end
+    return false
+end
+
+function _length_assertion_covers(guards, lines, var::String, lineno::Int)
+    guard_lines = get(guards, var, Set{Int}())
+    for g in guard_lines
+        g >= lineno && continue
+        _var_reassigned_before(lines, var, g + 1, lineno) && continue
+        return true
+    end
+    return false
+end
+
+function _bash32_plus_guard_on_line(line::AbstractString, var::AbstractString)
+    return occursin("\${$var[@]+", line)
+end
+
+function _is_length_opcode(line::AbstractString, offset::Int)
     offset > 2 || return false
     return line[offset + 1] == '#'
 end
 
-function _bash32_guard_on_line(line::AbstractString, var::AbstractString)
-    return occursin("\${$var[@]+", line)
-end
-
-function _array_write_patterns(var::AbstractString)
-    e = _regex_escape(var)
-    return [
-        Regex(e * raw"\s*\+="),
-        Regex(e * raw"\[[^]]+\]\s*="),
-        Regex(raw"(?<![=#])\b" * e * raw"\s*="),
-        Regex(raw"\bread\b[^#;\n|&]*" * e),
-        Regex(raw"\bmapfile\b[^#;\n|&]*" * e),
-        Regex(raw"\bunset\b[^#;\n|&]*" * e),
-        Regex(raw"\bdeclare\b[^#;\n|&]*" * e),
-        Regex(raw"\blocal\b[^#;\n|&]*" * e),
-        Regex(raw"printf\s+-v\s+" * e),
-        Regex(raw"\beval\b[^#;\n|&]*" * e),
-    ]
-end
-
-function _literal_elements_nonempty(inner::AbstractString)
-    tokens = filter(!isempty, split(strip(String(inner))))
-    return !isempty(tokens)
-end
-
-"""Fail with message if `var` is not always non-empty per script shape."""
-function _count_array_def_starts(var::AbstractString, lines::Vector{SubString{String}})
-    n = 0
-    for raw in lines
-        line = strip(String(raw))
-        matched = false
-        for rx in (_ARRAY_DEF_ONELINE, _ARRAY_DEF_OPEN, _ARRAY_DEF_OPEN_INLINE)
-            m = match(rx, line)
-            if m !== nothing && String(m.captures[1]) == var
-                matched = true
-                break
-            end
-        end
-        matched && (n += 1)
-    end
-    return n
-end
-
-function _collect_array_def_literal(var::AbstractString, lines::Vector{SubString{String}})
-    parts = String[]
-    def_start = 0
-    for (lineno, raw) in enumerate(lines)
-        line = strip(String(raw))
-        if def_start == 0
-            m1 = match(_ARRAY_DEF_ONELINE, line)
-            if m1 !== nothing && String(m1.captures[1]) == var
-                return (lineno, lineno, String(m1.captures[2]))
-            end
-            m2 = match(_ARRAY_DEF_OPEN, line)
-            if m2 !== nothing && String(m2.captures[1]) == var
-                def_start = lineno
-                continue
-            end
-            m3 = match(_ARRAY_DEF_OPEN_INLINE, line)
-            if m3 !== nothing && String(m3.captures[1]) == var
-                def_start = lineno
-                inner = String(m3.captures[2])
-                if endswith(inner, ")")
-                    return (lineno, lineno, chop(inner, head = 0, tail = 1))
-                end
-                push!(parts, inner)
-                continue
-            end
-        else
-            if endswith(line, ")")
-                body = strip(chop(line, head = 0, tail = 1))
-                !isempty(body) && push!(parts, body)
-                return (def_start, lineno, join(parts, " "))
-            end
-            push!(parts, line)
-        end
-    end
-    return (0, 0, "")
-end
-
-function dogfood_verify_always_nonempty_array(script_text::AbstractString, var::AbstractString)
-    lines = split(script_text, '\n'; keepempty = false)
-    write_patterns = _array_write_patterns(var)
-    e = _regex_escape(var)
-    read_only = Regex(raw"\$\{#" * e * raw"\[@\]\}|\$\{" * e * raw"\[@\]\}")
-    def_count = _count_array_def_starts(var, lines)
-    def_count != 1 &&
-        return "scripts/dogfood.sh: expected exactly one $(var)=( definition, found $def_count"
-    def_start, def_end, def_inner = _collect_array_def_literal(var, lines)
-    def_start == 0 &&
-        return "scripts/dogfood.sh: expected exactly one $(var)=( definition, found 0"
-    for (lineno, raw) in enumerate(lines)
-        if def_start <= lineno <= def_end
-            continue
-        end
-        occursin(var, raw) || continue
-        line = strip(String(raw))
-        for pat in write_patterns
-            if occursin(pat, line)
-                return "scripts/dogfood.sh:$(lineno): array $(var) must have exactly one literal non-empty assignment (forbidden write): $(strip(raw))"
-            end
-        end
-        remainder = replace(strip(String(raw)), read_only => "")
-        if occursin(var, remainder)
-            return "scripts/dogfood.sh:$(lineno): every $(var) mention must be read-only expansion or the one definition line: $(strip(raw))"
-        end
-    end
-    if !_literal_elements_nonempty(def_inner)
-        return "scripts/dogfood.sh:$(def_start): $(var)=(...) must list at least one literal element"
-    end
-    return nothing
-end
-
-function _dogfood_always_nonempty_verified(script_text::AbstractString)
-    ok = Set{String}()
-    reasons = Dict{String, String}()
-    for spec in _dogfood_always_nonempty_array_specs()
-        var, reason = first(spec), last(spec)
-        err = dogfood_verify_always_nonempty_array(script_text, var)
-        if err === nothing
-            push!(ok, var)
-            reasons[var] = String(reason)
-        end
-    end
-    return ok, reasons
-end
-
-function _reassign_in_line(line::AbstractString, var::AbstractString)
-    stripped = strip(line)
-    e = _regex_escape(var)
-    occursin(Regex("^" * e * raw"\=\("), stripped) && return true
-    occursin(Regex(raw"\bread\s+-[^#;\n|&]*\s+-a\s+" * e * raw"\b"), line) && return true
-    occursin(Regex(raw"\blocal\s+-a\s+" * e * raw"\="), line) && return true
-    return false
-end
-
-"""Regions (inclusive line ranges) where `var` length is known >0 before expansion."""
-function _length_guarded_lines(script_text::AbstractString)
-    lines = split(script_text, '\n')
-    guarded = Dict{String, Set{Int}}()
-    # if/fi blocks for length tests
-    stack = Vector{Tuple{String, Int}}() # (var, if_lineno)
-    depth = 0
-    die_assert = Dict{String, Int}() # var => line after which expansions are safe until reassign
-    for (lineno, raw) in enumerate(lines)
-        line = String(raw)
-        if occursin(_LENGTH_IF_ARITH, line) || occursin(_LENGTH_IF_TEST, line)
-            for rx in (_LENGTH_IF_ARITH, _LENGTH_IF_TEST)
-                m = match(rx, line)
-                if m !== nothing
-                    push!(stack, (String(m.captures[1]), lineno))
-                    depth += 1
-                    break
-                end
-            end
-        elseif occursin(r"^\s*fi\s*(\s*#.*)?$", line)
-            if !isempty(stack)
-                var, if_ln = pop!(stack)
-                guarded_var = get!(guarded, var, Set{Int}())
-                for ln in (if_ln + 1):(lineno - 1)
-                    push!(guarded_var, ln)
-                end
-            end
-        end
-        for m in eachmatch(_LENGTH_DIE_GUARD, line)
-            var = String(m.captures[1])
-            die_assert[var] = lineno
-        end
-        for (var, assert_ln) in collect(pairs(die_assert))
-            _reassign_in_line(line, var) && delete!(die_assert, var)
-        end
-    end
-    for (var, assert_ln) in die_assert
-        guarded_var = get!(guarded, var, Set{Int}())
-        for (lineno, raw) in enumerate(lines)
-            lineno <= assert_ln && continue
-            _reassign_in_line(String(raw), var) && break
-            push!(guarded_var, lineno)
-        end
-    end
-    return guarded
-end
-
-function _expansion_allowed(
-        lineno::Int,
-        var::String,
-        always_ok::Set{String},
-        always_reasons::Dict{String, String},
-        length_guarded::Dict{String, Set{Int}},
-        line::AbstractString,
-    )
-    if _bash32_guard_on_line(line, var)
-        return :ok_guard, "same-line \${$var[@]+...} guard present"
-    end
-    if var in always_ok
-        return :always_nonempty, always_reasons[var]
-    end
-    lg = get(length_guarded, var, Set{Int}())
-    if lineno in lg
-        return :length_guard, "expansion inside length-guarded block for $var"
-    end
-    return :violation, "bare \${$var[@]} without bash 3.2 set -u guard"
-end
-
 function dogfood_shell_array_guard_audit(script_text::AbstractString)
-    always_ok, always_reasons = _dogfood_always_nonempty_verified(script_text)
-    nonempty_errors = String[]
-    for spec in _dogfood_always_nonempty_array_specs()
-        var = first(spec)
-        err = dogfood_verify_always_nonempty_array(script_text, var)
-        err !== nothing && push!(nonempty_errors, err)
-    end
-    length_guarded = _length_guarded_lines(script_text)
     lines = split(script_text, '\n')
+    const_names, config_errors = _dogfood_always_non_empty_constant_names(lines)
+    regions = _find_if_fi_regions(lines)
+    assertions = _length_assertion_guards(lines)
     records = DogfoodArrayExpansionRecord[]
+    append!(records, config_errors)
     for (lineno, raw) in enumerate(lines)
         stripped = strip(String(raw))
         (stripped == "" || startswith(stripped, "#")) && continue
         line = String(raw)
         for m in eachmatch(_QUOTED_ARRAY_ALL, line)
-            var = String(m.captures[1])
-            snippet = String(m.match)
-            status, reason = _expansion_allowed(
+            _push_expansion_record!(
+                records,
+                const_names,
+                regions,
+                assertions,
+                lines,
                 lineno,
-                var,
-                always_ok,
-                always_reasons,
-                length_guarded,
                 line,
+                String(m.captures[1]),
+                String(m.match),
+                true,
             )
-            if status == :violation
-                reason = "quoted \${$var[@]} without bash 3.2 set -u guard"
-            end
-            push!(records, DogfoodArrayExpansionRecord(lineno, var, snippet, status, reason))
         end
         for m in eachmatch(_UNQUOTED_ARRAY_ALL, line)
             offset = m.offset
-            _is_length_not_wordspec(line, offset) && continue
-            var = String(m.captures[1])
-            snippet = String(m.match)
-            status, reason = _expansion_allowed(
+            _is_length_opcode(line, offset) && continue
+            endpos = offset + lastindex(m.match) - 1
+            offset > 1 &&
+                line[offset - 1] == '"' &&
+                endpos < length(line) &&
+                line[endpos + 1] == '"' && continue
+            _push_expansion_record!(
+                records,
+                const_names,
+                regions,
+                assertions,
+                lines,
                 lineno,
-                var,
-                always_ok,
-                always_reasons,
-                length_guarded,
                 line,
+                String(m.captures[1]),
+                String(m.match),
+                false,
             )
-            push!(records, DogfoodArrayExpansionRecord(lineno, var, snippet, status, reason))
         end
     end
     violations = filter(r -> r.status == :violation, records)
-    if !isempty(nonempty_errors)
-        for msg in nonempty_errors
-            push!(
-                violations,
-                DogfoodArrayExpansionRecord(
-                    0,
-                    "",
-                    "",
-                    :violation,
-                    msg,
-                ),
-            )
-        end
-    end
     return violations, records
+end
+
+function _push_expansion_record!(
+        records,
+        const_names,
+        regions,
+        assertions,
+        lines,
+        lineno,
+        line,
+        var,
+        snippet,
+        quoted,
+    )
+    if _bash32_plus_guard_on_line(line, var)
+        reason = quoted ?
+            "explicit \${$var[@]+\"\\\${$var[@]}\"} guard" :
+            "explicit \${$var[@]+...} guard"
+        push!(records, DogfoodArrayExpansionRecord(lineno, var, snippet, :ok_guard, reason))
+        return
+    end
+    if var in const_names
+        push!(
+            records,
+            DogfoodArrayExpansionRecord(
+                lineno,
+                var,
+                snippet,
+                :non_empty_constant,
+                "always-non-empty literal array $(var)",
+            ),
+        )
+        return
+    end
+    if _in_length_guard_region(regions, var, lineno)
+        push!(
+            records,
+            DogfoodArrayExpansionRecord(
+                lineno,
+                var,
+                snippet,
+                :length_guard,
+                "inside if ((\${#$var[@]} > 0)) or if [[ \${#$var[@]} -gt 0 ]] body",
+            ),
+        )
+        return
+    end
+    if _length_assertion_covers(assertions, lines, var, lineno)
+        push!(
+            records,
+            DogfoodArrayExpansionRecord(
+                lineno,
+                var,
+                snippet,
+                :length_guard,
+                "after [[ \${#$var[@]} -gt 0 ]] fail-closed assertion",
+            ),
+        )
+        return
+    end
+    kind = quoted ? "quoted" : "bare"
+    return push!(
+        records,
+        DogfoodArrayExpansionRecord(
+            lineno,
+            var,
+            snippet,
+            :violation,
+            "$kind \${$var[@]} without bash 3.2 set -u guard",
+        ),
+    )
 end
 
 function dogfood_shell_array_guard_violations(script_path::AbstractString)
     text = read(script_path, String)
     viol, _ = dogfood_shell_array_guard_audit(text)
     return viol
+end
+
+"""Which arrays satisfy rule 1 on this script text (for tests and PR reporting)."""
+function dogfood_always_non_empty_constant_audit(script_text::AbstractString)
+    lines = split(script_text, '\n')
+    names, errs = _dogfood_always_non_empty_constant_names(lines)
+    return sort(collect(names)), errs
 end
