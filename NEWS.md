@@ -4,6 +4,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### JSON header: `syntax_version` and correct `parser` identity
+
+`check --format=json` and `agentrulelint report` header records include `syntax_version`
+(`MAJOR.MINOR` passed to JuliaSyntax `parseall` for the run). The `parser` field now reports
+loaded JuliaSyntax (`JuliaSyntax@<version>+<git-tree-sha1 prefix>`) instead of the running
+Julia version.
+
 ### `protected-paths` diff excerpts anchor on changed lines
 
 With `--diff`, each `protected-paths` finding on a head-side file now spans

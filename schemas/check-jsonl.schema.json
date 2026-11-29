@@ -132,11 +132,17 @@
           "type": "string"
         },
         "parser": {
-          "description": "Unstable in 0.1.0.",
+          "description": "Loaded JuliaSyntax identity: JuliaSyntax@<package version>+<git-tree-sha1 prefix or unknown>. Identifies the parser package on disk, not the running Julia (see julia_version).",
+          "pattern": "^JuliaSyntax@[^+]+\\+(?:[0-9a-f]{12}|unknown)$",
           "type": "string"
         },
         "position_encoding": {
           "const": "utf8-codepoint-1based",
+          "type": "string"
+        },
+        "syntax_version": {
+          "description": "Julia language version string passed to JuliaSyntax parseall for this check run (MAJOR.MINOR). One value per run until per-file versioning (#57).",
+          "pattern": "^[0-9]+\\.[0-9]+$",
           "type": "string"
         },
         "type": {
@@ -154,6 +160,7 @@
         "julia_version",
         "parser",
         "position_encoding",
+        "syntax_version",
         "type",
         "version"
       ],

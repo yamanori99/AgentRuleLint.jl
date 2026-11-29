@@ -261,12 +261,17 @@ function _validate_jsonl!(text::AbstractString, validator::Schema)
     return nothing
 end
 
-function _collect_jsonl_outputs()
+function _collect_jsonl_golden_texts()
     outs = String[]
     for sub in ("", "no_config", "minimal_config")
         dir = sub == "" ? OUTPUT_GOLDEN_DIR : joinpath(OUTPUT_GOLDEN_DIR, sub)
         push!(outs, read(joinpath(dir, "check_json.txt"), String))
     end
+    return outs
+end
+
+function _collect_jsonl_live_outputs()
+    outs = String[]
     res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus")])
     push!(outs, AgentRuleLint.format_json(res))
     res_git = AgentRuleLint.check(
@@ -276,6 +281,10 @@ function _collect_jsonl_outputs()
     )
     push!(outs, AgentRuleLint.format_json(res_git))
     return outs
+end
+
+function _collect_jsonl_outputs()
+    return vcat(_collect_jsonl_golden_texts(), _collect_jsonl_live_outputs())
 end
 
 function _property_paths_from_defs(defs::Dict{String, Any}, prefix::String = "")
@@ -347,7 +356,7 @@ end
     validator = _line_validator_schema(full)
 
     @testset "corpus JSONL validates against schema" begin
-        for text in _collect_jsonl_outputs()
+        for text in _collect_jsonl_live_outputs()
             _validate_jsonl!(text, validator)
         end
     end
