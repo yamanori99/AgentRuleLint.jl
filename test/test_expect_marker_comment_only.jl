@@ -88,7 +88,7 @@ end
             catch e
                 err = e
             end
-            @test err isa AgentRuleLint.ParseError
+            @test err isa AgentRuleLint.SourceError
         finally
             rm(root; recursive = true, force = true)
         end

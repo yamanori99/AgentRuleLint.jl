@@ -73,7 +73,7 @@ function detect_malformed_agentrulelint(source::AbstractString)
     tree = try
         parse_source(src)
     catch err
-        err isa ParseError || rethrow()
+        err isa SourceError || rethrow()
         return detect_malformed_agentrulelint_text(src)
     end
     return detect_malformed_agentrulelint(src, tree)

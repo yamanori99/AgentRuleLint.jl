@@ -87,7 +87,7 @@ function build_file_context(
         try
             tree = parse_source(parsed.normalized; filename = parsed.path, syntax_version = syntax_version)
         catch err
-            err isa ParseError || rethrow()
+            err isa SourceError || rethrow()
             parse_error = err
         end
     end
