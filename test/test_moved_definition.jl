@@ -1087,13 +1087,7 @@
                 b_txt = read(joinpath(dir, "src", "b.jl"), String)
                 write(
                     joinpath(dir, "src", "b.jl"),
-                    b_txt *
-                    """
-
-                    function grafted_fn(p)
-                        return p + 3
-                    end
-                    """,
+                    b_txt * "\n\nfunction grafted_fn(p)\n    return p + 3\nend\n",
                 )
                 git_commit_all!(dir, "graft")
                 hits = _moved_diff_hits!(dir)
@@ -1118,9 +1112,11 @@
         end
 
         @testset "rename event without old_path is fail-closed" begin
-            pairs = AgentRuleLint._moved_definition_git_rename_pairs([
-                AgentRuleLint.DiffPathEvent('R', "src/b.jl", ""),
-            ])
+            pairs = AgentRuleLint._moved_definition_git_rename_pairs(
+                [
+                    AgentRuleLint.DiffPathEvent('R', "src/b.jl", ""),
+                ],
+            )
             @test isempty(pairs)
         end
 

@@ -50,13 +50,7 @@ function main()
             b_txt = read(joinpath(dir, "src", "b.jl"), String)
             write(
                 joinpath(dir, "src", "b.jl"),
-                b_txt *
-                """
-
-                function grafted_fn(p)
-                    return p + 3
-                end
-                """,
+                b_txt * "\n\nfunction grafted_fn(p)\n    return p + 3\nend\n",
             )
             run_git_cmd(dir, "add", "-A"; cwd = dir)
             run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "head"; cwd = dir)

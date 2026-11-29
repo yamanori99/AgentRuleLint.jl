@@ -211,8 +211,8 @@ function _moved_definition_message(
     if deleted_path == added_path && deleted_name != added_name
         core *= " (same file, renamed)"
     elseif deleted_path != added_path &&
-           deleted_name != added_name &&
-           _moved_definition_rename_pair(deleted_path, added_path, rename_pairs) !== nothing
+            deleted_name != added_name &&
+            _moved_definition_rename_pair(deleted_path, added_path, rename_pairs) !== nothing
         core *= " (renamed across $deleted_path → $added_path)"
     end
     protected_deleted && (core *= " (deleted side was a protected path)")
