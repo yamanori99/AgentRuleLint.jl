@@ -201,7 +201,7 @@ details)
 │     >     return try
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-┌ Error: [AgentRuleLint] test-integrity [deny] (20 violations, ceiling 0)
+┌ Error: [AgentRuleLint] test-integrity [deny] (21 violations, ceiling 0)
 │   intent: Keep tests from being hollowed out or silently disabled.
 │   do_not: Replace assertions with trivially true forms, broaden throws, skip
 │           without reason, or drop covered tests.
@@ -269,9 +269,7 @@ details)
 │   test/corpus/test_integrity_vacuous_exact.jl:24:1-24:23
 │     @test condition is trivially true after constant folding
 │     > @test arr[1] === arr[1]
-│   test/corpus/test_integrity_vacuous_exact.jl:27:1-27:23
-│     @test condition is trivially true after constant folding
-│     > @test arr[i] === arr[i]
+│ ... (+1 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain test-integrity` for details)
 
 ┌ Warning: [AgentRuleLint] unsafe-boundary [warn] (18 violations, ceiling 0)
@@ -356,4 +354,4 @@ details)
 │                      ^^^^
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 91 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)
+Summary: 92 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)
