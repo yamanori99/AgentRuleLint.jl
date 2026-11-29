@@ -64,12 +64,10 @@
             write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
             write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
             git_commit_all!(dir, "base")
+            expect_hdr = string("# ", "agentrulelint-expect", ": test-integrity reason=\"known platform flake\"")
             write(
                 joinpath(dir, "test", "case.jl"),
-                """
-                # agentrulelint-expect: test-integrity reason=\"known platform flake\"
-                @test_skip false
-                """,
+                string(expect_hdr, "\n@test_skip false\n"),
             )
             git_commit_all!(dir, "skip")
             res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
