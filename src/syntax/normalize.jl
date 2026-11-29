@@ -92,11 +92,8 @@ function slice_line_codepoint_cols(line::AbstractString, start_col::Int, end_col
     isempty(line) && return ""
     ec = min(ec, length(line))
     i0 = codepoint_col_start_index(line, sc)
-    if ec >= length(line)
-        return line[i0:end]
-    end
-    i_after = codepoint_col_start_index(line, ec + 1)
-    return line[i0:prevind(line, i_after)]
+    i1 = codepoint_col_end_index(line, ec)
+    return line[i0:i1]
 end
 
 function slice_source(source::AbstractString, byte_start::Int, byte_end::Int)

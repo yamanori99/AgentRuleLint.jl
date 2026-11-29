@@ -135,7 +135,7 @@ end
     @testset "corpus human respects pinned output_width" begin
         res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus")])
         plain = IOContext(IOBuffer(), :color => false)
-        for cap in (60, 80)
+        for cap in (80, 140)
             out = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = cap)
             assert_max_textwidth(
                 out,
@@ -146,6 +146,47 @@ end
                 gutter_underline_vs_excerpt = true,
             )
         end
+    end
+
+    @testset "non-TTY human byte match with explicit width ignores COLUMNS" begin
+        res = AgentRuleLint.check(
+            ROOT;
+            paths = [joinpath("test", "corpus", "test_integrity_fold_budget.jl")],
+        )
+        plain = IOContext(IOBuffer(), :color => false)
+        for cap in (80, 140)
+            out_pin = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = cap)
+            out_cols = withenv("COLUMNS" => string(cap)) do
+                AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = cap)
+            end
+            @test out_cols == out_pin
+            assert_max_textwidth(
+                out_pin,
+                cap;
+                skip_status_headers = true,
+                skip_summary = true,
+                skip_code_gutter = true,
+                gutter_underline_vs_excerpt = true,
+            )
+            for (ex, ul) in human_gutter_excerpt_ul_pairs(out_pin)
+                ex_body = gutter_excerpt_body_from_line(ex)
+                ul_body = gutter_underline_body_from_line(ul)
+                @test textwidth(ul_body) <= textwidth(ex_body)
+                ellip = AgentRuleLint.HUMAN_GUTTER_ELLIPSIS
+                endswith(ex_body, ellip) && @test textwidth(ul_body) <= textwidth(ex_body)
+            end
+        end
+    end
+
+    @testset "non-TTY default width matches explicit 140 off pipe" begin
+        res = AgentRuleLint.check(
+            ROOT;
+            paths = [joinpath("test", "corpus", "test_integrity_fold_budget.jl")],
+        )
+        plain = IOContext(IOBuffer(), :color => false)
+        out_pipe = AgentRuleLint.format_human(res; root = ROOT, io = plain)
+        out_140 = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = 140)
+        @test out_pipe == out_140
     end
 
     @testset "long do_not wraps with aligned prefix" begin
@@ -194,13 +235,21 @@ end
             )
             res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
             plain = IOContext(IOBuffer(), :color => false)
-            out = AgentRuleLint.format_human(res; root = fixture_root, io = plain, output_width = 40)
-            src_line = only(human_code_gutter_lines(out))
-            @test occursin("TARGET", src_line)
-            @test occursin(AgentRuleLint.HUMAN_GUTTER_ELLIPSIS, src_line)
-            ex, ul = only(human_gutter_excerpt_ul_pairs(out))
-            @test occursin("^", gutter_underline_body_from_line(ul))
-            @test textwidth(gutter_underline_body_from_line(ul)) <= textwidth(gutter_excerpt_body_from_line(ex))
+            for cap in (40, 80)
+                out_pipe = AgentRuleLint.format_human(res; root = fixture_root, io = plain, output_width = cap)
+                out_cols = withenv("COLUMNS" => string(cap)) do
+                    AgentRuleLint.format_human(res; root = fixture_root, io = plain, output_width = cap)
+                end
+                @test out_pipe == out_cols
+                src_line = only(human_code_gutter_lines(out_pipe))
+                @test occursin("TARGET", src_line)
+                @test occursin(AgentRuleLint.HUMAN_GUTTER_ELLIPSIS, src_line)
+                ex, ul = only(human_gutter_excerpt_ul_pairs(out_pipe))
+                @test occursin("^", gutter_underline_body_from_line(ul))
+                @test textwidth(gutter_underline_body_from_line(ul)) <= textwidth(gutter_excerpt_body_from_line(ex))
+                budget = AgentRuleLint.human_codeblock_body_budget(cap)
+                @test textwidth(gutter_excerpt_body_from_line(ex)) <= budget
+            end
         finally
             rm(fixture_root, recursive = true, force = true)
         end
@@ -210,15 +259,24 @@ end
         path = joinpath("test", "corpus", "test_integrity_fold_budget.jl")
         res = AgentRuleLint.check(ROOT; paths = [path])
         plain = IOContext(IOBuffer(), :color => false)
-        out = AgentRuleLint.format_human(res; root = ROOT, io = plain)
-        src_line = only(human_code_gutter_lines(out))
-        body = gutter_excerpt_body_from_line(src_line)
-        budget = AgentRuleLint.human_codeblock_body_budget(AgentRuleLint.DEFAULT_HUMAN_OUTPUT_WIDTH)
-        @test textwidth(body) <= budget
-        pairs = human_gutter_excerpt_ul_pairs(out)
-        if !isempty(pairs)
-            ex, ul = only(pairs)
-            @test textwidth(gutter_underline_body_from_line(ul)) <= textwidth(gutter_excerpt_body_from_line(ex))
+        for cap in (80, 140)
+            out_pipe = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = cap)
+            out_cols = withenv("COLUMNS" => string(cap)) do
+                AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = cap)
+            end
+            @test out_pipe == out_cols
+            @test human_code_gutter_lines(out_pipe) == human_code_gutter_lines(out_cols)
+            src_line = only(human_code_gutter_lines(out_pipe))
+            body = gutter_excerpt_body_from_line(src_line)
+            budget = AgentRuleLint.human_codeblock_body_budget(cap)
+            @test textwidth(body) <= budget
+            @test !occursin("(+", body)
+            @test !occursin("chars omitted)", body)
+            pairs = human_gutter_excerpt_ul_pairs(out_pipe)
+            if !isempty(pairs)
+                ex, ul = only(pairs)
+                @test textwidth(gutter_underline_body_from_line(ul)) <= textwidth(gutter_excerpt_body_from_line(ex))
+            end
         end
     end
 

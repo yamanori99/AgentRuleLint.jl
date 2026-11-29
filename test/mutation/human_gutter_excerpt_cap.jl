@@ -72,3 +72,39 @@ run_source_mutation(;
         return mutation_verify_script(root, script; dir = root)
     end,
 )
+
+run_source_mutation(;
+    name = "human gutter excerpt budget uncapped",
+    rel_path = "src/format/common.jl",
+    needle = "    budget = human_codeblock_body_budget(width)",
+    replacement = "    budget = typemax(Int)",
+    verify = root -> begin
+        script = """
+        using AgentRuleLint, Base.Unicode
+        root = normpath(joinpath(dirname(pathof(AgentRuleLint)), ".."))
+        function human_excerpt_lines(text)
+            cp = AgentRuleLint.HUMAN_CODE_PREFIX
+            return [
+                AgentRuleLint.strip_ansi(l) for l in split(text, '\\n'; keepempty = false) if
+                startswith(AgentRuleLint.strip_ansi(l), cp)
+            ]
+        end
+        function excerpt_body(line)
+            _, body = split(line, "> "; limit = 2)
+            return rstrip(body)
+        end
+        path = joinpath("test", "corpus", "test_integrity_fold_budget.jl")
+        res = AgentRuleLint.check(root; paths = [path])
+        io = IOContext(IOBuffer(), :color => false)
+        cap = 80
+        out = AgentRuleLint.format_human(res; root = root, io = io, output_width = cap)
+        budget = AgentRuleLint.human_codeblock_body_budget(cap)
+        for line in human_excerpt_lines(out)
+            body = excerpt_body(line)
+            textwidth(body) > budget && exit($_DETECT)
+        end
+        exit(0)
+        """
+        return mutation_verify_script(root, script; dir = root)
+    end,
+)

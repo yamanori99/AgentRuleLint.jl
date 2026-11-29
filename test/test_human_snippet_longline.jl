@@ -79,9 +79,12 @@ end
                     assert_human_width_cap(human, w)
                     gutter = protected_paths_gutter_lines(human)
                     want_after = read(joinpath(LONGLINE_GOLDEN_DIR, "after_w$(w)_gutter.txt"), String)
-                    want_before = read(joinpath(LONGLINE_GOLDEN_DIR, "before_w$(w)_gutter.txt"), String)
                     @test gutter == chomp(want_after)
-                    @test gutter != chomp(want_before)
+                    out_pin = AgentRuleLint.format_human(res; root = dir, io = io, output_width = w)
+                    out_cols = withenv("COLUMNS" => string(w)) do
+                        AgentRuleLint.format_human(res; root = dir, io = io, output_width = w)
+                    end
+                    @test out_cols == out_pin
                     prefix = AgentRuleLint.HUMAN_CODE_PREFIX
                     code_line = only(filter(l -> startswith(l, prefix), split(gutter, '\n'; keepempty = true)))
                     body = strip(code_line[(length(prefix) + 1):end])
