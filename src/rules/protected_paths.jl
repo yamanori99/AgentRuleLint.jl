@@ -485,13 +485,13 @@ Declared `paths = [{ glob = "...", reason = "..." }]` under `[rules.protected-pa
 project-rule path-glob syntax; the reason appears in the message. An optional `on` array
 restricts which change types each entry reports (`added`, `modified`, `deleted`, `renamed`,
 `copied`); omit `on` to report every change type as today. Auto-protected paths ignore `on`.
+Copy events differ from renames: a copy leaves the source in place, so only-destination match
+is `added`, both match is `copied` on the destination only, and only-source match is silent.
 
 Opt-in preset `agent-instructions` (`presets = ["agent-instructions"]`) adds globs for
 agent instruction files (`AGENTS.md`, `CLAUDE.md`, `.agents/**`, `.cursor/**`, and related
 paths). It does not remove auto-protected or configured paths; a path listed in both
 configured `paths` and the preset is reported once.
-Copy events differ from renames: a copy leaves the source in place, so only-destination match
-is `added`, both match is `copied` on the destination only, and only-source match is silent.
 
 Missing or unparsable TOML on either side of a compared change fails closed (exit 2).
 
