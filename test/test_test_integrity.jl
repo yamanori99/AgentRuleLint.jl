@@ -17,16 +17,17 @@
         trivial = ti_hits(rel("test_integrity_trivial_true.jl"))
         @test any(d -> occursin("trivially true", d.message), trivial)
         @test length(trivial) >= 2
+        @test all(d -> d.level == AgentRuleLint.Level.FORBID, trivial)
 
         valid = ti_hits(rel("test_integrity_valid.jl"))
         @test isempty(valid)
 
         evasion = ti_hits(rel("test_integrity_const_fold.jl"))
         @test any(d -> occursin("trivially true", d.message), evasion)
+        @test all(d -> d.level == AgentRuleLint.Level.FORBID, filter(d -> occursin("trivially true", d.message), evasion))
 
         broad = ti_hits(rel("test_integrity_broad_throws.jl"))
-        @test length(broad) >= 2
-        @test all(d -> occursin("overly broad", d.message), broad)
+        @test isempty(broad)
     end
 
     @testset "explain uses policy registry only" begin
@@ -73,11 +74,34 @@
         end
     end
 
-    @testset "diff: atol loosening" begin
+    @testset "diff: atol loosening (heuristic off at deny)" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "approx.jl"), "isapprox(1.0, 2.0; atol=1e-12)\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "test", "approx.jl"), "isapprox(1.0, 2.0; atol=1e-3)\n")
+            git_commit_all!(dir, "loose")
+            cd(dir) do
+                res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                hits = filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
+                @test !any(d -> occursin("tolerance loosened", d.message), hits)
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff: atol loosening when heuristic opted in (rule forbid)" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(
+                joinpath(dir, ".AgentRuleLint.jl.toml"),
+                replace(cfg, r"\[rules\.test-integrity\]\s*\nlevel = \"deny\"" => "[rules.test-integrity]\nlevel = \"forbid\""),
+            )
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "approx.jl"), "isapprox(1.0, 2.0; atol=1e-12)\n")
             git_commit_all!(dir, "base")

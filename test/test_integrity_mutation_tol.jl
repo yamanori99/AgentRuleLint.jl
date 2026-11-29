@@ -9,7 +9,12 @@ AgentRuleLint.git_run_scope() do
     dir = abspath(mktempdir())
     try
         init_git_repo!(dir)
-        write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+        tol_cfg = replace(
+            cfg,
+            r"\[rules\.test-integrity\]\nlevel = \"deny\"" =>
+                "[rules.test-integrity]\nlevel = \"forbid\"",
+        )
+        write(joinpath(dir, ".AgentRuleLint.jl.toml"), tol_cfg)
         mkpath(joinpath(dir, "test"))
         write(joinpath(dir, "test", "approx.jl"), "isapprox(1.0, 2.0; atol=1.0e-12)\n")
         run_git_cmd(dir, "add", "-A"; cwd = dir)

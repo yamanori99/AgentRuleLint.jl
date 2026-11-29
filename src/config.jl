@@ -455,6 +455,9 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     if get(rules, SCOPE_PATHS_RULE, nothing) === nothing
         rules[SCOPE_PATHS_RULE] = rule_def_to_spec(SCOPE_PATHS_RULE_DEF)
     end
+    if get(rules, TEST_INTEGRITY_RULE, nothing) === nothing
+        rules[TEST_INTEGRITY_RULE] = rule_def_to_spec(TEST_INTEGRITY_RULE_DEF)
+    end
     return nothing
 end
 

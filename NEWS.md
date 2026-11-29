@@ -4,6 +4,25 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### **[CI-breaking]** test-integrity: per-detection default levels
+
+Built-in `test-integrity` findings now use row-specific default levels
+(`TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL` in `test_integrity.jl`, mirrored in
+`docs/test-integrity-classification.md`):
+
+- `forbid`: trivial `@test` fold; `exit(...)` in the driver; deleted
+  `test/runtests.jl` in diff.
+- `deny`: `@test_skip` / `@test_broken` count increase; runtests
+  `include` / `@testset` removal; deleted test file still referenced from base
+  runtests.
+- `off` (not reported at rule `deny`): broad `@test_throws`; `isapprox`/`≈`
+  tolerance loosened (opt-in when the rule level is `forbid` until a preset
+  exists).
+
+Config that omits `[rules.test-integrity]` still enables the rule at `deny`.
+Rule `level = "warn"` cannot downgrade `forbid` rows. `analysis-incomplete` for
+fold budget stays `forbid`.
+
 ### test-integrity: head-reachable diff matching for driver refactors
 
 Diff mode no longer reports `removed from test/runtests.jl` when head still

@@ -101,8 +101,8 @@ function _ti_class_collect_rule_diag_templates(src_path::AbstractString)
             callee = _ti_class_call_callee(node, src, pos)
             if callee == "_push_test_integrity!" || callee == "_push_deleted_test_file!"
                 args = _ti_class_call_positional_args(node, pos)
-                if length(args) >= 7
-                    msg_node, msg_pos = args[7]
+                if length(args) >= 8
+                    msg_node, msg_pos = args[8]
                     if string(_TI_CLASS_ARL.syntax_kind(msg_node)) != "::"
                         tpl = _ti_class_msg_template_from_arg(msg_node, src, msg_pos)
                         tpl === nothing &&
@@ -152,6 +152,46 @@ function _ti_class_parse_detections_table(doc_path::AbstractString)
     text = read(doc_path, String)
     raw_rows = _ti_class_parse_markdown_table_section(text, "## Detections")
     return [_ti_class_strip_detection_backticks(r) for r in raw_rows]
+end
+
+function _ti_class_parse_detections_table_rows(doc_path::AbstractString)
+    text = read(doc_path, String)
+    lines = split(text, '\n'; keepempty = true)
+    start = findfirst(l -> strip(l) == "## Detections", lines)
+    start === nothing && error("missing doc section: ## Detections")
+    default_col = 0
+    rows = Tuple{String, String}[]
+    i = start + 1
+    while i <= length(lines)
+        line = lines[i]
+        startswith(strip(line), "## ") && break
+        if startswith(strip(line), "| ") && !occursin(r"^\|\s*---", strip(line))
+            cells = [strip(c) for c in split(strip(line), '|'; keepempty = false)]
+            if cells[1] == "Detection (message)"
+                default_col = findfirst(==("Default"), cells)
+                default_col === nothing &&
+                    error("Detections table missing Default column header")
+                default_col = default_col - 1
+            elseif default_col > 0 && length(cells) >= default_col
+                det = _ti_class_strip_detection_backticks(cells[1])
+                def = replace(strip(cells[default_col]), '`' => "")
+                push!(rows, (det, def))
+            end
+        end
+        i += 1
+    end
+    isempty(rows) && error("Detections table has no data rows")
+    return rows
+end
+
+function _ti_class_expected_default_for_row(row_label::AbstractString)
+    for (det, label) in _TI_CLASS_ARL.TEST_INTEGRITY_DETECTION_DOC_LABELS
+        _ti_class_row_matches_label(row_label, label) || continue
+        return _TI_CLASS_ARL.test_integrity_detection_default_level_wire(det)
+    end
+    row_label == "Constant-fold budget exceeded while checking `@test` (rule `analysis-incomplete`)" &&
+        return "forbid"
+    return nothing
 end
 
 function _ti_class_row_matches_label(row::AbstractString, label::AbstractString)
@@ -267,6 +307,17 @@ function _ti_class_run_checks(root::AbstractString)
         src = read(joinpath(root, file), String)
         name in _ti_class_extract_testset_names(src) ||
             error("doc testset $(repr(name)) not found in $file")
+    end
+
+    for (row_label, doc_default) in _ti_class_parse_detections_table_rows(doc)
+        expected = _ti_class_expected_default_for_row(row_label)
+        expected === nothing &&
+            error("no built-in default level for doc row: $(repr(row_label))")
+        doc_default == expected ||
+            error(
+                "doc Default for $(repr(row_label)) is $(repr(doc_default)); " *
+                    "expected $(repr(expected)) from TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL",
+            )
     end
     return nothing
 end
