@@ -107,22 +107,8 @@ function _human_fit_window(widths::Vector{Int}, span_lo::Int, span_hi::Int, budg
     return lo_cp, hi_cp, lo_cp > 1, hi_cp < length(widths)
 end
 
-"""Inclusive slice by 1-based codepoint columns; safe for UTF-8 (human gutter only)."""
-function _human_slice_codepoint_cols(line::AbstractString, start_col::Int, end_col::Int)
-    sc = max(1, start_col)
-    ec = max(sc, end_col)
-    isempty(line) && return ""
-    ec = min(ec, length(line))
-    i0 = codepoint_col_start_index(line, sc)
-    if ec >= length(line)
-        return line[i0:end]
-    end
-    i_after = codepoint_col_start_index(line, ec + 1)
-    return line[i0:prevind(line, i_after)]
-end
-
 function _human_build_excerpt(line::AbstractString, lo_cp::Int, hi_cp::Int, left_ellipsis::Bool, right_ellipsis::Bool)
-    core = _human_slice_codepoint_cols(line, lo_cp, hi_cp)
+    core = slice_line_codepoint_cols(line, lo_cp, hi_cp)
     return string(
         left_ellipsis ? HUMAN_GUTTER_ELLIPSIS : "",
         core,
