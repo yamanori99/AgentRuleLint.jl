@@ -1,6 +1,3 @@
-# Shared skip-reason hit corpus for tests and mutation verify (not committed under test/corpus/).
-
-const TI_SKIP_REASON_HITS_SRC = raw"""
 @test_skip false
 @test_skip ""
 @test_skip "   "
@@ -22,4 +19,3 @@ end
     @test_skip false
     @test 2 skip = true
 end
-"""

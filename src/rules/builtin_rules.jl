@@ -9,6 +9,7 @@ include("protected_paths.jl")
 include("scope_paths.jl")
 include("shell_safety.jl")
 include("silent_catch.jl")
+include("test_integrity_skip_reason.jl")
 include("test_integrity.jl")
 include("unsafe_boundary.jl")
 include("unsafe_boundary_strict.jl")
@@ -24,6 +25,7 @@ const RULE_DEFS = (
     SHELL_SAFETY_RULE_DEF,
     SILENT_CATCH_RULE_DEF,
     TEST_INTEGRITY_RULE_DEF,
+    TEST_INTEGRITY_SKIP_REASON_RULE_DEF,
     UNSAFE_BOUNDARY_RULE_DEF,
     UNSAFE_BOUNDARY_STRICT_RULE_DEF,
 )

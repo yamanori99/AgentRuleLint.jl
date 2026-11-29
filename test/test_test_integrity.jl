@@ -11,13 +11,24 @@
         return filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
     end
 
+    const _SKIP_REASON_CFG_SUFFIX = """
+
+[rules."test-integrity-skip-reason"]
+level = "deny"
+"""
+
     function ti_skip_reason_hits(rel)
-        prev = AgentRuleLint._TI_SKIP_REASON_SYNTAX[]
+        cfg_dir = abspath(mktempdir())
         try
-            AgentRuleLint._TI_SKIP_REASON_SYNTAX[] = true
-            return ti_hits(rel)
+            cfg_path = joinpath(cfg_dir, ".AgentRuleLint.jl.toml")
+            write(cfg_path, string(cfg, _SKIP_REASON_CFG_SUFFIX))
+            res = AgentRuleLint.check(root; paths = [rel], config_path = cfg_path)
+            return filter(
+                d -> d.rule_id == "test-integrity-skip-reason" && !d.suppressed,
+                res.violations,
+            )
         finally
-            AgentRuleLint._TI_SKIP_REASON_SYNTAX[] = prev
+            rm(cfg_dir, recursive = true, force = true)
         end
     end
 
@@ -979,35 +990,9 @@
     end
 
     @testset "syntax: skip/broken reasons (opt-in)" begin
-        include(joinpath(@__DIR__, "ti_skip_reason_hits_lib.jl"))
-
-        function ti_skip_reason_hits_src(body::AbstractString)
-            dir = abspath(mktempdir())
-            try
-                write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
-                mkpath(joinpath(dir, "test"))
-                hit_path = "test/skip_reason_hits.jl"
-                write(joinpath(dir, hit_path), body)
-                prev = AgentRuleLint._TI_SKIP_REASON_SYNTAX[]
-                try
-                    AgentRuleLint._TI_SKIP_REASON_SYNTAX[] = true
-                    res = AgentRuleLint.check(dir; paths = [hit_path])
-                    return filter(
-                        d -> d.rule_id == "test-integrity" && !d.suppressed,
-                        res.violations,
-                    )
-                finally
-                    AgentRuleLint._TI_SKIP_REASON_SYNTAX[] = prev
-                end
-            finally
-                rm(dir, recursive = true, force = true)
-            end
-        end
-
-        @test AgentRuleLint._TI_SKIP_REASON_SYNTAX[] == false
         @test isempty(ti_skip_reason_hits(rel("test_integrity_valid.jl")))
 
-        hits = ti_skip_reason_hits_src(TI_SKIP_REASON_HITS_SRC)
+        hits = ti_skip_reason_hits(rel("test_integrity_hits_skip_reason.jl"))
         @test any(d -> occursin("@test_skip requires", d.message), hits)
         @test any(d -> occursin("@test_broken requires", d.message), hits)
         @test any(d -> occursin("@test with skip=", d.message), hits)

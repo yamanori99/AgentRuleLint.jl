@@ -6,7 +6,7 @@ run_source_mutation(;
     needle = "_string_node_interpolated(n1, p1) && return true",
     replacement = "_string_node_interpolated(n1, p1) && return false",
     verify = root -> begin
-        cmd = _julia_project_cmd(root, "test/test_integrity_mutation_skip_reason.jl")
+        cmd = _julia_project_cmd(root, "test/mutation_verify_skip_reason.jl")
         return mutation_verify_detected(cmd; dir = root)
     end,
 )

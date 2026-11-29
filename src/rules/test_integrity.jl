@@ -105,8 +105,54 @@ function _macrocall_args(node::SyntaxTree, pos::Int)
     return args, argpos
 end
 
-# Step 1 (#35): syntax checks for machine-checkable skip/broken reasons (opt-in).
-const _TI_SKIP_REASON_SYNTAX = Ref(false)
+function _test_integrity_skip_reason_level(policy::PolicyBundle)
+    rule = get(policy.rules, TEST_INTEGRITY_SKIP_REASON_RULE, nothing)
+    rule === nothing && return Level.ALLOW
+    return rule.level == Level.ALLOW ? Level.ALLOW : rule.level
+end
+
+function _test_integrity_skip_reason_spec(policy::PolicyBundle)
+    rule = get(policy.rules, TEST_INTEGRITY_SKIP_REASON_RULE, nothing)
+    rule === nothing && return ("", "")
+    return rule.intent, rule.do_not
+end
+
+function _test_integrity_skip_reason_active(policy::PolicyBundle)
+    return _test_integrity_skip_reason_level(policy) != Level.ALLOW
+end
+
+function _push_test_integrity_skip_reason!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        path::String,
+        source::AbstractString,
+        byte_start::Int,
+        byte_end::Int,
+        msg::String,
+    )
+    lvl = _test_integrity_skip_reason_level(policy)
+    lvl == Level.ALLOW && return
+    intent, do_not = _test_integrity_skip_reason_spec(policy)
+    sp = span_from_byte_range(source, byte_start, byte_end)
+    push!(
+        diags,
+        Violation(
+            TEST_INTEGRITY_SKIP_REASON_RULE,
+            Origin.AGENTRULELINT,
+            lvl,
+            path,
+            sp,
+            sp.start_line,
+            "",
+            ExpectStatus.NONE,
+            false,
+            msg,
+            intent,
+            do_not,
+        ),
+    )
+    return nothing
+end
 
 function _ti_eol_comment_text(source::AbstractString, line_no::Int)
     line_no < 1 && return ""
@@ -241,12 +287,12 @@ function _ti_push_skip_reason_syntax!(
         pos::Int,
         mname::AbstractString,
     )
-    _TI_SKIP_REASON_SYNTAX[] || return nothing
+    _test_integrity_skip_reason_active(policy) || return nothing
     mname = String(mname)
     byte_end = pos + syntax_span(node) - 1
     line = line_number_at_byte(source, pos)
     if _ti_macro_has_context_kw(node, pos, source)
-        _push_test_integrity!(
+        _push_test_integrity_skip_reason!(
             diags,
             policy,
             path,
@@ -258,7 +304,7 @@ function _ti_push_skip_reason_syntax!(
     end
     if mname == "test_skip"
         args, argpos = _macrocall_args(node, pos)
-        _ti_test_skip_reason_invalid(args, argpos, source) && _push_test_integrity!(
+        _ti_test_skip_reason_invalid(args, argpos, source) && _push_test_integrity_skip_reason!(
             diags,
             policy,
             path,
@@ -268,7 +314,7 @@ function _ti_push_skip_reason_syntax!(
             "@test_skip requires a non-empty literal reason string as its first argument",
         )
     elseif mname == "test_broken"
-        _ti_adjacent_issue_comment(source, line) || _push_test_integrity!(
+        _ti_adjacent_issue_comment(source, line) || _push_test_integrity_skip_reason!(
             diags,
             policy,
             path,
@@ -282,7 +328,7 @@ function _ti_push_skip_reason_syntax!(
             _ti_test_kw_needs_issue(key, val_node, source, val_pos) || continue
             _ti_adjacent_issue_comment(source, line) && continue
             if key == "skip"
-                _push_test_integrity!(
+                _push_test_integrity_skip_reason!(
                     diags,
                     policy,
                     path,
@@ -292,7 +338,7 @@ function _ti_push_skip_reason_syntax!(
                     "@test with skip= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
                 )
             else
-                _push_test_integrity!(
+                _push_test_integrity_skip_reason!(
                     diags,
                     policy,
                     path,
@@ -473,11 +519,15 @@ function _walk_test_integrity_node!(
         consts::Dict{String, TestFoldConst},
         node::SyntaxTree,
         pos::Int,
-        track_exit::Bool,
+        track_exit::Bool;
+        skip_reason_only::Bool = false,
     )
     if syntax_kind(node) == KMacrocall
         mname = _ti_macrocall_name(node, source, pos)
         if mname == "test"
+            if skip_reason_only
+                _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
+            else
             args, argpos = _macrocall_args(node, pos)
             if !isempty(args)
                 cond = args[1]
@@ -506,7 +556,8 @@ function _walk_test_integrity_node!(
                 end
             end
             _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
-        elseif mname == "test_throws"
+            end
+        elseif mname == "test_throws" && !skip_reason_only
             args, argpos = _macrocall_args(node, pos)
             if !isempty(args) && _exception_type_too_broad(args[1], source, argpos[1])
                 _push_test_integrity!(
@@ -522,7 +573,7 @@ function _walk_test_integrity_node!(
         elseif mname in ("test_skip", "test_broken")
             _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
         end
-    elseif track_exit && syntax_kind(node) == KCall && _is_exit_call(node, source, pos)
+    elseif !skip_reason_only && track_exit && syntax_kind(node) == KCall && _is_exit_call(node, source, pos)
         _push_test_integrity!(
             diags,
             policy,
@@ -535,7 +586,18 @@ function _walk_test_integrity_node!(
     end
     child_track = track_exit && syntax_kind(node) != KFunction && syntax_kind(node) != KMacro
     for (c, cp) in _child_positions(node, pos)[1]
-        syntax_is_trivia(c) || _walk_test_integrity_node!(diags, policy, path, source, consts, c, cp, child_track)
+        syntax_is_trivia(c) ||
+            _walk_test_integrity_node!(
+                diags,
+                policy,
+                path,
+                source,
+                consts,
+                c,
+                cp,
+                child_track;
+                skip_reason_only = skip_reason_only,
+            )
     end
     return nothing
 end
@@ -547,9 +609,20 @@ function _walk_test_integrity_syntax!(
         source::AbstractString,
         tree::SyntaxTree,
         consts::Dict{String, TestFoldConst},
-        exit_scope::Bool,
+        exit_scope::Bool;
+        skip_reason_only::Bool = false,
     )
-    _walk_test_integrity_node!(diags, policy, path, source, consts, tree, 1, exit_scope)
+    _walk_test_integrity_node!(
+        diags,
+        policy,
+        path,
+        source,
+        consts,
+        tree,
+        1,
+        exit_scope;
+        skip_reason_only = skip_reason_only,
+    )
     return nothing
 end
 
@@ -709,6 +782,28 @@ function _file_test_integrity_syntax(fc::FileContext, policy::PolicyBundle, exit
     consts = collect_toplevel_const_bindings(tree, source)
     diags = Violation[]
     _walk_test_integrity_syntax!(diags, policy, path, source, tree, consts, exit_scope)
+    return diags
+end
+
+function _file_test_integrity_skip_reason_syntax(fc::FileContext, policy::PolicyBundle, exit_scope::Bool)
+    path = fc.parsed.path
+    !_under_test_tree(path) && return Violation[]
+    !julia_source_path(path) && return Violation[]
+    source = fc.parsed.normalized
+    tree = fc.tree
+    tree === nothing && return Violation[]
+    consts = collect_toplevel_const_bindings(tree, source)
+    diags = Violation[]
+    _walk_test_integrity_syntax!(
+        diags,
+        policy,
+        path,
+        source,
+        tree,
+        consts,
+        exit_scope;
+        skip_reason_only = true,
+    )
     return diags
 end
 
@@ -1038,8 +1133,9 @@ function run_test_integrity(
         diff_base = nothing,
         diff_scope = nothing,
     )
-    lvl = _test_integrity_level(policy)
-    lvl == Level.ALLOW && return Violation[]
+    ti_active = _test_integrity_level(policy) != Level.ALLOW
+    sr_active = _test_integrity_skip_reason_active(policy)
+    !ti_active && !sr_active && return Violation[]
     root = abspath(String(root))
     exit_paths = Set{String}()
     runtests_fc = nothing
@@ -1057,10 +1153,13 @@ function run_test_integrity(
     diags = Violation[]
     for fc in contexts
         exit_scope = normalize_path(fc.parsed.path) in exit_paths
-        append!(diags, _file_test_integrity_syntax(fc, policy, exit_scope))
+        ti_active && append!(diags, _file_test_integrity_syntax(fc, policy, exit_scope))
+        sr_active && !ti_active &&
+            append!(diags, _file_test_integrity_skip_reason_syntax(fc, policy, exit_scope))
     end
 
     diff_base === nothing && return diags
+    !ti_active && return diags
 
     sha = git_resolve_commit_sha(root, diff_base)
     if diff_scope !== nothing

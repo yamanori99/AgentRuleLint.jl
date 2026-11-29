@@ -1,8 +1,9 @@
 # test-integrity: skip and broken reasons (syntax, step 1)
 
 This documents machine-checkable reason forms for skipped and broken tests when
-`test-integrity` skip-reason syntax detection is enabled (opt-in until default
-ratchet). The rule checks form only; it does not judge reason quality.
+`test-integrity-skip-reason` is enabled via `[rules."test-integrity-skip-reason"]
+level = ...` (default `allow`, opt-in until a later ratchet). The rule checks form
+only; it does not judge reason quality.
 
 ## `@test_skip`
 
