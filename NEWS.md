@@ -27,6 +27,11 @@ Enable with `presets = ["moved-definition"]`. Under `--diff`, reports `function`
 side with the same alpha-renamed syntax tree when the name or path differs. Default
 level is `warn` when only the preset is set.
 
+Whole-file git renames (`R` with `old_path` → `path`) no longer report definitions
+that are unchanged on both sides of the pair (same binding name and fingerprint).
+Git copy events (`C`) are unchanged. Rename records without `old_path` skip
+pair matching (fail-closed).
+
 ```toml
 presets = ["moved-definition"]
 ```
