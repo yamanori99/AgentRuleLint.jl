@@ -30,6 +30,13 @@
                 "silent_catch_fake_emit.jl",
                 "silent_catch_info_not_warn.jl",
                 "silent_catch_dead_rethrow.jl",
+                "silent_catch_capture_log_only.jl",
+                "silent_catch_capture_assert_in_if.jl",
+                "silent_catch_capture_reassign.jl",
+                "silent_catch_capture_and_call.jl",
+                "silent_catch_capture_wrong_var.jl",
+                "silent_catch_capture_nested_fn.jl",
+                "silent_catch_capture_cross_testset.jl",
             )
             @test silent_hits(f; suppressed = false)
         end
@@ -42,6 +49,8 @@
                 "silent_catch_isa_call_or_rethrow.jl",
                 "silent_catch_if_else_rethrow.jl",
                 "silent_catch_interrupt_then_throw.jl",
+                "silent_catch_fp_capture_assert_block.jl",
+                "silent_catch_fp_capture_try_value.jl",
             )
             @test !silent_hits(f; suppressed = false)
         end

@@ -325,3 +325,244 @@ function catch_swallows_exception(
         warn_counts_as_handling = warn_counts_as_handling,
     )
 end
+
+struct _TryCaptureContext
+    block::GreenNode
+    block_pos::Int
+    stmt_idx::Int
+    storage::Symbol
+end
+
+function _assign_identifier_lhs_rhs(node::GreenNode, pos::Int, src::AbstractString)
+    kind(node) != KAssign || return nothing, nothing, 0
+    left = nothing
+    right = nothing
+    lp = 0
+    rp = 0
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        if left === nothing
+            left = c
+            lp = cp
+        else
+            right = c
+            rp = cp
+            break
+        end
+    end
+    left === nothing && return nothing, nothing, 0
+    kind(left) != KIdentifier && return nothing, nothing, 0
+    sym = Symbol(_identifier_name(left, src, lp))
+    right === nothing && return sym, nothing, 0
+    return sym, right, rp
+end
+
+function _node_covers_byte(node::GreenNode, pos::Int, target::Int)
+    pos <= target < pos + span(node) || return false
+    pos == target && return true
+    for (c, p) in _child_positions(node, pos)[1]
+        _node_covers_byte(c, p, target) && return true
+    end
+    return false
+end
+
+function _rhs_is_catch_var(node::GreenNode, pos::Int, src::AbstractString, catch_var::Union{Nothing, Symbol})
+    (catch_var === nothing || catch_var == :anonymous) && return false
+    kind(node) == KIdentifier || return false
+    return _identifier_name(node, src, pos) == String(catch_var)
+end
+
+function _catch_returns_catchvar_only(
+        body::GreenNode,
+        body_pos::Int,
+        src::AbstractString,
+        catch_var::Union{Nothing, Symbol},
+    )
+    stmts = _block_statements(body, body_pos)
+    length(stmts) == 1 || return false
+    stmt, sp = only(stmts)
+    (catch_var === nothing || catch_var == :anonymous) && return false
+    kind(stmt) == KIdentifier || return false
+    return _identifier_name(stmt, src, sp) == String(catch_var)
+end
+
+function _catch_assigns_catchvar_only(
+        body::GreenNode,
+        body_pos::Int,
+        src::AbstractString,
+        catch_var::Union{Nothing, Symbol},
+    )
+    stmts = _block_statements(body, body_pos)
+    length(stmts) == 1 || return nothing
+    stmt, sp = only(stmts)
+    kind(stmt) != KAssign && return nothing
+    sym, rhs, rpos = _assign_identifier_lhs_rhs(stmt, sp, src)
+    sym === nothing && return nothing
+    rhs === nothing && return nothing
+    _rhs_is_catch_var(rhs, rpos, src, catch_var) || return nothing
+    return sym
+end
+
+function _catch_body_other_than_capture(
+        body::GreenNode,
+        body_pos::Int,
+        src::AbstractString,
+        catch_var::Union{Nothing, Symbol},
+    )
+    stmts = _block_statements(body, body_pos)
+    length(stmts) != 1 && return true
+    return !(
+        _catch_returns_catchvar_only(body, body_pos, src, catch_var) ||
+            _catch_assigns_catchvar_only(body, body_pos, src, catch_var) !== nothing
+    )
+end
+
+function _storage_var_for_capture_stmt(
+        stmt::GreenNode,
+        sp::Int,
+        src::AbstractString,
+        site::TryCatchSite,
+    )
+    _catch_body_other_than_capture(site.catch_body, site.catch_body_pos, src, site.catch_var) &&
+        return nothing
+    if kind(stmt) == KAssign
+        sym, rhs, rpos = _assign_identifier_lhs_rhs(stmt, sp, src)
+        sym === nothing && return nothing
+        rhs === nothing && return nothing
+        kind(rhs) != KTry && return nothing
+        _catch_returns_catchvar_only(site.catch_body, site.catch_body_pos, src, site.catch_var) ||
+            return nothing
+        return sym
+    elseif kind(stmt) == KTry && sp == site.try_pos
+        return _catch_assigns_catchvar_only(
+            site.catch_body,
+            site.catch_body_pos,
+            src,
+            site.catch_var,
+        )
+    end
+    return nothing
+end
+
+function _nested_block_try_context(
+        stmt::GreenNode,
+        sp::Int,
+        src::AbstractString,
+        try_pos::Int,
+        site::TryCatchSite,
+    )
+    for (c, p) in _child_positions(stmt, sp)[1]
+        kind(c) == KBlock || continue
+        ctx = _try_capture_context_in_block(c, p, src, try_pos, site)
+        ctx !== nothing && return ctx
+    end
+    kind(stmt) == KFunction && return _child_block_try_context(stmt, sp, src, try_pos, site)
+    return nothing
+end
+
+function _child_block_try_context(
+        node::GreenNode,
+        pos::Int,
+        src::AbstractString,
+        try_pos::Int,
+        site::TryCatchSite,
+    )
+    for (c, p) in _child_positions(node, pos)[1]
+        kind(c) == KBlock || continue
+        return _try_capture_context_in_block(c, p, src, try_pos, site)
+    end
+    return nothing
+end
+
+function _try_capture_context_in_block(
+        block::GreenNode,
+        block_pos::Int,
+        src::AbstractString,
+        try_pos::Int,
+        site::TryCatchSite,
+    )
+    stmts = _block_statements(block, block_pos)
+    for (i, (st, sp)) in enumerate(stmts)
+        _node_covers_byte(st, sp, try_pos) || continue
+        inner = _nested_block_try_context(st, sp, src, try_pos, site)
+        inner !== nothing && return inner
+        storage = _storage_var_for_capture_stmt(st, sp, src, site)
+        storage === nothing && continue
+        return _TryCaptureContext(block, block_pos, i, storage)
+    end
+    return nothing
+end
+
+function _find_try_capture_context(tree::GreenNode, src::AbstractString, site::TryCatchSite)
+    try_pos = site.try_pos
+    found = nothing
+    function walk(node::GreenNode, pos::Int)
+        found !== nothing && return nothing
+        if kind(node) == KBlock
+            ctx = _try_capture_context_in_block(node, pos, src, try_pos, site)
+            ctx !== nothing && (found = ctx)
+        end
+        for (c, p) in _child_positions(node, pos)[1]
+            walk(c, p)
+        end
+        return nothing
+    end
+    walk(tree, 1)
+    return found
+end
+
+function _macro_is_test_assert(node::GreenNode, pos::Int, src::AbstractString)
+    kind(node) != KMacrocall || return false
+    return _macrocall_name(node, pos, src) == "test"
+end
+
+function _tree_references_identifier(node::GreenNode, pos::Int, src::AbstractString, vname::String)
+    kind(node) == KIdentifier && _identifier_name(node, src, pos) == vname && return true
+    for (c, p) in _child_positions(node, pos)[1]
+        _tree_references_identifier(c, p, src, vname) && return true
+    end
+    return false
+end
+
+function _stmt_reassigns_var(stmt::GreenNode, sp::Int, src::AbstractString, var::Symbol)
+    kind(stmt) != KAssign || return false
+    sym, _, _ = _assign_identifier_lhs_rhs(stmt, sp, src)
+    return sym === var
+end
+
+function _stmt_guarded_or_callable(stmt::GreenNode)
+    k = kind(stmt)
+    return k in (KIf, KFunction, KMacro) || string(k) in ("for", "while")
+end
+
+function _later_linear_test_asserts_var(
+        block::GreenNode,
+        block_pos::Int,
+        src::AbstractString,
+        after_idx::Int,
+        var::Symbol,
+    )
+    vname = String(var)
+    stmts = _block_statements(block, block_pos)
+    for j in (after_idx + 1):length(stmts)
+        st, sp = stmts[j]
+        _stmt_reassigns_var(st, sp, src, var) && return false
+        _stmt_guarded_or_callable(st) && continue
+        _macro_is_test_assert(st, sp, src) &&
+            _tree_references_identifier(st, sp, src, vname) &&
+            return true
+    end
+    return false
+end
+
+function captured_exception_test_asserted(tree::GreenNode, src::AbstractString, site::TryCatchSite)
+    ctx = _find_try_capture_context(tree, src, site)
+    ctx === nothing && return false
+    return _later_linear_test_asserts_var(
+        ctx.block,
+        ctx.block_pos,
+        src,
+        ctx.stmt_idx,
+        ctx.storage,
+    )
+end

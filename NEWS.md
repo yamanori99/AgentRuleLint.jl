@@ -4,6 +4,11 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### `silent-catch`: capture-then-`@test` in `test/` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
+
+Findings no longer fire for the test-only pattern that captures an exception and
+asserts on the bound variable with `@test` in the same scope before reassignment.
+
 ### Public API: no exports; `SourceError` replaces `ParseError` ([#52](https://github.com/yamanori99/AgentRuleLint.jl/issues/52))
 
 **[CI-breaking]** Library callers must qualify supported names (`AgentRuleLint.check`, …);
