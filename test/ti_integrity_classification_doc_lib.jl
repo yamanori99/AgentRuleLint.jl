@@ -50,6 +50,15 @@ const _TI_MSG_TO_DETECTION_ROWS = Dict(
     ],
 )
 
+# Rows enforced by `test-integrity-skip-reason` (default allow); doc Default is `off`.
+const _TI_SKIP_REASON_TEMPLATE_KEYS = (
+    "@test_skip requires a non-empty literal reason string as its first argument",
+    "@test_broken requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+    "@test with skip= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+    "@test with broken= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+    "skip/broken test macros must not use a context= keyword",
+)
+
 function _ti_class_call_callee(node, src::AbstractString, pos::Int)
     _TI_CLASS_ARL.syntax_kind(node) == _TI_CLASS_ARL.KCall || return ""
     for (c, cp) in _TI_CLASS_ARL._child_positions(node, pos)[1]
@@ -118,12 +127,21 @@ function _ti_class_collect_rule_diag_templates(src_path::AbstractString)
         _TI_CLASS_ARL.syntax_is_trivia(node) && return
         if _TI_CLASS_ARL.syntax_kind(node) == _TI_CLASS_ARL.KCall
             callee = _ti_class_call_callee(node, src, pos)
-            if callee == "_push_test_integrity!" ||
-                    callee == "_tir_push!" ||
-                    callee == "_push_deleted_test_file!"
+            if callee == "_push_test_integrity!" || callee == "_push_deleted_test_file!"
                 args = _ti_class_call_positional_args(node, pos)
                 if length(args) >= 8
                     msg_node, msg_pos = args[8]
+                    if string(_TI_CLASS_ARL.syntax_kind(msg_node)) != "::"
+                        tpl = _ti_class_msg_template_from_arg(msg_node, src, msg_pos)
+                        tpl === nothing &&
+                            error("expected string literal message in $callee at byte $pos")
+                        push!(msgs, tpl)
+                    end
+                end
+            elseif callee == "_tir_push!"
+                args = _ti_class_call_positional_args(node, pos)
+                if length(args) >= 7
+                    msg_node, msg_pos = args[7]
                     if string(_TI_CLASS_ARL.syntax_kind(msg_node)) != "::"
                         tpl = _ti_class_msg_template_from_arg(msg_node, src, msg_pos)
                         tpl === nothing &&
@@ -210,6 +228,12 @@ function _ti_class_expected_default_for_row(row_label::AbstractString)
         label = _TI_CLASS_ARL.test_integrity_detection_doc_label(det)
         _ti_class_row_matches_label(row_label, label) || continue
         return _TI_CLASS_ARL.test_integrity_detection_default_level_wire(det)
+    end
+    for tpl in _TI_SKIP_REASON_TEMPLATE_KEYS
+        haskey(_TI_MSG_TO_DETECTION_ROWS, tpl) || continue
+        for label in _TI_MSG_TO_DETECTION_ROWS[tpl]
+            _ti_class_row_matches_label(row_label, label) && return "off"
+        end
     end
     startswith(row_label, "Constant-fold budget exceeded while checking @test") &&
         occursin("analysis-incomplete", row_label) && return "forbid"

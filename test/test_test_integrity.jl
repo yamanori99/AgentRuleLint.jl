@@ -3,15 +3,8 @@
     cfg = read(joinpath(root, ".AgentRuleLint.jl.toml"), String)
 
     function ti_heuristic_mutation(f)
-        @eval AgentRuleLint function _test_integrity_heuristic_rows_active()
-            return true
-        end
-        try
+        return withenv("AGENTRULELINT_TI_HEURISTIC_MUTATION" => "1") do
             return f()
-        finally
-            @eval AgentRuleLint function _test_integrity_heuristic_rows_active()
-                return false
-            end
         end
     end
 

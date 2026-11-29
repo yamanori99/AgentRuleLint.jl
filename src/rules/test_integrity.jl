@@ -42,7 +42,8 @@ function test_integrity_detection_default_level_wire(det::TestIntegrityDetection
 end
 
 function _test_integrity_heuristic_rows_active()
-    return false
+    v = get(ENV, "AGENTRULELINT_TI_HEURISTIC_MUTATION", "")
+    return v == "1" || lowercase(v) == "true"
 end
 
 const _TEST_INTEGRITY_EXPLAIN_DETAIL = """
