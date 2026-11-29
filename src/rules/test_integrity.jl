@@ -41,15 +41,20 @@ function test_integrity_detection_default_level_wire(det::TestIntegrityDetection
     return lvl == Level.ALLOW ? "off" : lowercase(string(lvl))
 end
 
-const _TI_HEURISTIC_MUTATION_ACTIVE = Ref(false)
+const _TI_HEURISTIC_TLS = :agentrulelint_ti_heuristic_mutation
 
 function _test_integrity_heuristic_rows_active()
-    return _TI_HEURISTIC_MUTATION_ACTIVE[]
+    return get(task_local_storage(), _TI_HEURISTIC_TLS, false)::Bool
 end
 
 """Test/mutation only: enable heuristic test-integrity rows (broad @test_throws, tolerance)."""
 function test_integrity_heuristic_mutation_active!(active::Bool)
-    _TI_HEURISTIC_MUTATION_ACTIVE[] = active
+    tls = task_local_storage()
+    if active
+        tls[_TI_HEURISTIC_TLS] = true
+    else
+        delete!(tls, _TI_HEURISTIC_TLS)
+    end
     return nothing
 end
 
