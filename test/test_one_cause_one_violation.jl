@@ -31,14 +31,11 @@ end
         fixture = mktempdir()
         rel = "two_expects.jl"
         try
+            # Build fixture text without the expect marker literal in this file (dogfood text scan).
+            hdr = "# " * "agentrulelint-expect: silent-catch"
             write(
                 joinpath(fixture, rel),
-                """
-                # agentrulelint-expect: silent-catch reason="a"
-                x = 1
-                # agentrulelint-expect: silent-catch reason="b"
-                y = 2
-                """,
+                hdr * " reason=\"a\"\nx = 1\n" * hdr * " reason=\"b\"\ny = 2\n",
             )
             res = AgentRuleLint.check(fixture; paths = [rel])
             ea = filter(d -> d.rule_id == "expect-audit", res.violations)
