@@ -7,7 +7,8 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 ### Target parse syntax version from `[compat] julia` ([#57](https://github.com/yamanori99/AgentRuleLint.jl/issues/57))
 
 `check` parses Julia sources at the lowest `MAJOR.MINOR` admitted by the target
-repository root `Project.toml` `[compat] julia` (Pkg semver-spec semantics). Missing
+repository root `Project.toml` `[compat] julia` (minimal parser aligned with Pkg compat
+forms; see `test_compat_julia_lower_bound_parity.jl`). Missing
 `Project.toml` or a `julia` entry uses the running Julia version. `--syntax-version MAJOR.MINOR`
 overrides. JSON headers add optional `syntax_version_source` (`compat`, `running`, or
 `cli`). Under `--diff`, compat is read from the working tree (changing `[compat] julia`
