@@ -3,7 +3,7 @@
         (AgentRuleLint.InternalError("boom"), 3),
         (AgentRuleLint.ConfigError("bad config"), 2),
         (AgentRuleLint.GitError("bad git"), 2),
-        (AgentRuleLint.ParseError("bad parse"), 2),
+        (AgentRuleLint.SourceError("bad parse"), 2),
         (ArgumentError("bad arg"), 2),
         (ErrorException("unexpected"), 3),
     ]

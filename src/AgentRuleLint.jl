@@ -6,10 +6,6 @@ using PrecompileTools
 using StyledStrings
 using TOML
 using SHA
-export CheckResult, RuleSpec, Span, Violation, check
-export ConfigError, GitError, InternalError, ParseError
-export lowest_compat_julia_version, parse_syntax_version_cli, resolve_target_syntax_version
-
 const AGENTRULELINT_VERSION = pkgversion(@__MODULE__)
 const JULIASYNTAX_LOADED_VERSION_STRING = string(pkgversion(JuliaSyntax))
 
@@ -31,6 +27,7 @@ include("rules/project_rules.jl")
 include("rules/builtin_rules.jl")
 include("rules/registry.jl")
 include("exit_severity.jl")
+include("review_findings.jl")
 include("runner.jl")
 include("format/records.jl")
 include("format/json.jl")
@@ -41,7 +38,6 @@ include("format/human.jl")
 include("format/agent.jl")
 include("format/report.jl")
 include("schema.jl")
-export config_schema, output_schema, write_schemas
 
 function _normalize_check_inputs!(kwargs)
     validate_policy_source_kwargs(;
@@ -90,6 +86,7 @@ function check(root::AbstractString; kwargs...)
         throw(InternalError(format_error(err), bt))
     end
 end
+public check
 
 function _parse_diagnostic_width_cli(raw::AbstractString)
     s = strip(String(raw))
@@ -125,6 +122,7 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         :exit_severity => nothing,
         :syntax_version => nothing,
         :diagnostic_width => nothing,
+        :approval_by_review => false,
     )
     i = 1
     positional = String[]
@@ -210,6 +208,13 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
             opts[:diagnostic_width] !== nothing &&
                 throw(ArgumentError("duplicate --diagnostic-width"))
             opts[:diagnostic_width] = _parse_diagnostic_width_cli(a[(length("--diagnostic-width=") + 1):end])
+        elseif a == "--approval-by-review"
+            opts[:approval_by_review] && throw(ArgumentError("duplicate --approval-by-review"))
+            opts[:approval_by_review] = true
+            i += 1
+            continue
+        elseif startswith(a, "--approval-by-review=")
+            throw(ArgumentError("--approval-by-review does not take a value (use --approval-by-review)"))
         elseif a == "--write"
             cmd == "ratchet" || throw(
                 ArgumentError("unknown option for $cmd: --write (use agentrulelint ratchet --write)"),
@@ -326,6 +331,7 @@ function _cli_check(positional::Vector{String}, opts)
         allow_paths = opts[:allow_paths],
         exit_severity = opts[:exit_severity],
         syntax_version_cli = syntax_cli,
+        approval_by_review = opts[:approval_by_review],
     )
     fmt = _resolve_emit_format(result, opts)
     _emit(result, fmt, opts; root = root)
@@ -447,6 +453,7 @@ function _print_cli_help(cmd::String)
                                           Fail at this level or above (default warn; CLI overrides config)
               --syntax-version MAJOR.MINOR  Julia syntax version for parsing (overrides target [compat] julia)
               --diagnostic-width N          Human output width (default 140 off TTY, else terminal width)
+              --approval-by-review          Defer protected-paths findings from exit (CLI only; see docs/review-findings.md)
 
             Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.
             """,

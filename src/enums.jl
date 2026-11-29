@@ -35,6 +35,9 @@ end
     TOL_LOOSENED
 end
 
+"""How a finding participates in exit status when review preconditions are met."""
+@enumx FindingDisposition MUST_FIX NEEDS_HUMAN_APPROVAL INFORMATION
+
 function wire_name(x::ConfigValueKind.T)::String
     return lowercase(String(Symbol(x)))
 end
@@ -65,6 +68,11 @@ end
 
 function wire_name(x::SyntaxVersionSource.T)::String
     return lowercase(String(Symbol(x)))
+end
+
+function wire_name(x::FindingDisposition.T)::String
+    s = lowercase(String(Symbol(x)))
+    return replace(s, "_" => "-")
 end
 
 function parse_enum(::Type{Level.T}, s::AbstractString)::Level.T

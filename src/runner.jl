@@ -67,9 +67,9 @@ end
 # fail closed before any rule runs (not via incidental JuliaSyntax errors on non-.jl).
 function read_parsed_file(root::AbstractString, relpath::AbstractString)
     ap = joinpath(root, relpath)
-    !isfile(ap) && throw(ParseError("file not found: $relpath"))
+    !isfile(ap) && throw(SourceError("file not found: $relpath"))
     bytes = read(ap)
-    isvalid(String, bytes) || throw(ParseError("file is not valid UTF-8: $relpath"))
+    isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
     raw = String(bytes)
     norm = normalize_source(raw)
     return ParsedFile(String(relpath), raw, norm)
@@ -259,13 +259,18 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     all_diags = _unique_violations(all_diags)
     all_diags = sort(all_diags; by = diag_sort_key)
 
-    vcount = count(is_violation_hit, all_diags)
+    approval_by_review = get(kwargs, :approval_by_review, false)
     scount = count(d -> d.suppressed, all_diags)
     threshold, thr_source, baseline, baseline_src = resolve_exit_severity(
         policy;
         exit_severity = get(kwargs, :exit_severity, nothing),
     )
-    exit = check_exit_code(all_diags, threshold)
+    exit = check_exit_code_review(all_diags, threshold, approval_by_review)
+    vcount = if approval_by_review
+        count_must_fix_violation_hits(all_diags)
+    else
+        count(is_violation_hit, all_diags)
+    end
     below = Violation[
         d for d in all_diags if
             is_violation_hit(d) && !violation_counts_toward_exit(d, threshold)
@@ -305,6 +310,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         config_notice = something(config_notice, ""),
         syntax_version = format_syntax_version(parse_syntax),
         syntax_version_source = syntax_source,
+        approval_by_review = approval_by_review,
     )
     return result, contexts
 end

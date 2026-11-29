@@ -73,6 +73,7 @@ function _field_type_schema(@nospecialize(typ::Type))
     typ <: ConfigSourceKind.T && return _schema_enum(ConfigSourceKind.T)
     typ <: SeveritySource.T && return _schema_enum(SeveritySource.T)
     typ <: SyntaxVersionSource.T && return _schema_enum(SyntaxVersionSource.T)
+    typ <: FindingDisposition.T && return _schema_enum(FindingDisposition.T)
     typ isa Union && _is_optional_union(typ) && return _field_type_schema(optional_union_some(typ))
     _is_record_struct(typ) && return _record_object_schema(typ)
     throw(InternalError("no JSON schema mapping for field type $typ"))
@@ -282,3 +283,4 @@ function write_schemas()
     write(joinpath(SCHEMAS_DIR, "config.schema.json"), schema_json_text(config_schema()))
     return nothing
 end
+public config_schema, output_schema, write_schemas

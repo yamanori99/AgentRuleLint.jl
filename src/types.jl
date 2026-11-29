@@ -37,6 +37,39 @@ struct Violation
     message::String
     intent::String
     do_not::String
+    disposition::FindingDisposition.T
+
+    function Violation(
+            rule_id::String,
+            origin::Origin.T,
+            level::Level.T,
+            path::String,
+            span::Span,
+            anchor_line::Int,
+            fingerprint::String,
+            expect_status::ExpectStatus.T,
+            suppressed::Bool,
+            message::String,
+            intent::String,
+            do_not::String,
+            disposition::FindingDisposition.T = FindingDisposition.MUST_FIX,
+        )
+        return new(
+            rule_id,
+            origin,
+            level,
+            path,
+            span,
+            anchor_line,
+            fingerprint,
+            expect_status,
+            suppressed,
+            message,
+            intent,
+            do_not,
+            disposition,
+        )
+    end
 end
 
 struct CeilingEntry
@@ -102,6 +135,7 @@ struct CheckResult
     config_notice::String
     syntax_version::String
     syntax_version_source::SyntaxVersionSource.T
+    approval_by_review::Bool
 
     function CheckResult(
             violations::Vector{Violation},
@@ -125,6 +159,7 @@ struct CheckResult
             config_notice::String = "",
             syntax_version::String = "$(VERSION.major).$(VERSION.minor)",
             syntax_version_source::SyntaxVersionSource.T = SyntaxVersionSource.RUNNING,
+            approval_by_review::Bool = false,
         )
         _check_below_threshold_invariant(below_threshold_count, below_threshold_level, below_threshold_mixed)
         return new(
@@ -149,6 +184,7 @@ struct CheckResult
             config_notice,
             syntax_version,
             syntax_version_source,
+            approval_by_review,
         )
     end
 end
@@ -167,7 +203,7 @@ struct GitError <: Exception
     msg::String
 end
 
-struct ParseError <: Exception
+struct SourceError <: Exception
     msg::String
 end
 
@@ -207,6 +243,7 @@ struct RuleSpec
     do_not::String
     extra::Dict{Symbol, String}
 end
+public CheckResult, ConfigError, GitError, InternalError, RuleSpec, SourceError, Span, Violation
 
 """One built-in or preset rule: identity, defaults, and registration metadata.
 
@@ -362,7 +399,7 @@ function validate_kebab_rule_id(id::AbstractString, label::AbstractString)
 end
 
 is_fail_closed(err) =
-    err isa ConfigError || err isa GitError || err isa ParseError
+    err isa ConfigError || err isa GitError || err isa SourceError
 
 function origin_label(o::Origin.T)::String
     if o == Origin.AGENTRULELINT

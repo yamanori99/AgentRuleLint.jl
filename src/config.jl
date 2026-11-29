@@ -194,7 +194,7 @@ function load_toml_string(toml_string::String, path_label::String)
         return TOML.parse(toml_string)
     catch err
         err isa InterruptException && rethrow()
-        throw(ParseError("TOML parse error in $path_label: $(format_error(err))"))
+        throw(SourceError("TOML parse error in $path_label: $(format_error(err))"))
     end
 end
 
@@ -204,7 +204,7 @@ function load_toml_file(path::String)
         return TOML.parsefile(path)
     catch err
         err isa InterruptException && rethrow()
-        throw(ParseError("TOML parse error in $path: $(format_error(err))"))
+        throw(SourceError("TOML parse error in $path: $(format_error(err))"))
     end
 end
 

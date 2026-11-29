@@ -32,6 +32,7 @@ One-way six-layer flow: **Entry → Types/Config → Syntax/Diff → Rules → R
 - Keep JuliaSyntax confined to `src/syntax/`.
 - Rules stay pure: no I/O, no git calls inside rule bodies.
 - Library code must not call `exit()`; the CLI is the only process exit.
+- Library API (0.1.0): the package exports no names. Supported bindings are marked `public`; call them qualified (`AgentRuleLint.check`, ...). Public: `check`, `CheckResult`, `Violation`, `Span`, `RuleSpec`, `ConfigError`, `GitError`, `SourceError`, `InternalError`, `config_schema`, `output_schema`, `write_schemas`. `test/test_public_api_surface.jl` pins this list; changing it is an API change. `ParseError` was renamed to `SourceError` (no alias). The `disposition` field of `Violation` and the `approval_by_review` keyword of `check` back the CLI-only `--approval-by-review` option and are not part of the supported API.
 
 ## 4. Local verification before push
 
