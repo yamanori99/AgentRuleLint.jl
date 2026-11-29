@@ -92,6 +92,33 @@ end
         @test any(v -> v.var == "tokens" && v.status == :violation, violations)
     end
 
+    @testset "length assertion scope: same function only" begin
+        script = raw"""
+        #!/usr/bin/env bash
+        set -u
+        func_a() {
+          [[ ${#items[@]} -gt 0 ]] || die "empty"
+          echo "${items[@]}"
+        }
+        func_b() {
+          echo "${items[@]}"
+        }
+        """
+        violations = _assert_audit_fails(script; var = "items")
+        @test any(v -> v.var == "items" && v.status == :violation, violations)
+    end
+
+    @testset "length assertion scope: top level covers later top level" begin
+        script = raw"""
+        #!/usr/bin/env bash
+        set -u
+        arr=(one)
+        [[ ${#arr[@]} -gt 0 ]] || die "empty"
+        echo "${arr[@]}"
+        """
+        _assert_audit_passes(script)
+    end
+
     @testset "clearing ALLOWED_FORMATS fails constant rule naming array" begin
         orig = read(_DOGFOOD_SCRIPT, String)
         needle = "ALLOWED_FORMATS=(human json agent)"
