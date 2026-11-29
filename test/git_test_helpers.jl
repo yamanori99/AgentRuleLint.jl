@@ -55,14 +55,37 @@ function active_violation_paths(res::AgentRuleLint.CheckResult)
     return sort(tup)
 end
 
+"""Repo where hostile `core.excludesfile` changes manifest-sync unless config is isolated."""
+function manifest_sync_hostile_fixture!(dir::AbstractString, hostile_home::AbstractString)
+    init_git_repo!(dir)
+    exclude = joinpath(hostile_home, "exclude")
+    write(exclude, "*\n")
+    open(joinpath(hostile_home, ".gitconfig"), "w") do io
+        println(io, "[core]")
+        println(io, "\texcludesfile = $(exclude)")
+    end
+    write(
+        joinpath(dir, ".AgentRuleLint.jl.toml"),
+        """
+        agentrulelint_version = \"=$(string(pkgversion(AgentRuleLint)))\"
+
+        [rules.manifest-sync]
+        level = \"deny\"
+        """,
+    )
+    write(joinpath(dir, "Project.toml"), "name = \"t\"\n")
+    write(joinpath(dir, "Manifest.toml"), "manifest_format = \"2.0\"\n\n[deps]\n")
+    git_commit_all!(dir, "track project/manifest")
+    return nothing
+end
+
 function rename_diff_literal_isolation_fixture(dir::AbstractString)
     init_git_repo!(dir)
     write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
     write(joinpath(dir, "src.jl"), "v=1\n")
     git_commit_all!(dir, "base")
     _git.run_git_cmd(dir, "mv", "src.jl", "dst.jl"; cwd = dir)
-    git_commit_all!(dir, "rename only")
     write(joinpath(dir, "dst.jl"), "v=1\nx=\"FORBIDDEN_DIFF_TOKEN\"\n")
-    git_commit_all!(dir, "add literal")
+    git_commit_all!(dir, "rename and literal")
     return nothing
 end

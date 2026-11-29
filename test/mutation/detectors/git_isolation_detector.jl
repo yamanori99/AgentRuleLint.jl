@@ -10,6 +10,10 @@ const _HITS_EXIT = 42
 function compare_signatures(hostile_home::String)
     dir = mktempdir()
     try
+        open(joinpath(hostile_home, ".gitconfig"), "w") do io
+            println(io, "[diff]")
+            println(io, "\trenames = false")
+        end
         rename_diff_literal_isolation_fixture(dir)
         clean = withenv("HOME" => mktempdir()) do
             active_violation_paths(AgentRuleLint.check(dir; diff_base = "HEAD^1"))
@@ -27,10 +31,6 @@ function main()
     return AgentRuleLint.git_run_scope() do
         hostile = mktempdir()
         return try
-            write(
-                joinpath(hostile, ".gitconfig"),
-                "[diff]\n\trenames = false\n",
-            )
             compare_signatures(hostile) && exit(0)
             exit(_HITS_EXIT)
         catch err

@@ -6,8 +6,8 @@ function _git_isolation_child_script(helpers_path::AbstractString)
         hostile = mktempdir()
         dir = mktempdir()
         try
-            write(joinpath(hostile, ".gitconfig"), "[diff]\\n\\trenames = false\\n")
             rename_diff_literal_isolation_fixture(dir)
+            write(joinpath(hostile, ".gitconfig"), "[diff]\\n\\trenames = false\\n")
             clean = withenv("HOME" => mktempdir()) do
                 active_violation_paths(AgentRuleLint.check(dir; diff_base = "HEAD^1"))
             end

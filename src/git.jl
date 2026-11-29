@@ -124,7 +124,7 @@ function git_cmd(root::AbstractString, args::AbstractString...)
     r = abspath(String(root))
     g = _git_executable_cmd(r)
     tail = Cmd(vcat(String["-C", r, "-c", "safe.directory=$(r)"], collect(String, args)))
-    return addenv(`$g $tail`, _git_isolated_env()...)
+    return `$g $tail`
 end
 
 """Read stdout from an isolated git call; on failure raise `GitError` including stderr."""
