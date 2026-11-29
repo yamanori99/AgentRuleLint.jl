@@ -4,6 +4,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### expect-audit: comment-only marker scan ([#217](https://github.com/yamanori99/AgentRuleLint.jl/issues/217))
+
+`expect-audit` no longer treats `agentrulelint-expect` markers inside string, command, or
+character literals as real expects. Parsed Julia sources use JuliaSyntax `Comment` trivia only;
+unparseable `.jl` files keep the conservative text scan. Findings may disappear only where they
+were false positives (not CI-breaking).
+
 ### One cause, one violation **[CI-breaking]** ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 
 `expect-audit` no longer reports both placement/anchor findings and a redundant

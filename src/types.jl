@@ -322,6 +322,7 @@ struct FileContext
     expects::Vector{ExpectLine}
     expect_errors::Vector{Violation}
     parse_syntax_version::VersionNumber
+    parse_error::Union{Nothing, ParseError}
 end
 
 struct RuleRunContext

@@ -81,17 +81,24 @@ function build_file_context(
         syntax_version::VersionNumber,
     )
     parsed = read_parsed_file(root, relpath)
-    tree = if julia_source_path(relpath)
-        parse_source(parsed.normalized; filename = parsed.path, syntax_version = syntax_version)
-    else
-        nothing
+    tree = nothing
+    parse_error = nothing
+    if julia_source_path(relpath)
+        try
+            tree = parse_source(parsed.normalized; filename = parsed.path, syntax_version = syntax_version)
+        catch err
+            err isa ParseError || rethrow()
+            parse_error = err
+        end
     end
     expects = if julia_source_path(relpath)
-        extract_expect_lines(parsed.normalized)
+        tree === nothing ?
+        extract_expect_lines_text(parsed.normalized) :
+        extract_expect_lines(parsed.normalized, tree)
     else
         extract_expect_lines_text(parsed.normalized)
     end
-    return FileContext(parsed, tree, expects, Violation[], syntax_version)
+    return FileContext(parsed, tree, expects, Violation[], syntax_version, parse_error)
 end
 
 function is_violation_hit(d::Violation)
@@ -312,8 +319,11 @@ end
 function run_check(root::AbstractString; kwargs...)
     kwargs = _normalize_check_inputs!(kwargs)
     return git_run_scope() do
-        result, _ = _run_check_pipeline(root; kwargs...)
-        result
+        result, contexts = _run_check_pipeline(root; kwargs...)
+        for fc in contexts
+            fc.parse_error !== nothing && throw(fc.parse_error)
+        end
+        return result
     end
 end
 
