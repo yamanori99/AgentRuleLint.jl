@@ -15,6 +15,21 @@ level is `warn` when only the preset is set.
 presets = ["moved-definition"]
 ```
 
+### Schema contract SemVer gate (test-only)
+
+`Pkg.test` compares `schemas/` and fingerprint generation at the last `v*` release
+tag with `HEAD` and fails when `Project.toml` is not bumped enough for compatible
+or breaking schema diffs ([#111](https://github.com/yamanori99/AgentRuleLint.jl/issues/111)).
+Before the first release tag, the check prints `skipped: no release tag`. Contract
+details: `docs/schema-contract.md`.
+
+### JSON header: `syntax_version` and correct `parser` identity
+
+`check --format=json` and `agentrulelint report` header records include `syntax_version`
+(`MAJOR.MINOR` passed to JuliaSyntax `parseall` for the run). The `parser` field now reports
+loaded JuliaSyntax (`JuliaSyntax@<version>+<git-tree-sha1 prefix>`) instead of the running
+Julia version.
+
 ### `protected-paths` diff excerpts anchor on changed lines
 
 With `--diff`, each `protected-paths` finding on a head-side file now spans
@@ -28,6 +43,12 @@ rules are unchanged.
 A comma-separated `--allow-paths` value with an empty item (doubled comma, leading or
 trailing comma, or only spaces between commas) is `ConfigError` (exit 2) naming the
 1-based position. Empty items were previously dropped silently.
+
+### **[CI-breaking]** unknown `[rules.<id>]` is `ConfigError`
+
+Each `[rules.<id>]` (including nested `[rules]` keys) must name a built-in or preset
+rule table id from `RULE_DEFS_BY_ID`. Unknown or misspelled ids fail closed (exit 2),
+with an optional `did you mean "<id>"?` hint when within edit distance 2.
 
 ### **[CI-breaking]** `agentrulelint_version` pin is `"MAJOR.MINOR"`
 

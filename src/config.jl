@@ -371,11 +371,69 @@ function _parse_project_toml_policy(raw, label::String)
     throw(ConfigError("unknown project_toml_policy '$raw' in $label (expected semantic)"))
 end
 
+"""Maximum Levenshtein distance for `did you mean` on unknown `[rules.<id>]`."""
+const CONFIG_RULE_ID_SUGGEST_MAX_DISTANCE = 2
+
+function _levenshtein_distance(a::AbstractString, b::AbstractString)
+    ac = collect(String(a))
+    bc = collect(String(b))
+    m = length(ac)
+    n = length(bc)
+    m == 0 && return n
+    n == 0 && return m
+    prev = collect(0:n)
+    cur = similar(prev)
+    for i in 1:m
+        ai = ac[i]
+        cur[1] = i
+        for j in 1:n
+            cost = ai == bc[j] ? 0 : 1
+            cur[j + 1] = min(cur[j] + 1, prev[j + 1] + 1, prev[j] + cost)
+        end
+        prev, cur = cur, prev
+    end
+    return prev[n + 1]
+end
+
+function _suggest_config_rule_id(unknown::AbstractString)
+    best = CONFIG_RULE_ID_SUGGEST_MAX_DISTANCE + 1
+    hints = String[]
+    for kid in keys(RULE_DEFS_BY_ID)
+        d = _levenshtein_distance(unknown, kid)
+        if d <= CONFIG_RULE_ID_SUGGEST_MAX_DISTANCE
+            if d < best
+                best = d
+                hints = [kid]
+            elseif d == best
+                push!(hints, kid)
+            end
+        end
+    end
+    isempty(hints) && return nothing
+    return sort(hints)[1]
+end
+
+function _validate_config_rule_id!(id::String, label::String)
+    haskey(RULE_DEFS_BY_ID, id) && return
+    msg = "unknown rule id '$id' in $label"
+    hint = _suggest_config_rule_id(id)
+    hint === nothing || (msg *= " (did you mean \"$hint\"?)")
+    throw(ConfigError(msg))
+end
+
 function _load_rules_table(raw::Dict)
     rules = Dict{String, RuleSpec}()
     for (id, content) in _collect_rule_tables(raw)
-        id in (MOVED_DEFINITION_RULE, SHELL_SAFETY_PRESET_ID, UNSAFE_BOUNDARY_STRICT_PRESET_ID) ||
-            validate_kebab_rule_id(id, "rules.$id")
+        if !haskey(RULE_DEFS_BY_ID, id)
+            # Kebab before unknown-id for plain ids (`silent-cätch` → ConfigError,
+            # not StringIndexError in edit distance). Preset table id typos keep `/`.
+            if occursin('/', id)
+                _validate_config_rule_id!(id, "rules.$id")
+            else
+                validate_kebab_rule_id(id, "rules.$id")
+                _validate_config_rule_id!(id, "rules.$id")
+            end
+        end
         _reject_unknown_keys!(content, rule_config_key_table(id), "rules.$id")
         level = haskey(content, "level") ?
             _parse_rule_level(content["level"], "rules.$id.level") : Level.DENY
