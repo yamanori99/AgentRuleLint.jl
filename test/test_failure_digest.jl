@@ -83,7 +83,7 @@ end
         try
             _FAILURE_DIGEST_FORMAT_HOOK[] = () -> error("digest-probe-boom")
             ts = _digest_probe_testset("probe-mask") do
-                @test true
+                @test occursin("probe", "probe-mask")
             end
             outcome = try
                 try

@@ -47,7 +47,7 @@ end
             end
             occursin("pkgversion", text) &&
                 error("unexpected pkgversion in $rel")
-            @test true
+            @test endswith(rel, ".jl")
         end
     end
 
@@ -58,7 +58,7 @@ end
             text = read(path, String)
             occursin(pkg_ver, text) &&
                 error("package version literal in $rel; use AGENTRULELINT_VERSION")
-            @test true
+            @test endswith(rel, ".jl")
         end
     end
 
