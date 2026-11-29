@@ -5,5 +5,7 @@ function capture_assert_on_shadowed_let()
     catch e
         err = e
     end
-    return @test let err = 1; err == 1 end
+    return @test let err = 1
+        err == 1
+    end
 end

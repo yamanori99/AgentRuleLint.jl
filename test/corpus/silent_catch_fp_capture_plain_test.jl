@@ -6,5 +6,5 @@ function capture_plain_test_stmt()
         err = e
     end
     @test err isa ErrorException
-    nothing
+    return nothing
 end
