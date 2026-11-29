@@ -212,13 +212,10 @@ function color_enabled(io::IO)
     return get(io, :color, false)
 end
 
-function resolve_cli_color(io::IO, color_mode::Symbol)
-    color_mode == :never && return IOContext(io, :color => false)
+function resolve_cli_color(io::IO, color_mode::Symbol; respect_no_color::Bool = false)
+    (color_mode == :never || respect_no_color) && return IOContext(io, :color => false)
     color_mode == :always && return IOContext(io, :color => true)
     color_mode == :auto || throw(InternalError("internal: unknown color mode $color_mode"))
-    if haskey(ENV, "NO_COLOR") && !isempty(get(ENV, "NO_COLOR", ""))
-        return IOContext(io, :color => false)
-    end
     return IOContext(io, :color => io isa Base.TTY)
 end
 

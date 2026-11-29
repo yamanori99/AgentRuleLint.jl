@@ -3,7 +3,7 @@ Must fix:
 
   silent-catch (11): catch block swallows exceptions without rethrow or throw o…
   fix: Assert the exception with @test_throws ExceptionType r"message" expr
-  fix: (Julia <SYNTAX_VERSION> three-argument form); keep every existing message check.
+       (Julia <SYNTAX_VERSION> three-argument form); keep every existing message check.
         test/corpus/expect_above_catch.jl:1:1 `try`
         test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
         test/corpus/silent_catch_assign_default.jl:2:1 `return try`
@@ -17,61 +17,61 @@ Must fix:
         test/corpus/silent_catch_or_true_evasion.jl:2:1
   expect-audit (4): expect not anchored to rule target syntax
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit re…
         test/corpus/expect_anchor_mismatch.jl:1:1 `# agentrulelint-expect: sile…
         test/corpus/expect_anchor_mismatch_suppress.jl:1:1 `# agentrulelint-exp…
         test/corpus/expect_mixed_group_anchor.jl:2:1
   expect-audit (3): unused expect
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_mixed_group_anchor.jl:1:1 `# agentrulelint-expect: p…
         test/corpus/expect_runic_off_outside.jl:5:1 `# agentrulelint-expect: pr…
         test/corpus/expect_standalone.jl:1:1 `# agentrulelint-expect: project/n…
   silent-catch (3): catch binding uses a leading-underscore name but does not r…
   fix: Assert the exception with @test_throws ExceptionType r"message" expr
-  fix: (Julia <SYNTAX_VERSION> three-argument form); keep every existing message check.
+       (Julia <SYNTAX_VERSION> three-argument form); keep every existing message check.
         test/corpus/expect_above_catch_suppress.jl:1:1 `try`
         test/corpus/silent_catch_nested.jl:5:1 `try`
         test/corpus/silent_catch_underscore_nothing.jl:2:1 `return try`
   expect-audit (2): blank line breaking expect attachment (unused)
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/n…
         test/corpus/expect_multiline_call_outside.jl:1:1 `# agentrulelint-expec…
   expect-audit (2): empty reason
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect-…
         test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: ex…
   expect-audit (2): expect forbidden above catch
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_above_catch.jl:3:1 `# agentrulelint-expect: silent-c…
         test/corpus/expect_above_catch_suppress.jl:3:1 `# agentrulelint-expect:…
   expect-audit (2): expect inside multiline call arguments
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_multiline_call.jl:2:1 `# agentrulelint-expect: proje…
         test/corpus/expect_multiline_call_suppress.jl:2:1 `# agentrulelint-expe…
   expect-audit (2): expect inside runic:off region forbidden
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_runic_off.jl:2:1 `# agentrulelint-expect: project/no…
         test/corpus/expect_runic_off_suppress.jl:2:1 `# agentrulelint-expect: p…
   expect-audit (1): block comment expect forbidden
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/block_expect.jl:1:1 `#= block agentrulelint-expect: expect-…
   expect-audit (1): forbid rule suppression
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit re…
   expect-audit (1): trailing inline expect
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/trailing_expect.jl:1:1 `x = 1 # agentrulelint-expect: expec…
 
-AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git:…
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>)
 Explain one finding: agentrulelint explain silent-catch
 FAILED (exit 1): fix 34 (expect-audit 20, silent-catch 14).

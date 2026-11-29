@@ -14,8 +14,14 @@ function _human_print_line!(buf::IO, width::Int, line::AbstractString)
     return nothing
 end
 
-function _human_print_wrapped!(buf::IO, width::Int, prefix::AbstractString, body::AbstractString)
-    for ln in wrap_prose_lines(prefix, prefix, body, width)
+function _human_print_wrapped!(
+        buf::IO,
+        width::Int,
+        margin::AbstractString,
+        label::AbstractString,
+        body::AbstractString,
+    )
+    for ln in wrap_labeled_prose(margin, label, body, width)
         _human_print_line!(buf, width, ln)
     end
     return nothing
@@ -79,7 +85,7 @@ function format_human(
             head = HUMAN_RULE_INDENT * "$(rg.rule_id) ($count): $(rg.message)"
             _human_print_line!(buf, width, head)
             if !isempty(rg.fix)
-                _human_print_wrapped!(buf, width, HUMAN_RULE_INDENT * "fix: ", rg.fix)
+                _human_print_wrapped!(buf, width, HUMAN_RULE_INDENT, "fix: ", rg.fix)
             end
             protected_diff_shown = false
             for (i, d) in enumerate(rg.findings)
@@ -113,9 +119,9 @@ function format_human(
     ver = something(_agentrulelint_version, string(AGENTRULELINT_VERSION))
     banner = human_policy_banner(result, ver)
     notice = format_config_notice_line(result.config_notice)
-    _human_print_line!(buf, width, banner)
+    println(buf, banner)
     !isempty(notice) && _human_print_line!(buf, width, notice)
-  println(buf, human_explain_line(sections))
-  println(buf, human_verdict_line(result, violations))
-  return String(take!(buf))
+    println(buf, human_explain_line(sections))
+    println(buf, human_verdict_line(result, violations))
+    return String(take!(buf))
 end

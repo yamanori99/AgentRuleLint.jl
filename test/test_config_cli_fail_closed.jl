@@ -233,7 +233,7 @@
                 @test AgentRuleLint.cli_main(["check", "sample.jl", "--format", "human", "--output", out]) == 0
                 body = read(out, String)
                 @test !occursin("\"type\":\"header\"", replace(body, " " => ""))
-                @test occursin("Summary:", body)
+                @test occursin(r"PASSED|FAILED", body)
             end
         finally
             rm(root, recursive = true, force = true)

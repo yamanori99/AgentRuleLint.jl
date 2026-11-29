@@ -284,11 +284,19 @@ function _emit_config_notice_stderr(result::CheckResult, fmt::OutputFormat.T)
     return nothing
 end
 
+function _cli_respects_no_color()
+    return haskey(ENV, "NO_COLOR") && !isempty(get(ENV, "NO_COLOR", ""))
+end
+
 function _emit(result::CheckResult, fmt::OutputFormat.T, opts; root::AbstractString = pwd())
     _emit_config_notice_stderr(result, fmt)
     out_path = opts[:output]
     if out_path === nothing
-        io = resolve_cli_color(stdout, something(opts[:color], :auto))
+        io = resolve_cli_color(
+            stdout,
+            something(opts[:color], :auto);
+            respect_no_color = _cli_respects_no_color(),
+        )
         dw = opts[:diagnostic_width]
         text = if fmt === OutputFormat.JSON
             format_json(result)

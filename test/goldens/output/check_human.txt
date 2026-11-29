@@ -3,7 +3,7 @@ Must fix:
 
   test-integrity (13): @test condition is trivially true after constant folding
   fix: Restore an assertion that exercises the code under test; fix the
-  fix: implementation, not the test.
+       implementation, not the test.
         test/corpus/test_integrity_const_fold.jl:2:1 `@test ALWAYS_OK`
         test/corpus/test_integrity_trivial_true.jl:1:1 `@test true`
         test/corpus/test_integrity_trivial_true.jl:2:1 `@test 1 == 1`
@@ -45,7 +45,7 @@ Must fix:
         test/corpus/silent_catch_or_true_evasion.jl:2:1
   expect-audit (6): expect not anchored to rule target syntax
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit re…
         test/corpus/expect_anchor_mismatch.jl:1:1 `# agentrulelint-expect: sile…
         test/corpus/expect_anchor_mismatch_suppress.jl:1:1 `# agentrulelint-exp…
@@ -59,13 +59,13 @@ Must fix:
         test/corpus/expect_text_near_miss.toml:3:8
   expect-audit (3): blank line breaking expect attachment (unused)
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/n…
         test/corpus/expect_multiline_call_outside.jl:1:1 `# agentrulelint-expec…
         test/corpus/expect_text_blank_line.yml:1:1 `# agentrulelint-expect: pro…
   expect-audit (3): empty reason
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect-…
         test/corpus/expect_text_malformed.toml:1:1 `# agentrulelint-expect: pro…
         test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: ex…
@@ -81,22 +81,22 @@ Must fix:
         test/corpus/unsafe_qualified_names.jl:4:5 `Core.Meta.parse("x")`
   expect-audit (2): block comment expect forbidden
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/block_expect.jl:1:1 `#= block agentrulelint-expect: expect-…
         test/corpus/expect_text_malformed.toml:3:1 `#= agentrulelint-expect: ex…
   expect-audit (2): expect forbidden above catch
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_above_catch.jl:3:1 `# agentrulelint-expect: silent-c…
         test/corpus/expect_above_catch_suppress.jl:3:1 `# agentrulelint-expect:…
   expect-audit (2): expect inside multiline call arguments
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_multiline_call.jl:2:1 `# agentrulelint-expect: proje…
         test/corpus/expect_multiline_call_suppress.jl:2:1 `# agentrulelint-expe…
   expect-audit (2): expect inside runic:off region forbidden
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_runic_off.jl:2:1 `# agentrulelint-expect: project/no…
         test/corpus/expect_runic_off_suppress.jl:2:1 `# agentrulelint-expect: p…
   unsafe-boundary (2): boundary value alias (Core.eval)
@@ -123,19 +123,19 @@ Must fix:
         test/corpus/test_integrity_fold_budget_const.jl:3:1 `@test BIG`
   expect-audit (1): forbid rule suppression
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit re…
   expect-audit (1): malformed # agentrulelint* directive
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_text_malformed.toml:2:1 `# agentrulelint-foo`
   expect-audit (1): trailing inline expect
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/trailing_expect.jl:1:1 `x = 1 # agentrulelint-expect: expec…
   expect-audit (1): unused expect
   fix: Place the expect on its anchor line with a non-empty reason, or remove
-  fix: it.
+       it.
         test/corpus/expect_text_near_miss.toml:1:1 `# agentrulelint-expect: pro…
   unsafe-boundary (1): boundary value alias (invokelatest)
   fix: Replace with a safe equivalent.
@@ -165,6 +165,6 @@ Must fix:
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_qualified_names.jl:5:12 `Base.unsafe_load(C_NULL)`
 
-AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8…
+AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>)
 Explain one finding: agentrulelint explain test-integrity
 FAILED (exit 1): fix 89 (analysis-incomplete 2, expect-audit 24, project/no-internal-codename 16, silent-catch 14, test-integrity 13, unsafe-boundary 20).

@@ -101,7 +101,12 @@ end
         res = check_result_fixture()
         plain = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
         withenv("NO_COLOR" => "1") do
-            io = AgentRuleLint.resolve_cli_color(IOBuffer(), :auto)
+            @test AgentRuleLint._cli_respects_no_color()
+            io = AgentRuleLint.resolve_cli_color(
+                IOBuffer(),
+                :auto;
+                respect_no_color = true,
+            )
             forced = AgentRuleLint.format_human(res; root = ROOT, io = io)
             @test forced == plain
             io_never = AgentRuleLint.resolve_cli_color(IOBuffer(), :never)
