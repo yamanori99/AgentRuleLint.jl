@@ -16,6 +16,9 @@ using EnumX
 
 @enumx ConfigValueKind STRING LEVEL OUTPUT_FORMAT EXIT_SEVERITY INTEGER BOOL STRING_ARRAY VERSION_PIN PRESET_LIST PROJECT_RULES ON_ALLOW_RULE WARN_COUNTS_AS_HANDLING PROJECT_TOML_POLICY PROTECTED_PATHS_ARRAY PROTECTED_PATH_ON RULE_ID
 
+"""How a finding participates in exit status when review preconditions are met."""
+@enumx FindingDisposition MUST_FIX NEEDS_HUMAN_APPROVAL INFORMATION
+
 function wire_name(x::ConfigValueKind.T)::String
     return lowercase(String(Symbol(x)))
 end
@@ -46,6 +49,11 @@ end
 
 function wire_name(x::SyntaxVersionSource.T)::String
     return lowercase(String(Symbol(x)))
+end
+
+function wire_name(x::FindingDisposition.T)::String
+    s = lowercase(String(Symbol(x)))
+    return replace(s, "_" => "-")
 end
 
 function parse_enum(::Type{Level.T}, s::AbstractString)::Level.T
