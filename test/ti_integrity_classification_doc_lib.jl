@@ -315,9 +315,9 @@ function _ti_class_run_checks(root::AbstractString)
             error("no built-in default level for doc row: $(repr(row_label))")
         doc_default == expected ||
             error(
-                "doc Default for $(repr(row_label)) is $(repr(doc_default)); " *
-                    "expected $(repr(expected)) from TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL",
-            )
+            "doc Default for $(repr(row_label)) is $(repr(doc_default)); " *
+                "expected $(repr(expected)) from TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL",
+        )
     end
     return nothing
 end
