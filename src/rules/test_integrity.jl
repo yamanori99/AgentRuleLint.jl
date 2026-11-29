@@ -1,4 +1,8 @@
 const TEST_INTEGRITY_RULE = "test-integrity"
+
+const TEST_INTEGRITY_MSG_TRIVIAL = "@test condition is trivially true after constant folding"
+const TEST_INTEGRITY_MSG_SELF_EQ =
+    "@test compares an expression to itself (== or isequal may fail for NaN or missing)"
 const RUNTESTS_REL = "test/runtests.jl"
 
 const _SKIP_BROKEN_MACROS = ("test_skip", "test_broken")
@@ -273,6 +277,9 @@ function _walk_test_integrity_node!(
         pos::Int,
         track_exit::Bool,
     )
+    if syntax_kind(node) == KMacro || syntax_kind(node) == KQuote
+        return nothing
+    end
     if syntax_kind(node) == KMacrocall
         mname = _ti_macrocall_name(node, source, pos)
         if mname == "test"
@@ -289,7 +296,7 @@ function _walk_test_integrity_node!(
                         source,
                         pos,
                         pos + syntax_span(node) - 1,
-                        "@test condition is trivially true after constant folding",
+                        TEST_INTEGRITY_MSG_TRIVIAL,
                     )
                 elseif fold_res == TEST_FOLD_BUDGET
                     push_analysis_incomplete!(
@@ -301,6 +308,29 @@ function _walk_test_integrity_node!(
                         pos + syntax_span(node) - 1,
                         TEST_INTEGRITY_RULE,
                     )
+                else
+                    vac = classify_vacuous_test_condition(cond, source, cp)
+                    if vac == TEST_COND_EXACT_TRIVIAL
+                        _push_test_integrity!(
+                            diags,
+                            policy,
+                            path,
+                            source,
+                            pos,
+                            pos + syntax_span(node) - 1,
+                            TEST_INTEGRITY_MSG_TRIVIAL,
+                        )
+                    elseif vac == TEST_COND_HEURISTIC_SELF_EQ
+                        _push_test_integrity!(
+                            diags,
+                            policy,
+                            path,
+                            source,
+                            pos,
+                            pos + syntax_span(node) - 1,
+                            TEST_INTEGRITY_MSG_SELF_EQ,
+                        )
+                    end
                 end
             end
         elseif mname == "test_throws"

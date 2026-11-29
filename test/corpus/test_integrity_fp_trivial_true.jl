@@ -18,3 +18,12 @@ a, b = 1, 2
 
 # A standard library predicate on a literal is not constant-folded here.
 @test isfinite(1.0)
+
+# Not exact: Union containing Any, distinct variables, calls on both sides.
+@test x isa Union{Int, Any}
+x, y = 1, 2
+@test x === y
+f() = 1
+@test x === f()
+@test f() === f()
+@test 1 < x

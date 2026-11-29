@@ -16,7 +16,15 @@
     @testset "syntax mode detectors" begin
         trivial = ti_hits(rel("test_integrity_trivial_true.jl"))
         @test any(d -> occursin("trivially true", d.message), trivial)
-        @test length(trivial) >= 2
+        @test length(trivial) >= 4
+
+        vacuous = ti_hits(rel("test_integrity_vacuous_exact.jl"))
+        @test all(d -> occursin("trivially true", d.message), vacuous)
+        @test length(vacuous) >= 10
+
+        self_eq = ti_hits(rel("test_integrity_heuristic_self_eq.jl"))
+        @test all(d -> occursin("compares an expression to itself", d.message), self_eq)
+        @test length(self_eq) == 3
 
         valid = ti_hits(rel("test_integrity_valid.jl"))
         @test isempty(valid)
@@ -25,7 +33,7 @@
         @test any(d -> occursin("trivially true", d.message), evasion)
 
         broad = ti_hits(rel("test_integrity_broad_throws.jl"))
-        @test length(broad) >= 2
+        @test length(broad) >= 4
         @test all(d -> occursin("overly broad", d.message), broad)
     end
 
@@ -425,6 +433,13 @@
     @testset "fp corpus: trivial @test" begin
         hits = ti_hits(rel("test_integrity_fp_trivial_true.jl"))
         @test isempty(filter(d -> occursin("trivially true", d.message), hits))
+    end
+
+    @testset "fp corpus: heuristic self-equality" begin
+        hits = ti_hits(rel("test_integrity_fp_self_eq.jl"))
+        @test isempty(filter(d -> occursin("compares an expression to itself", d.message), hits))
+        fp_trivial = ti_hits(rel("test_integrity_fp_trivial_true.jl"))
+        @test isempty(filter(d -> occursin("compares an expression to itself", d.message), fp_trivial))
     end
 
     @testset "fp corpus: exit in driver scope" begin

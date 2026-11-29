@@ -8,6 +8,9 @@ const _TI_CLASS_ARL = AgentRuleLint
 const _TI_MSG_TO_DETECTION_ROWS = Dict(
     "@test condition is trivially true after constant folding" =>
         ["@test condition is trivially true after constant folding"],
+    "@test compares an expression to itself (== or isequal may fail for NaN or missing)" => [
+        "@test compares an expression to itself (== or isequal may fail for NaN or missing)",
+    ],
     "__analysis_incomplete__" => [
         "Constant-fold budget exceeded while checking @test (rule analysis-incomplete)",
     ],
