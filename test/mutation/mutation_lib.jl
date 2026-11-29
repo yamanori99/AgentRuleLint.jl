@@ -95,6 +95,38 @@ function mutation_verify_driver(project::AbstractString, rel_script::AbstractStr
     return mutation_verify_detected(cmd; dir = dir)
 end
 
+"""
+    _mutation_materialize_repo!(dst::AbstractString)
+
+Snapshot `MUTATION_ROOT` into `dst` for an isolated mutation workspace.
+
+Uses `git clone` instead of `cp` so parallel harness jobs do not race on ephemeral
+paths under `.git/` (for example `.git/index.lock`) while other workers call
+`git -C MUTATION_ROOT status` — a TOCTOU that surfaces as `IOError: copyfile … ENOENT`
+on Julia 1.14-pre when directory copies use `jl_fs_copyfile`.
+"""
+function _mutation_materialize_repo!(dst::AbstractString)
+    if ispath(dst)
+        rm(dst; recursive = true, force = true)
+    end
+    proc = run(
+        ignorestatus(
+            setenv(`git clone -q --no-hardlinks --local $(MUTATION_ROOT) $(dst)`; dir = MUTATION_ROOT),
+        ),
+    )
+    _require_no_signal(proc, "mutation repo snapshot (git clone)")
+    proc.exitcode == 0 ||
+        error("mutation repo snapshot: git clone failed (exit $(proc.exitcode))")
+    return dst
+end
+
+function _mutation_temp_repo()
+    parent = mktempdir()
+    tmp = joinpath(parent, "repo")
+    _mutation_materialize_repo!(tmp)
+    return parent, tmp
+end
+
 function _julia_project_cmd(project::AbstractString, args::AbstractString...)
     # Same interpreter as this process; avoid bare `julia` on PATH.
     # existing: reuse pkgimages where valid (fast spawn). Fail-closed if stale: an image
@@ -142,9 +174,8 @@ function run_source_mutation(;
             patched = next
         end
 
-        tmp = mktempdir()
+        parent, tmp = _mutation_temp_repo()
         try
-            cp(MUTATION_ROOT, tmp; force = true)
             path = joinpath(tmp, String(rel_path))
             isfile(path) || error("$name: missing source in temp copy $rel_path")
             real_status = read(`git -C $(MUTATION_ROOT) status --porcelain -- src`, String)
@@ -155,7 +186,7 @@ function run_source_mutation(;
             end
             println("  control: not detected")
             # Verify may touch the temp tree (probes, configs); reset before mutating.
-            cp(MUTATION_ROOT, tmp; force = true)
+            _mutation_materialize_repo!(tmp)
             path = joinpath(tmp, String(rel_path))
             isfile(path) || error("$name: missing source in temp copy $rel_path")
             write(path, patched)
@@ -172,7 +203,7 @@ function run_source_mutation(;
             println("  mutated: detected")
             println("PASS: ", name)
         finally
-            rm(tmp; recursive = true, force = true)
+            rm(parent; recursive = true, force = true)
         end
         assert_real_src_clean()
         return nothing
