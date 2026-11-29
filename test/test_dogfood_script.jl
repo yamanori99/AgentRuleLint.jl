@@ -23,98 +23,8 @@
         )
     end
 
-    function _dogfood_allowed_formats_definition_line(script::AbstractString)
-        lines = split(read(script, String), '\n')
-        hits = String[]
-        for raw in lines
-            line = strip(raw)
-            startswith(line, "ALLOWED_FORMATS=(") || continue
-            push!(hits, line)
-        end
-        if isempty(hits)
-            error("scripts/dogfood.sh: no ALLOWED_FORMATS=( line")
-        end
-        if length(hits) != 1
-            error(
-                "scripts/dogfood.sh: expected exactly one ALLOWED_FORMATS=( line, found $(length(hits))",
-            )
-        end
-        m = match(r"^ALLOWED_FORMATS=\((.*)\)\s*$", hits[1])
-        m === nothing && error("scripts/dogfood.sh: malformed ALLOWED_FORMATS line: $(hits[1])")
-        return hits[1], m
-    end
-
-    function _dogfood_allowed_formats_from_shell(script::AbstractString)
-        _, m = _dogfood_allowed_formats_definition_line(script)
-        inner = strip(String(m.captures[1]))
-        tokens =
-            isempty(inner) ? String[] :
-            sort(String.(filter(!isempty, split(inner))))
-        return tokens
-    end
-
-    function _dogfood_allowed_formats_message_order(script::AbstractString)
-        _, m = _dogfood_allowed_formats_definition_line(script)
-        inner = strip(String(m.captures[1]))
-        return isempty(inner) ? String[] : String.(filter(!isempty, split(inner)))
-    end
-
-    function _dogfood_forbid_extra_allowed_formats_assignments(script::AbstractString)
-        write_patterns = [
-            r"ALLOWED_FORMATS\s*\+=",
-            r"ALLOWED_FORMATS\[[^]]+\]\s*=",
-            r"(?<![=#])\bALLOWED_FORMATS\s*=",
-            r"\bread\b[^#;\n|&]*ALLOWED_FORMATS",
-            r"\bmapfile\b[^#;\n|&]*ALLOWED_FORMATS",
-            r"\bunset\b[^#;\n|&]*ALLOWED_FORMATS",
-            r"\bdeclare\b[^#;\n|&]*ALLOWED_FORMATS",
-            r"\blocal\b[^#;\n|&]*ALLOWED_FORMATS",
-            r"printf\s+-v\s+ALLOWED_FORMATS",
-            r"\beval\b[^#;\n|&]*ALLOWED_FORMATS",
-        ]
-        read_only = r"\$\{#ALLOWED_FORMATS\[@\]\}|\$\{ALLOWED_FORMATS\[@\]\}"
-        def_count = 0
-        for (lineno, raw) in enumerate(split(read(script, String), '\n'))
-            occursin("ALLOWED_FORMATS", raw) || continue
-            line = strip(raw)
-            if occursin(r"^\s*#", line)
-                error(
-                    "scripts/dogfood.sh:$(lineno): comments must not mention ALLOWED_FORMATS (read-only drift rule): $(strip(raw))",
-                )
-            end
-            if occursin(r"^ALLOWED_FORMATS=\(", line)
-                def_count += 1
-                if length(collect(eachmatch(r"ALLOWED_FORMATS", line))) != 1
-                    error(
-                        "scripts/dogfood.sh:$(lineno): definition line must mention ALLOWED_FORMATS only once: $(line)",
-                    )
-                end
-                continue
-            end
-            for pat in write_patterns
-                occursin(pat, line) && error(
-                    "scripts/dogfood.sh:$(lineno): forbidden ALLOWED_FORMATS write on line (only the single ALLOWED_FORMATS=( definition and read-only \${ALLOWED_FORMATS[@]} / \${#ALLOWED_FORMATS[@]} expansions allowed): $(line)",
-                )
-            end
-            remainder = replace(line, read_only => "")
-            occursin("ALLOWED_FORMATS", remainder) && error(
-                "scripts/dogfood.sh:$(lineno): every ALLOWED_FORMATS mention must be read-only \${ALLOWED_FORMATS[@]} or \${#ALLOWED_FORMATS[@]} (or the one definition line); comments mentioning the name are refused: $(line)",
-            )
-        end
-        def_count == 1 ||
-            error("scripts/dogfood.sh: expected exactly one ALLOWED_FORMATS=( definition, found $def_count")
-        return nothing
-    end
-
-    @testset "ALLOWED_FORMATS in dogfood.sh matches OutputFormat wire names" begin
-        _dogfood_forbid_extra_allowed_formats_assignments(_SOURCE_DOGFOOD)
-        shell_fmts = _dogfood_allowed_formats_from_shell(_SOURCE_DOGFOOD)
-        julia_fmts = sort(collect(AgentRuleLint.wire_name.(instances(AgentRuleLint.OutputFormat.T))))
-        @test shell_fmts == julia_fmts || error(
-            "ALLOWED_FORMATS in scripts/dogfood.sh ($(join(shell_fmts, ", "))) " *
-                "!= OutputFormat wire names ($(join(julia_fmts, ", "))) " *
-                "(sorted lists compared element-wise; duplicates fail separately)",
-        )
+    function _output_format_wire_names_ordered()
+        return [AgentRuleLint.wire_name(f) for f in instances(AgentRuleLint.OutputFormat.T)]
     end
 
     function _write_fake_julia!(path::AbstractString)
@@ -183,6 +93,9 @@
                   exit 125
                 }
                 if [[ "${fmt}" == "human" ]]; then
+                  if [[ -n "${STUB_HUMAN_SLEEP:-}" ]]; then
+                    sleep "${STUB_HUMAN_SLEEP}"
+                  fi
                   exit_code="${STUB_HUMAN_EXIT:-${STUB_EXIT:-0}}"
                   line="${STUB_HUMAN_LINE:-ok}"
                   if [[ -n "${STUB_HUMAN_STDERR:-}" ]]; then
@@ -253,8 +166,8 @@
         return strip(git_read(repo, "merge-base", _BASE_REF, "HEAD"))
     end
 
-    function _merge_base_if_any(repo::AbstractString)
-        cmd = `git -C $(abspath(String(repo))) merge-base $(_BASE_REF) HEAD`
+    function _merge_base_if_any(repo::AbstractString; base_ref::String = _BASE_REF)
+        cmd = `git -C $(abspath(String(repo))) merge-base $(base_ref) HEAD`
         stdout = IOBuffer()
         proc = run(ignorestatus(pipeline(cmd; stdout)), wait = true)
         return proc.exitcode == 0 ? strip(String(take!(stdout))) : ""
@@ -299,12 +212,13 @@
             assert_log = nothing,
             formats = "human,json",
             jq_fail_dir = nothing,
+            base_ref::String = _BASE_REF,
         )
         repo = abspath(String(repo))
         script = joinpath(repo, "scripts", "dogfood.sh")
         out_arg = output_dir === nothing ? "" : abspath(String(output_dir))
-        mb = _merge_base_if_any(repo)
-        args = String[_BASE_REF]
+        mb = _merge_base_if_any(repo; base_ref)
+        args = String[base_ref]
         if out_arg != ""
             push!(args, out_arg, formats)
         else
@@ -325,7 +239,7 @@
             "GIT_CONFIG_NOSYSTEM" => nothing,
             "DOGFOOD_STUB_ASSERT_LOG" => assert_log === nothing ? nothing : String(assert_log),
             "DOGFOOD_STUB_EXPECT_DIFF" => mb == "" ? nothing : mb,
-            "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
+            "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => base_ref,
             "STUB_HUMAN_EXIT" => nothing,
             "STUB_JSON_EXIT" => nothing,
             "STUB_EXTRA_FMT_EXIT" => nothing,
@@ -823,13 +737,28 @@
         end
     end
 
-    @testset "unknown FORMATS stderr lists definition-order allowed wire names" begin
+    @testset "each OutputFormat wire name is accepted in FORMATS" begin
         repo = _two_commit_repo()
         bindir = _install_fake_julia_bin()
-        allowed_csv = join(
-            _dogfood_allowed_formats_message_order(_SOURCE_DOGFOOD),
-            ", ",
-        )
+        try
+            for fmt in _output_format_wire_names_ordered()
+                proc, _stdout, _stderr, _out, _wt, _meta = _run_dogfood(
+                    repo,
+                    bindir;
+                    formats = "human,json,$(fmt)",
+                )
+                @test proc.exitcode == 0
+            end
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "unknown FORMATS stderr lists allowed wire names from runtime" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        allowed_csv = join(_output_format_wire_names_ordered(), ", ")
         try
             proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
                 repo,
@@ -1007,6 +936,115 @@
             )
             @test proc.exitcode == 2
             @test occursin("dogfood: exit=2", stdout)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "missing non-origin base ref exits 125" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            proc, _stdout, stderr, _out, wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                base_ref = "no-such-base-ref",
+            )
+            @test proc.exitcode == 125
+            @test occursin("missing base ref no-such-base-ref", stderr)
+            @test wt == 1
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "origin fetch failure exits 125" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            proc, _stdout, stderr, _out, wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                base_ref = "origin/unreachable-for-dogfood-test",
+            )
+            @test proc.exitcode == 125
+            @test occursin("fetch failed", stderr)
+            @test wt == 1
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "human exit 3 propagates with artifacts" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            proc, stdout, _stderr, _out, wt, meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                extra_env = ["STUB_HUMAN_EXIT" => "3"],
+            )
+            @test proc.exitcode == 3
+            @test wt == 1
+            @test meta !== nothing
+            @test meta["human_exit_code"] == 3
+            @test isfile(joinpath(out, "human.log"))
+            @test isfile(joinpath(out, "dogfood.jsonl"))
+            @test isfile(joinpath(out, "meta.json"))
+            @test occursin("dogfood: exit=3 dir=$(out)", stdout)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "SIGTERM removes linter worktree" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            script = joinpath(repo, "scripts", "dogfood.sh")
+            mb = _merge_base_if_any(repo)
+            cmd = `bash $script $_BASE_REF $out human,json`
+            stdout = IOBuffer()
+            stderr = IOBuffer()
+            proc = run(
+                ignorestatus(
+                    pipeline(
+                        setenv(
+                            cmd,
+                            _dogfood_cmd_env([
+                                "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                                "HOME" => nothing,
+                                "GIT_CONFIG_GLOBAL" => nothing,
+                                "GIT_CONFIG_NOSYSTEM" => nothing,
+                                "DOGFOOD_STUB_EXPECT_DIFF" => mb,
+                                "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
+                                "STUB_HUMAN_SLEEP" => "120",
+                            ]);
+                            dir = repo,
+                        );
+                        stdout,
+                        stderr,
+                    ),
+                ),
+                wait = false,
+            )
+            sleep(2)
+            kill(proc, Base.SIGTERM)
+            wait(proc)
+            wt_lines = split(strip(git_read(repo, "worktree", "list")), '\n')
+            wt_count = count(!isempty, wt_lines)
+            @test wt_count == 1
         finally
             rm(repo; force = true, recursive = true)
             rm(bindir; force = true, recursive = true)
