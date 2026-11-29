@@ -2,6 +2,8 @@
 # Related detail: test_config_cli_fail_closed.jl, test_protected_paths.jl,
 # test_diff_policy_from_base.jl, test_config_rename_fail_closed.jl, test_scope_paths.jl,
 # test_exit_severity.jl (forbid always fails the run).
+# Policy source overrides are CLI `--config` / `--config-from` and diff default base ref only;
+# there is no environment-variable hook in `src/`.
 
 const _AUDIT_PP = "protected-paths"
 const _AUDIT_CR = "ceiling-ratchet"
