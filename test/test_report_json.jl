@@ -13,7 +13,11 @@ function _normalize_report_output(text::AbstractString)
     t = replace(t, string(AgentRuleLint.AGENTRULELINT_VERSION) => OUTPUT_GOLDEN_VERSION_PLACEHOLDER)
     t = replace(t, string(VERSION) => REPORT_GOLDEN_JULIA_PLACEHOLDER)
     t = replace(t, AgentRuleLint.parser_rev_string() => REPORT_GOLDEN_PARSER_PLACEHOLDER)
-    t = replace(t, AgentRuleLint.syntax_version_string() => REPORT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER)
+    parse_ver, _ = AgentRuleLint.resolve_target_syntax_version(ROOT)
+    t = replace(
+        t,
+        AgentRuleLint.format_syntax_version(parse_ver) => REPORT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER,
+    )
     return t
 end
 
@@ -40,8 +44,21 @@ end
             "",
             "",
         )
+        parse_ver, parse_src = AgentRuleLint.resolve_target_syntax_version(ROOT)
+        rep_res = AgentRuleLint.CheckResult(
+            AgentRuleLint.Violation[],
+            true,
+            0,
+            AgentRuleLint.ConfigSource(),
+            AgentRuleLint.OutputFormat.JSON,
+            20,
+            0,
+            0;
+            syntax_version = AgentRuleLint.format_syntax_version(parse_ver),
+            syntax_version_source = parse_src,
+        )
         got = _normalize_report_output(
-            AgentRuleLint.format_report(d.fingerprint, d, "secret = \"x\"\n"),
+            AgentRuleLint.format_report(d.fingerprint, d, "secret = \"x\"\n", rep_res),
         )
         want = read(REPORT_GOLDEN_PATH, String)
         @test got == want
@@ -63,7 +80,20 @@ end
             "",
             "",
         )
-        out = AgentRuleLint.format_report(d.fingerprint, d, src)
+        parse_ver, parse_src = AgentRuleLint.resolve_target_syntax_version(ROOT)
+        rep_res = AgentRuleLint.CheckResult(
+            AgentRuleLint.Violation[],
+            true,
+            0,
+            AgentRuleLint.ConfigSource(),
+            AgentRuleLint.OutputFormat.JSON,
+            20,
+            0,
+            0;
+            syntax_version = AgentRuleLint.format_syntax_version(parse_ver),
+            syntax_version_source = parse_src,
+        )
+        out = AgentRuleLint.format_report(d.fingerprint, d, src, rep_res)
         for line in split(strip(out), '\n'; keepempty = false)
             _assert_report_json_line(line)
         end

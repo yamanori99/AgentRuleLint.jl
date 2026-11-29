@@ -3,6 +3,7 @@
 include("adapter_core.jl")
 include("normalize.jl")
 include("parser.jl")
+include("resolve_syntax_version.jl")
 include("comments.jl")
 include("expect_placement.jl")
 include("constant_folder.jl")

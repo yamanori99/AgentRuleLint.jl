@@ -34,8 +34,9 @@ function schema_overrides(::Type{HeaderRecord})
         :syntax_version => Dict{String, Any}(
             "pattern" => SYNTAX_VERSION_HEADER_PATTERN,
             "description" =>
-                "Julia language version string passed to JuliaSyntax parseall for this check run (MAJOR.MINOR). One value per run until per-file versioning (#57).",
+                "Julia language version string passed to JuliaSyntax parseall for this check run (MAJOR.MINOR).",
         ),
+        :syntax_version_source => _schema_enum(SyntaxVersionSource.T),
     )
 end
 
@@ -71,6 +72,7 @@ function _field_type_schema(@nospecialize(typ::Type))
     typ <: ExpectStatus.T && return _schema_enum(ExpectStatus.T)
     typ <: ConfigSourceKind.T && return _schema_enum(ConfigSourceKind.T)
     typ <: SeveritySource.T && return _schema_enum(SeveritySource.T)
+    typ <: SyntaxVersionSource.T && return _schema_enum(SyntaxVersionSource.T)
     typ isa Union && _is_optional_union(typ) && return _field_type_schema(optional_union_some(typ))
     _is_record_struct(typ) && return _record_object_schema(typ)
     throw(InternalError("no JSON schema mapping for field type $typ"))

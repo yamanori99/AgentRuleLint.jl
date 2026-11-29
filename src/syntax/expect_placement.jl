@@ -67,11 +67,12 @@ function expects_eligible_for_suppression(
         expects::Vector{ExpectLine},
         source::AbstractString;
         tree = nothing,
+        syntax_version::VersionNumber,
     )
     isempty(expects) && return ExpectLine[]
     src = normalize_source(source)
     runic_regions = runic_off_regions(src)
-    call_arg_lines = multiline_call_interior_lines(src; tree = tree)
+    call_arg_lines = multiline_call_interior_lines(src; tree = tree, syntax_version = syntax_version)
     eligible = ExpectLine[]
     for g in contiguous_expect_groups(expects)
         anchor_li, code = group_attachment_code_line(g, src)
@@ -112,9 +113,16 @@ function _walk_green(node::GreenNode, pos::Int, src::AbstractString, out::Set{In
 end
 
 """Lines that lie strictly inside a multiline call-like expression (argument region)."""
-function multiline_call_interior_lines(source::AbstractString; tree = nothing)
+function multiline_call_interior_lines(
+        source::AbstractString;
+        tree = nothing,
+        syntax_version::Union{Nothing, VersionNumber} = nothing,
+    )
     src = normalize_source(source)
-    greentree = tree === nothing ? parse_source(src) : tree
+    syntax_version === nothing && throw(
+        InternalError("multiline_call_interior_lines requires syntax_version when tree is nothing"),
+    )
+    greentree = tree === nothing ? parse_source(src; syntax_version = syntax_version) : tree
     out = Set{Int}()
     _walk_green(greentree, 1, src, out)
     return out
