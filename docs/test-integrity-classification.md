@@ -66,18 +66,10 @@ appears as an executable driver statement at:
    recursively.
 
 It does **not** count inside `if`/`else`, loops, `let`, `function` / `macro`
-definitions, `quote`, or any other form.
-
-**`@testset` skip/broken (fail-closed):** Every macro argument is scanned for
-`skip` or `broken`, before and after the title string (`skip=true "name"`,
-`"name" skip=true`, `broken=true`, and nested skipped inner testsets). The body
-is **reachable** only when there is no such keyword, or every present keyword
-folds to `false`. If any keyword folds to `true`, or does not fold to a boolean
-(a variable, call, or other non-constant), the body is **unreachable** for
-covering a removal.
-
-Paths must fold to a string literal; dynamic includes never clear a removal.
-Unrecognized surrounding forms are not treated as covering.
+definitions, `quote`, or any other form. An `include` inside
+`@testset skip=true` or `@testset broken=true` does not count (the block does
+not run). Paths must fold to a string literal; dynamic includes never clear a
+removal. Unrecognized surrounding forms are not treated as covering.
 
 ### Split / rename fingerprint cover
 

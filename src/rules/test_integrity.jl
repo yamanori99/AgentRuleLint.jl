@@ -223,21 +223,8 @@ function _stmt_nodes_in_blocklike(node::SyntaxTree, pos::Int)
     return Tuple{SyntaxTree, Int}[(node, pos)]
 end
 
-function _testset_bool_kw_fold(node::SyntaxTree, src::AbstractString, pos::Int)
-    if syntax_kind(node) == KBool
-        t = _node_text_trim(node, src, pos)
-        t == "true" && return :fold_true
-        t == "false" && return :fold_false
-        return :unfoldable
-    end
-    v = _fold_atom(node, src, pos, 0, FoldBudget())
-    v === true && return :fold_true
-    v === false && return :fold_false
-    return :unfoldable
-end
-
-function _testset_kw_assign_state(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
-    syntax_kind(node) != KAssign && return :absent
+function _testset_kw_folded_true(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
+    syntax_kind(node) != KAssign && return _testset_flag_pair_true(node, src, pos, kw)
     left = nothing
     lp = 0
     right = nothing
@@ -253,60 +240,37 @@ function _testset_kw_assign_state(node::SyntaxTree, src::AbstractString, pos::In
             break
         end
     end
-    left === nothing && return :absent
-    right === nothing && return :absent
-    syntax_kind(left) != KIdentifier && return :absent
-    _node_text_trim(left, src, lp) != kw && return :absent
-    return _testset_bool_kw_fold(right, src, rp)
+    left === nothing && return false
+    right === nothing && return false
+    syntax_kind(left) != KIdentifier && return false
+    _node_text_trim(left, src, lp) != kw && return false
+    syntax_kind(right) == KBool && _node_text_trim(right, src, rp) == "true" && return true
+    return _fold_atom(right, src, rp, 0, FoldBudget()) === true
 end
 
-function _testset_kw_call_state(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
-    syntax_kind(node) == KCall || return :absent
+function _testset_flag_pair_true(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
+    syntax_kind(node) == KCall || return false
     name = ""
-    bool_lit = ""
+    bool_true = false
     for (c, cp) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
         if syntax_kind(c) == KIdentifier
             name = _node_text_trim(c, src, cp)
-        elseif syntax_kind(c) == KBool
-            bool_lit = _node_text_trim(c, src, cp)
+        elseif syntax_kind(c) == KBool && _node_text_trim(c, src, cp) == "true"
+            bool_true = true
         end
     end
-    name != kw && return :absent
-    bool_lit == "true" && return :fold_true
-    bool_lit == "false" && return :fold_false
-    return :unfoldable
-end
-
-function _testset_kw_arg_state(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
-    s = _testset_kw_assign_state(node, src, pos, kw)
-    s != :absent && return s
-    return _testset_kw_call_state(node, src, pos, kw)
-end
-
-function _merge_testset_kw_states(a::Symbol, b::Symbol)
-    (a == :unfoldable || b == :unfoldable) && return :unfoldable
-    (a == :fold_true || b == :fold_true) && return :fold_true
-    a == :fold_false && return :fold_false
-    b == :fold_false && return :fold_false
-    return a == :absent ? b : a
+    return name == kw && bool_true
 end
 
 function _testset_skip_or_broken(node::SyntaxTree, src::AbstractString, pos::Int)
     syntax_kind(node) != KMacrocall && return false
     _ti_macrocall_name(node, src, pos) != "testset" && return false
     args, argpos = _macrocall_args(node, pos)
-    skip_s = :absent
-    broken_s = :absent
     for (a, ap) in zip(args, argpos)
-        ks = _testset_kw_arg_state(a, src, ap, "skip")
-        ks != :absent && (skip_s = _merge_testset_kw_states(skip_s, ks))
-        kb = _testset_kw_arg_state(a, src, ap, "broken")
-        kb != :absent && (broken_s = _merge_testset_kw_states(broken_s, kb))
-    end
-    for s in (skip_s, broken_s)
-        s == :fold_true && return true
-        s == :unfoldable && return true
+        _folded_string_arg(a, src, ap) !== nothing && break
+        _testset_kw_folded_true(a, src, ap, "skip") && return true
+        _testset_kw_folded_true(a, src, ap, "broken") && return true
     end
     return false
 end
@@ -352,6 +316,22 @@ end
 
 function _ti_empty_fingerprint()
     return _TiFileFingerprint(Set{String}(), Dict(m => 0 for m in _TI_ASSERT_MACROS))
+end
+
+function _walk_literal_include_paths!(out::Vector{String}, node::SyntaxTree, src::AbstractString, pos::Int)
+    if syntax_kind(node) == KCall && _call_callee_ident(node, src, pos) == "include"
+        _try_push_literal_include_call!(out, node, src, pos)
+    end
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) || _walk_literal_include_paths!(out, c, src, cp)
+    end
+    return nothing
+end
+
+function _literal_include_paths_in_tree(tree::SyntaxTree, src::AbstractString)
+    out = String[]
+    _walk_literal_include_paths!(out, tree, src, 1)
+    return unique(out)
 end
 
 function _include_key_normalize(key::AbstractString)
