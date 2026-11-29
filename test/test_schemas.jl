@@ -281,6 +281,35 @@ function _collect_jsonl_live_outputs()
         config_from = "HEAD",
     )
     push!(outs, AgentRuleLint.format_json(res_git))
+    disp = AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL
+    d = AgentRuleLint.Violation(
+        "protected-paths",
+        AgentRuleLint.Origin.AGENTRULELINT,
+        AgentRuleLint.Level.FORBID,
+        "docs/x.txt",
+        AgentRuleLint.Span(1, 1, 1, 1),
+        1,
+        "v1:" * repeat('b', 40),
+        AgentRuleLint.ExpectStatus.NONE,
+        false,
+        "modified",
+        "",
+        "",
+        disp,
+    )
+    cs = AgentRuleLint.ConfigSource()
+    review_res = AgentRuleLint.CheckResult(
+        [d],
+        true,
+        0,
+        cs,
+        AgentRuleLint.OutputFormat.JSON,
+        20,
+        0,
+        0;
+        approval_by_review = true,
+    )
+    push!(outs, AgentRuleLint.format_json(review_res))
     return outs
 end
 

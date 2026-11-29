@@ -12,6 +12,15 @@ supported surface is marked with Julia `public` instead. `ParseError` is renamed
 `SourceError` (no alias) to reflect non-parse failures and avoid clashing with
 `JuliaSyntax.ParseError`. CLI exit codes and user-facing messages are unchanged.
 
+### Review finding dispositions and `--approval-by-review` ([#70](https://github.com/yamanori99/AgentRuleLint.jl/issues/70) step 1)
+
+Findings carry an internal `FindingDisposition` (`must-fix`, `needs-human-approval`,
+`information`). `protected-paths` sets `needs-human-approval`; integrity findings
+stay `must-fix`. CLI-only `--approval-by-review` lists review findings separately
+and excludes them from the exit code. Without the flag, output and exit behaviour
+are unchanged. JSON adds optional `disposition` on diagnostics when the flag is
+set (compatible schema bump). See `docs/review-findings.md`.
+
 ### One cause, one violation **[CI-breaking]** ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 
 `expect-audit` no longer reports both placement/anchor findings and a redundant

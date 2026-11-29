@@ -269,6 +269,7 @@ function _protected_paths_diag(
         message,
         spec.intent,
         spec.do_not,
+        FindingDisposition.NEEDS_HUMAN_APPROVAL,
     )
 end
 
