@@ -37,6 +37,17 @@
         end
     end
 
+    @testset "unknown rules.<id>" begin
+        @test config_msg("[rules.silent-cath]\nlevel = \"deny\"\n") ==
+            "unknown rule id 'silent-cath' in rules.silent-cath (did you mean \"silent-catch\"?)"
+        @test config_msg(
+            """
+            [rules]
+            silent-cath = { level = "deny" }
+            """,
+        ) == "unknown rule id 'silent-cath' in rules.silent-cath (did you mean \"silent-catch\"?)"
+    end
+
     @testset "top level" begin
         @test load_cfg("") isa AgentRuleLint.PolicyBundle
         @test config_msg("nope = 1\n") ==

@@ -5,11 +5,12 @@ using JuliaSyntax
 using PrecompileTools
 using StyledStrings
 using TOML
-using SHA: sha1
+using SHA
 export CheckResult, RuleSpec, Span, Violation, check
 export ConfigError, GitError, InternalError, ParseError
 
 const AGENTRULELINT_VERSION = pkgversion(@__MODULE__)
+const JULIASYNTAX_LOADED_VERSION_STRING = string(pkgversion(JuliaSyntax))
 
 include("enums.jl")
 include("types.jl")

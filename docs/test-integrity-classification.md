@@ -46,7 +46,7 @@ Every row marked "none" needs its own corpus before its default changes.
 | `deleted test/runtests.jl in diff` | exact | diff | `forbid` | The test driver must stay discoverable; deleting or renaming it away disables the whole suite. | `test/test_test_integrity.jl` testset `diff: renamed-away test/runtests.jl is flagged` | — | `test/test_test_integrity.jl` testsets `diff fp: runtests.jl kept when editing driver` |
 | `@test_skip count increased (base -> head)` | exact | diff | `deny` | Skipping a test can be legitimate (a known bug, a platform limit) if the reason is stated. | `test/test_test_integrity.jl` testsets `diff: skip count and runtests removal`, `diff: swap @test_skip for @test_broken in the same file is reported as a @test_broken increase`, `diff: moving only @test_skip to another file is flagged`; mutation `test/mutation/test_integrity_test_skip_count.jl` | Counts per macro and per file: swapping `@test_skip` for `@test_broken` in the same file is reported as a `@test_broken` increase, not a `@test_skip` increase; moving a skip to another file is reported. | `test/test_test_integrity.jl` testset `diff fp: @test_skip count not increased on legitimate edits` |
 | `@test_broken count increased (base -> head)` | exact | diff | `deny` | Marking a known bug with `@test_broken` until it is fixed is ordinary practice; it needs a reason, not a ban. | `test/test_test_integrity.jl` testset `diff: skip/broken in a newly added test file (base count 0)`; `test/test_integrity_mutation_skip.jl`; mutation `test/mutation/test_integrity_skip_broken.jl` | Same per-file counting as `@test_skip`. | `test/test_test_integrity.jl` testset `diff fp: @test_broken count not increased on legitimate edits` |
-| `removed from test/runtests.jl: include(...)` / `@testset "..."` | exact | diff | `deny` | Removing tests can be legitimate (the tested feature is removed, files are merged) if the reason is stated. | `include` removal: `test/test_test_integrity.jl` testset `diff: skip count and runtests removal`; `@testset` removal: `test/test_test_integrity.jl` testset `diff: @testset removed from test/runtests.jl is flagged`; `test/test_integrity_mutation_runtests.jl`; mutation `test/mutation/test_integrity_runtests_removal.jl`, `test/mutation/test_integrity_diff_include_cover.jl` | Head-reachable matching rule (below). Non-literal `include` paths are never treated as covered. | `test/test_test_integrity.jl` testsets `diff fp: runtests driver refactor without entry removal`, `diff fp: rename include with matching path`, `diff fp: wrap include inside @testset`, `diff fp: split one include into covered shards`, `diff fp: move @testset into an included file` |
+| `removed from test/runtests.jl: include(...)` / `@testset "..."` | exact | diff | `deny` | Removing tests can be legitimate (the tested feature is removed, files are merged) if the reason is stated. | `include` removal: `test/test_test_integrity.jl` testset `diff: skip count and runtests removal`; `@testset` removal: `test/test_test_integrity.jl` testset `diff: @testset removed from test/runtests.jl is flagged`; `test/test_integrity_mutation_runtests.jl`; mutation `test/mutation/test_integrity_runtests_removal.jl`, `test/mutation/test_integrity_diff_include_cover.jl`, `test/mutation/test_integrity_diff_reachable_include.jl` | Head-reachable matching rule (below). Non-literal `include` paths are never treated as covered. | `test/test_test_integrity.jl` testsets `diff fp: runtests driver refactor without entry removal`, `diff fp: rename include with matching path`, `diff fp: wrap include inside @testset`, `diff fp: split one include into covered shards`, `diff fp: move @testset into an included file` |
 | `deleted test file still referenced from base test/runtests.jl` (`expect_status: deleted_test`) | exact | diff | `deny` | Same as `include` removal: deleting a test file can be legitimate with a reason. | `test/test_test_integrity.jl` testsets `diff: renamed test file without runtests update is flagged`, `diff: test-integrity deleted findings use expect_status :deleted_test`, `diff: deleted included test file is flagged`, and the allowed case with a renamed `include` | Intended finding when the driver `include` is removed in the same diff (below). | `test/test_test_integrity.jl` testsets `diff fp: deleted test file when not referenced from base runtests`, `diff fp: delete test file with include removed reports intended finding` |
 | `@test_throws uses overly broad exception type` (`Exception`, `ErrorException`) | heuristic | syntax | `off` | `@test_throws ErrorException f()` is idiomatic when `f` calls `error("...")`. | `test/corpus/test_integrity_broad_throws.jl` via `test/test_test_integrity.jl`; mutation `test/mutation/test_integrity_broad_throws.jl` | Checks the tail name of the first argument only (`_BROAD_THROW_TYPES`): a user type named `Exception` is a false positive; `const E = Exception` and `@test_throws "msg" f()` are missed. | none |
 | `isapprox/≈ tolerance loosened vs base` | heuristic | diff | `off` | Pairing is approximate and unmatched pairs are skipped without a finding (fail-open). | `test/test_test_integrity.jl` (atol loosened, pairing after an insert, atol added); mutation `test/mutation/test_integrity_tolerance.jl` | Pairs by `@testset` title, `isapprox` argument signature, and ordinal; renaming the testset or changing the arguments leaves the pair unmatched and unchecked. Only literal `atol` / `rtol` on changed lines; infix `≈` has no keyword tolerances. Open: whether an unmatched pair should emit `analysis-incomplete`. | none |
@@ -54,24 +54,41 @@ Every row marked "none" needs its own corpus before its default changes.
 ## Head-reachable matching (diff, fail-closed)
 
 When the base `test/runtests.jl` drops a literal `include(...)` or a top-level
-`@testset "..."`, the check compares against **head** reachability only:
+`@testset "..."`, the check compares against **head** reachability only.
 
-- **Includes:** every literal `include("path")` in head `test/runtests.jl`,
-  including inside `@testset` blocks, must fold to a string literal. Dynamic
-  paths (interpolation, loops, non-literal variables) never clear a removal.
-- **Rename cover:** a removed include is cleared only when git reports a rename
-  from the old path to a new path that appears in head includes **and** the
-  renamed file’s `@test` count and `@testset` titles cover the base file’s
-  fingerprint (same counts, titles ⊆ head).
-- **Split cover:** when the old included file is deleted in the diff and head
-  adds new literal includes not present in base, cover requires the union of
-  those new head files to contain every base `@testset` title and at least as
-  many `@test` macros as the deleted file. Empty replacement shards fail.
-- **Moved `@testset`:** a removed driver-level `@testset` title is cleared when
-  the same title appears in a head-included file reachable from head
-  `runtests.jl`.
-- **File rename without driver lag:** unchanged from before; git rename with
-  matching head `include` clears `deleted test file` for the old path.
+### Driver `include` reachability
+
+A literal `include("path")` in head `test/runtests.jl` counts only when it
+appears as an executable driver statement at:
+
+1. top level of the file, or
+2. directly inside a `@testset` body (including nested `@testset` blocks),
+   recursively.
+
+It does **not** count inside `if`/`else`, loops, `let`, `function` / `macro`
+definitions, `quote`, or any other form. An `include` inside
+`@testset skip=true` or `@testset broken=true` does not count (the block does
+not run). Paths must fold to a string literal; dynamic includes never clear a
+removal. Unrecognized surrounding forms are not treated as covering.
+
+### Split / rename fingerprint cover
+
+For rename and split accounting, head must retain every base `@testset` title and
+at least as many of each Test assertion macro name as base, counted separately
+per macro: `@test`, `@test_throws`, `@test_broken`, `@test_skip`, `@test_logs`,
+`@test_warn`, `@test_nowarn`, and `@inferred`. Replacing `@test` with
+`@test_skip` or `@test_broken` in head does not cover a base `@test` drop; those
+macros are diff rows of their own.
+
+- **Rename cover:** git rename to a head-reachable include path, with fingerprint
+  cover on the renamed file.
+- **Split cover:** deleted included file in the diff; union of **new**
+  head-reachable includes (not in base driver) must cover the deleted file’s
+  fingerprint. Empty shards fail.
+- **Moved `@testset`:** removed driver title cleared when the same title appears
+  in a head-reachable included file.
+- **File rename without driver lag:** git rename with matching head-reachable
+  `include` clears `deleted test file` for the old path.
 
 Anything that cannot be resolved (missing head file in the parse set, unparsable
 driver, or non-literal includes) leaves the removal or deletion **reported**.

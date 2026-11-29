@@ -1062,6 +1062,92 @@
         end
     end
 
+    @testset "diff adversarial: dead-code include does not cover removal" begin
+        dead_wrappers = [
+            ("if false", "if false\ninclude(\"a.jl\")\nend"),
+            ("if true", "if true\ninclude(\"a.jl\")\nend"),
+            ("unused function", "function _unused_include()\ninclude(\"a.jl\")\nend"),
+            ("quote", "quote\ninclude(\"a.jl\")\nend"),
+            (
+                "macro",
+                "macro _dead_include()\nquote\ninclude(\"a.jl\")\nend\nend",
+            ),
+            ("for loop", "for _ in 1:0\ninclude(\"a.jl\")\nend"),
+            ("let", "let\ninclude(\"a.jl\")\nend"),
+            (
+                "@testset skip",
+                "@testset skip=true \"dead\" begin\ninclude(\"a.jl\")\nend",
+            ),
+        ]
+        for (_, wrapper) in dead_wrappers
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                mkpath(joinpath(dir, "test"))
+                write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
+                git_commit_all!(dir, "base")
+                write(joinpath(dir, "test", "runtests.jl"), wrapper * "\n")
+                git_commit_all!(dir, "dead wrap")
+                hits = ti_diff_hits(dir)
+                @test any(d -> occursin("removed from test/runtests.jl: include(a.jl)", d.message), hits)
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff adversarial: rename @test_throws-only file to empty is flagged" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"throws.jl\")\n")
+            write(
+                joinpath(dir, "test", "throws.jl"),
+                "f() = error(\"x\")\n@test_throws ErrorException f()\n",
+            )
+            git_commit_all!(dir, "base")
+            run_git_cmd(dir, "mv", "test/throws.jl", "test/empty.jl"; cwd = dir)
+            write(joinpath(dir, "test", "empty.jl"), "# stripped\n")
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"empty.jl\")\n")
+            git_commit_all!(dir, "drop throws")
+            hits = ti_diff_hits(dir)
+            @test any(d -> occursin("removed from test/runtests.jl: include(throws.jl)", d.message), hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff adversarial: split that swaps @test for @test_skip is flagged" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"all.jl\")\n")
+            write(
+                joinpath(dir, "test", "all.jl"),
+                "@testset \"one\" begin\nn = length([1]); @test n == 1\nend\n",
+            )
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "test", "a.jl"),
+                "@testset \"one\" begin\n@test_skip false\nend\n",
+            )
+            write(joinpath(dir, "test", "b.jl"), "# pad\n")
+            rm(joinpath(dir, "test", "all.jl"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\ninclude(\"b.jl\")\n")
+            git_commit_all!(dir, "skip swap")
+            hits = ti_diff_hits(dir)
+            @test any(d -> occursin("removed from test/runtests.jl: include(all.jl)", d.message), hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "diff: atol appears where base had none" begin
         dir = abspath(mktempdir())
         try

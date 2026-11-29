@@ -15,7 +15,7 @@ const CONFIG_SCHEMA_LOADER_ONLY_RULES = (
     "Integrity rule ids (analysis-incomplete, protected-paths, ceiling-ratchet, scope-paths) must use level = forbid.",
     "rules.\"shell-safety/process-pattern\" requires presets to include \"shell-safety\".",
     "rules.\"unsafe-boundary/strict\" requires presets to include \"unsafe-boundary/strict\".",
-    "Rule section ids (except preset rule table ids containing '/') must be valid kebab-case.",
+    "Only built-in and preset rule table ids registered in RULE_DEFS_BY_ID may appear under rules.",
     "Duplicate rules.<id> entries and rules / rules.* table shape constraints are loader-only.",
     "Built-in rule injection and preset activation follow loader policy beyond this schema.",
 )
@@ -26,7 +26,16 @@ function schema_overrides(::Type{HeaderRecord})
     return Dict(
         :type => Dict{String, Any}("const" => "header"),
         :position_encoding => Dict{String, Any}("const" => "utf8-codepoint-1based"),
-        :parser => Dict{String, Any}("description" => "Unstable in 0.1.0."),
+        :parser => Dict{String, Any}(
+            "pattern" => PARSER_IDENTITY_PATTERN,
+            "description" =>
+                "Loaded JuliaSyntax identity: JuliaSyntax@<package version>+<git-tree-sha1 prefix or unknown>. Identifies the parser package on disk, not the running Julia (see julia_version).",
+        ),
+        :syntax_version => Dict{String, Any}(
+            "pattern" => SYNTAX_VERSION_HEADER_PATTERN,
+            "description" =>
+                "Julia language version string passed to JuliaSyntax parseall for this check run (MAJOR.MINOR). One value per run until per-file versioning (#57).",
+        ),
     )
 end
 
@@ -233,13 +242,11 @@ end
 function _rules_section_schema()
     ids = sort(collect(keys(RULE_DEFS_BY_ID)))
     props = Dict{String, Any}(id => _config_table_object_schema(rule_config_key_table(id)) for id in ids)
-    common = _config_table_object_schema(RULE_COMMON_CONFIG_TABLE)
     return Dict{String, Any}(
         "type" => "object",
-        "description" =>
-            "Per-rule tables for built-in and preset rule ids. Additional kebab-case rule ids are accepted by the loader (#188) and validate against the common rule keys until that gap is closed.",
+        "description" => "Per-rule tables for built-in and preset rule ids.",
         "properties" => props,
-        "additionalProperties" => common,
+        "additionalProperties" => false,
     )
 end
 

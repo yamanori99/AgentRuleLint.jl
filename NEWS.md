@@ -9,11 +9,19 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 Diff mode no longer reports `removed from test/runtests.jl` when head still
 reaches the same tests via a git rename, a covered file split, a literal
 `include` moved inside a `@testset`, or a driver `@testset` moved into an
-included file. Split and rename covers require head files to retain every base
-`@testset` title and at least as many `@test` macros as the removed path.
-Deleting a test file **and** removing its driver `include` in the same diff
-still reports an **intended** `deleted test file … (include removed in same
-diff)` finding so reviewers see deliberate shrink.
+included file. Driver reachability counts only top-level and `@testset`-nested
+literal `include` paths (not dead code). Split and rename covers require head
+files to retain every base `@testset` title and per-macro Test assertion counts
+at least as high as base. Deleting a test file **and** removing its driver
+`include` in the same diff still reports an **intended** `deleted test file …
+(include removed in same diff)` finding so reviewers see deliberate shrink.
+
+### JSON header: `syntax_version` and correct `parser` identity
+
+`check --format=json` and `agentrulelint report` header records include `syntax_version`
+(`MAJOR.MINOR` passed to JuliaSyntax `parseall` for the run). The `parser` field now reports
+loaded JuliaSyntax (`JuliaSyntax@<version>+<git-tree-sha1 prefix>`) instead of the running
+Julia version.
 
 ### `protected-paths` diff excerpts anchor on changed lines
 
@@ -28,6 +36,12 @@ rules are unchanged.
 A comma-separated `--allow-paths` value with an empty item (doubled comma, leading or
 trailing comma, or only spaces between commas) is `ConfigError` (exit 2) naming the
 1-based position. Empty items were previously dropped silently.
+
+### **[CI-breaking]** unknown `[rules.<id>]` is `ConfigError`
+
+Each `[rules.<id>]` (including nested `[rules]` keys) must name a built-in or preset
+rule table id from `RULE_DEFS_BY_ID`. Unknown or misspelled ids fail closed (exit 2),
+with an optional `did you mean "<id>"?` hint when within edit distance 2.
 
 ### **[CI-breaking]** `agentrulelint_version` pin is `"MAJOR.MINOR"`
 
