@@ -156,7 +156,7 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │                ^^^^^^^^^^^^^^^^^^^^^^^^
 └ @ Project .AgentRuleLint.jl.toml ([[project_rules]])
 
-┌ Error: [AgentRuleLint] silent-catch [deny] (33 violations, ceiling 0)
+┌ Error: [AgentRuleLint] silent-catch [deny] (40 violations, ceiling 0)
 │   intent: Surface try/catch blocks that hide failures instead of rethrowing or
 │           throwing on unhandled paths.
 │   do_not: Use empty catch bodies, log-only handlers, or partial branches
@@ -213,38 +213,38 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
-│   test/corpus/silent_catch_capture_cross_testset.jl:4:1-4:11
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >         try
-│   test/corpus/silent_catch_capture_log_only.jl:3:1-3:7
+│   test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
-│   test/corpus/silent_catch_capture_nested_fn.jl:3:1-3:7
+│   test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
-│   test/corpus/silent_catch_capture_reassign.jl:3:1-3:7
+│   test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
-│   test/corpus/silent_catch_capture_reassign_begin.jl:3:1-3:7
+│   test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
-│   test/corpus/silent_catch_capture_reassign_destructure.jl:3:1-3:7
+│   test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
-│   test/corpus/silent_catch_capture_reassign_if_stmt.jl:4:1-4:7
+│   test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     try
-│ ... (+13 omitted)
+│   test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│ ... (+20 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-┌ Error: [AgentRuleLint] test-integrity [forbid] (13 violations, ceiling 0)
+┌ Error: [AgentRuleLint] test-integrity [forbid] (15 violations, ceiling 0)
 │   intent: Block hollow or weakened tests that always pass or shrink CI
 │           coverage.
 │   do_not: Trivially true @test expressions, broad @test_throws
@@ -252,6 +252,14 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │           removed test includes or testsets, early exit() in the suite driver,
 │           or looser isapprox/≈ tolerances vs base.
 │
+│   test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12-8:28
+│     @test condition is trivially true after constant folding
+│     >     return @test err isa Any
+│                  ^^^^^^^^^^^^^^^^^
+│   test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12-8:28
+│     @test condition is trivially true after constant folding
+│     >     return @test err === err
+│                  ^^^^^^^^^^^^^^^^^
 │   test/corpus/test_integrity_const_fold.jl:2:1-2:15
 │     @test condition is trivially true after constant folding
 │     > @test ALWAYS_OK
@@ -382,4 +390,4 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │ ... (+1 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 109 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)
+Summary: 118 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)

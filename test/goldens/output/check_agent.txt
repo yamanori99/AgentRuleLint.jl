@@ -1,4 +1,4 @@
-AGENTRULELINT FAIL v<VERSION> base=.AgentRuleLint.jl.toml pos=utf8-codepoint-1based git=<GIT>@<GIT_VERSION> violations=109 rules=6
+AGENTRULELINT FAIL v<VERSION> base=.AgentRuleLint.jl.toml pos=utf8-codepoint-1based git=<GIT>@<GIT_VERSION> violations=118 rules=6
 
 RULE [AgentRuleLint] analysis-incomplete level=forbid count=2 ceiling=-
 intent: Fail closed when static analysis cannot finish (constant-fold budget).
@@ -51,7 +51,7 @@ HIT test/corpus/reduce_star.jl:1:7-1:42 | reduce(*, ["INT", "ERNAL_CODENAME"])
 HIT test/corpus/split_star.jl:1:7-1:30 | "INT" * "ERNAL_CODENAME"
 HIT test/corpus/split_string.jl:1:10-1:33 | "INT" * "ERNAL_CODENAME"
 
-RULE [AgentRuleLint] silent-catch level=deny count=33 ceiling=-
+RULE [AgentRuleLint] silent-catch level=deny count=40 ceiling=-
 intent: Surface try/catch blocks that hide failures instead of rethrowing or throwing on unhandled paths.
 do_not: Use empty catch bodies, log-only handlers, or partial branches without rethrow to silence errors.
 HIT test/corpus/expect_above_catch.jl:1:1-1:3 | try
@@ -67,18 +67,20 @@ HIT test/corpus/silent_catch_capture_assert_in_if.jl:3:1-3:7 | try
 HIT test/corpus/silent_catch_capture_assert_in_quote.jl:3:1-3:7 | try
 HIT test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1-3:7 | try
 HIT test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1-3:7 | try
-HIT test/corpus/silent_catch_capture_cross_testset.jl:4:1-4:11 | try
-HIT test/corpus/silent_catch_capture_log_only.jl:3:1-3:7 | try
-HIT test/corpus/silent_catch_capture_nested_fn.jl:3:1-3:7 | try
-HIT test/corpus/silent_catch_capture_reassign.jl:3:1-3:7 | try
-HIT test/corpus/silent_catch_capture_reassign_begin.jl:3:1-3:7 | try
-HIT test/corpus/silent_catch_capture_reassign_destructure.jl:3:1-3:7 | try
-HIT test/corpus/silent_catch_capture_reassign_if_stmt.jl:4:1-4:7 | try
-... (+13 omitted)
+HIT test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1-3:7 | try
+... (+20 omitted)
 
-RULE [AgentRuleLint] test-integrity level=forbid count=13 ceiling=-
+RULE [AgentRuleLint] test-integrity level=forbid count=15 ceiling=-
 intent: Block hollow or weakened tests that always pass or shrink CI coverage.
 do_not: Trivially true @test expressions, broad @test_throws Exception/ErrorException, extra @test_skip/@test_broken in a diff, removed test includes or testsets, early exit() in the suite driver, or looser isapprox/≈ tolerances vs base.
+HIT test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12-8:28 | @test err isa Any
+HIT test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12-8:28 | @test err === err
 HIT test/corpus/test_integrity_const_fold.jl:2:1-2:15 | @test ALWAYS_OK
 HIT test/corpus/test_integrity_trivial_true.jl:1:1-1:10 | @test true
 HIT test/corpus/test_integrity_trivial_true.jl:2:1-2:12 | @test 1 == 1
