@@ -207,7 +207,7 @@ struct RuleSpec
     do_not::String
     extra::Dict{Symbol, String}
 end
-public Span, Violation, CheckResult, ConfigError, GitError, SourceError, InternalError, RuleSpec
+public CheckResult, ConfigError, GitError, InternalError, RuleSpec, SourceError, Span, Violation
 
 """One built-in or preset rule: identity, defaults, and registration metadata.
 
