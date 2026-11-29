@@ -50,12 +50,16 @@ function underline_for_span(line::AbstractString, span::Span; marker::Char = '^'
     n = length(line)
     sc = clamp(span.start_col, 1, max(n, 1))
     ec = clamp(span.end_col, sc, max(n, 1))
+    widths, _ = _human_line_metrics(line)
     buf = IOBuffer()
     for col in 1:n
-        if col < sc
-            write(buf, ' ')
-        elseif col <= ec
-            write(buf, marker)
+        cw = col <= length(widths) ? widths[col] : 1
+        for _ in 1:cw
+            if col < sc
+                write(buf, ' ')
+            elseif col <= ec
+                write(buf, marker)
+            end
         end
     end
     return String(take!(buf))
@@ -126,39 +130,6 @@ function verdict_exit_paren(result::CheckResult)
 end
 
 
-function _src_visible_body(src::AbstractString)
-    endswith(src, ELLIPSIS_CHAR) || return src
-    last = prevind(src, lastindex(src))
-    return last < firstindex(src) ? "" : src[firstindex(src):last]
-end
-
-function human_underline_for_display(
-        visible_line::AbstractString,
-        span::Span;
-        marker::Char = '~',
-    )
-    n = length(visible_line)
-    n == 0 && return ""
-    sc = clamp(span.start_col, 1, n)
-    ec = clamp(span.end_col, sc, n)
-    return underline_for_span(visible_line, Span(sc, sc, ec, ec); marker = marker)
-end
-
-function _human_gutter_underline_body(excerpt::AbstractString, span::Span; marker::Char = '~')
-    visible = _src_visible_body(excerpt)
-    ul_body = human_underline_for_display(visible, span; marker = marker)
-    isempty(ul_body) && return ""
-    ul = rstrip(ul_body, ' ')
-    isempty(ul) && return ""
-    if endswith(excerpt, ELLIPSIS_CHAR)
-        n = length(visible)
-        sc = clamp(span.start_col, 1, n)
-        ec = clamp(span.end_col, sc, n)
-        ec >= n && sc <= n && (ul = ul * ELLIPSIS_CHAR)
-    end
-    return ul
-end
-
 function human_rule_footer(rule_id::String, origin::Origin.T, config_path::AbstractString)
     if origin == Origin.AGENTRULELINT
         return "└ @ AgentRuleLint (run `agentrulelint explain $rule_id` for details)"
@@ -175,26 +146,46 @@ end
 const HUMAN_CODE_PREFIX = "│     > "
 const HUMAN_UNDERLINE_PREFIX = "│       "
 
+function human_codeblock_body_budget(output_width::Int)
+    return max(output_width - visible_textwidth(HUMAN_CODE_PREFIX), 1)
+end
+
 function _human_truncate_code(body::AbstractString, prefix::AbstractString, width::Int)
     budget = width - visible_textwidth(prefix)
     budget < 1 && return string(prefix, ELLIPSIS_CHAR)
     return string(prefix, _truncate_chars(body, budget, with_ellipsis = true))
 end
 
-function println_human_code_gutter(
-        buf::IO,
-        width::Int,
-        line::AbstractString,
-        span::Span,
-    )
+function println_human_code_gutter(buf::IO, width::Int, root::AbstractString, d::Violation)
     width < 1 && error("internal: invalid human output width")
-    line_prefix = HUMAN_CODE_PREFIX
-    ul_prefix = HUMAN_UNDERLINE_PREFIX
-    excerpt, omit_suffix, _ = _human_gutter_excerpt(line)
-    println(buf, string(line_prefix, excerpt, omit_suffix))
-    ul_display = _human_gutter_underline_body(excerpt, span; marker = '~')
-    isempty(ul_display) && return nothing
-    println(buf, string(ul_prefix, ul_display))
+    span = d.span
+    budget = human_codeblock_body_budget(width)
+    if span.start_line == span.end_line
+        line = source_line_at(root, d)
+        isempty(line) && return nothing
+        cols = _human_cols_on_line(span, span.start_line, length(line))
+        cols === nothing && return nothing
+        sc, ec = cols
+        win = human_snippet_window(line, sc, ec, budget)
+        println(buf, string(HUMAN_CODE_PREFIX, win.excerpt))
+        !isempty(win.underline) && println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline))
+        return nothing
+    end
+    start_line = source_line_number_at(root, d.path, span.start_line)
+    end_line = source_line_number_at(root, d.path, span.end_line)
+    if !isempty(start_line)
+        sc, ec = _human_cols_on_line(span, span.start_line, length(start_line))::Tuple{Int, Int}
+        win = human_snippet_window(start_line, sc, ec, budget; multiline_continues = true)
+        println(buf, string(HUMAN_CODE_PREFIX, win.excerpt))
+        !isempty(win.underline) && println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline))
+    end
+    span.end_line > span.start_line && println(buf, HUMAN_MULTILINE_CONNECTOR)
+    if !isempty(end_line) && span.end_line > span.start_line
+        sc, ec = _human_cols_on_line(span, span.end_line, length(end_line))::Tuple{Int, Int}
+        win = human_snippet_window(end_line, sc, ec, budget)
+        println(buf, string(HUMAN_CODE_PREFIX, win.excerpt))
+        !isempty(win.underline) && println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline))
+    end
     return nothing
 end
 

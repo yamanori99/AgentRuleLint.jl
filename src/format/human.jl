@@ -71,8 +71,7 @@ function format_human(
             end
             !isempty(d.message) &&
                 println_wrapped_labeled(buf, "│     ", "", d.message, width)
-            line = source_line_at(root, d)
-            !isempty(line) && println_human_code_gutter(buf, width, line, d.span)
+            println_human_code_gutter(buf, width, root, d)
         end
 
         if total > limit
