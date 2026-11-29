@@ -30,6 +30,7 @@ include("rules/project_rules.jl")
 include("rules/builtin_rules.jl")
 include("rules/registry.jl")
 include("exit_severity.jl")
+include("review_findings.jl")
 include("runner.jl")
 include("format/records.jl")
 include("format/json.jl")
@@ -123,6 +124,7 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         :exit_severity => nothing,
         :syntax_version => nothing,
         :diagnostic_width => nothing,
+        :approval_by_review => false,
     )
     i = 1
     positional = String[]
@@ -208,6 +210,13 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
             opts[:diagnostic_width] !== nothing &&
                 throw(ArgumentError("duplicate --diagnostic-width"))
             opts[:diagnostic_width] = _parse_diagnostic_width_cli(a[(length("--diagnostic-width=") + 1):end])
+        elseif a == "--approval-by-review"
+            opts[:approval_by_review] && throw(ArgumentError("duplicate --approval-by-review"))
+            opts[:approval_by_review] = true
+            i += 1
+            continue
+        elseif startswith(a, "--approval-by-review=")
+            throw(ArgumentError("--approval-by-review does not take a value (use --approval-by-review)"))
         elseif a == "--write"
             cmd == "ratchet" || throw(
                 ArgumentError("unknown option for $cmd: --write (use agentrulelint ratchet --write)"),
@@ -324,6 +333,7 @@ function _cli_check(positional::Vector{String}, opts)
         allow_paths = opts[:allow_paths],
         exit_severity = opts[:exit_severity],
         syntax_version_cli = syntax_cli,
+        approval_by_review = opts[:approval_by_review],
     )
     fmt = _resolve_emit_format(result, opts)
     _emit(result, fmt, opts; root = root)
@@ -444,6 +454,7 @@ function _print_cli_help(cmd::String)
                                           Fail at this level or above (default warn; CLI overrides config)
               --syntax-version MAJOR.MINOR  Julia syntax version for parsing (overrides target [compat] julia)
               --diagnostic-width N          Human output width (default 140 off TTY, else terminal width)
+              --approval-by-review          Defer protected-paths findings from exit (CLI only; see docs/review-findings.md)
 
             Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.
             """,

@@ -63,7 +63,12 @@ struct SummaryRecord
 end
 
 function SummaryRecord(result::CheckResult)
-    n_rules = length(unique(d.rule_id for d in active_violations(result.violations)))
+    listed = if result.approval_by_review
+        must_fix_active_violations(result.violations)
+    else
+        active_violations(result.violations)
+    end
+    n_rules = length(unique(d.rule_id for d in listed))
     return SummaryRecord(
         result.complete,
         result.exit_code,
