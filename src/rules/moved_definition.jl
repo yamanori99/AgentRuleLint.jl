@@ -35,7 +35,7 @@ and `json` output only.
 Cross-file and in-file reappearances after deletion are reported. When the deleted
 definition was under a protected path (per `protected-paths` policy), the message says so.
 
-For `git diff` rename pairs (`R`, `old_path` → `path`), a definition removed on the old path
+For rename pairs from diff name-status (`R`, `old_path` → `path`), a definition removed on the old path
 that reappears on the new path with the same name and fingerprint is treated as unchanged
 (not reported). Renames inside the pair (same fingerprint, different binding name) are still
 reported. Git copy events (`C`) do not get this suppression. When a rename record has no
