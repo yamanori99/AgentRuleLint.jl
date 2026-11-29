@@ -27,11 +27,52 @@ end
         @test d.anchor_line == 1
     end
 
+    @testset "multiline call drops redundant not-anchored on same expect" begin
+        fixture = mktempdir()
+        rel = "multiline_mismatch.jl"
+        hdr = "# " * "agentrulelint-expect: silent-catch"
+        try
+            write(joinpath(fixture, rel), "foo(\n    $hdr reason=\"in call\"\n    1,\n)\n")
+            res = AgentRuleLint.check(fixture; paths = [rel])
+            ea = filter(d -> d.rule_id == "expect-audit", res.violations)
+            @test length(ea) == 1
+            d = only(ea)
+            @test d.message == "expect inside multiline call arguments"
+            @test d.anchor_line == 2
+            @test d.span == AgentRuleLint.Span(2, 1, 2, 57)
+        finally
+            rm(fixture; recursive = true, force = true)
+        end
+    end
+
+    @testset "multiline and anchor mismatch on different lines stay two findings" begin
+        fixture = mktempdir()
+        rel = "mixed_lines.jl"
+        hdr = "# " * "agentrulelint-expect: silent-catch"
+        try
+            write(
+                joinpath(fixture, rel),
+                "foo(\n    $hdr reason=\"in call\"\n    1,\n)\n$hdr reason=\"plain\"\nx = 1\n",
+            )
+            res = AgentRuleLint.check(fixture; paths = [rel])
+            ea = filter(d -> d.rule_id == "expect-audit", res.violations)
+            @test length(ea) == 2
+            msgs = sort([d.message for d in ea])
+            @test msgs == [
+                "expect inside multiline call arguments",
+                "expect not anchored to rule target syntax",
+            ]
+        finally
+            rm(fixture; recursive = true, force = true)
+        end
+    end
+
     @testset "two misplaced expects stay two findings" begin
         fixture = mktempdir()
         rel = "two_expects.jl"
         try
-            # Build fixture text without the expect marker literal in this file (dogfood text scan).
+            # Workaround: expect-audit text/line scans false-positive on marker literals in
+            # this file (see PR #216 description); split the marker out of source text.
             hdr = "# " * "agentrulelint-expect: silent-catch"
             write(
                 joinpath(fixture, rel),

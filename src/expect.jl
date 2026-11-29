@@ -318,7 +318,7 @@ function expect_audit_text_diagnostics(fc::FileContext, policy::PolicyBundle)
         end
     end
 
-    return diags
+    return dedupe_expect_audit_placement_family!(diags)
 end
 
 function expects_eligible_for_suppression_text(expects::Vector{ExpectLine}, source::AbstractString)
@@ -422,7 +422,48 @@ function expect_audit_diagnostics(fc::FileContext, policy::PolicyBundle)
         end
     end
 
-    return diags
+    return dedupe_expect_audit_placement_family!(diags)
+end
+
+# One expect comment: at most one placement-family finding (Issue #110). Higher rank wins.
+const _EXPECT_PLACEMENT_ONE_CAUSE_RANK = Dict{String, Int}(
+    "expect inside multiline call arguments" => 50,
+    "expect inside runic:off region forbidden" => 45,
+    "expect forbidden above catch" => 40,
+    "blank line breaking expect attachment (unused)" => 20,
+    "expect not anchored to rule target syntax" => 10,
+)
+
+function _expect_placement_family_message(msg::AbstractString)
+    return haskey(_EXPECT_PLACEMENT_ONE_CAUSE_RANK, msg)
+end
+
+function dedupe_expect_audit_placement_family!(diags::Vector{Violation})
+    by_key = Dict{Tuple{String, Int}, Vector{Int}}()
+    for (i, d) in enumerate(diags)
+        d.rule_id != "expect-audit" && continue
+        _expect_placement_family_message(d.message) || continue
+        key = (d.path, d.anchor_line)
+        push!(get!(by_key, key, Int[]), i)
+    end
+    drop = Set{Int}()
+    for (_, idxs) in by_key
+        length(idxs) <= 1 && continue
+        best_i = idxs[1]
+        best_rank = _EXPECT_PLACEMENT_ONE_CAUSE_RANK[diags[best_i].message]
+        for i in idxs[2:end]
+            r = _EXPECT_PLACEMENT_ONE_CAUSE_RANK[diags[i].message]
+            if r > best_rank
+                push!(drop, best_i)
+                best_i = i
+                best_rank = r
+            else
+                push!(drop, i)
+            end
+        end
+    end
+    isempty(drop) && return diags
+    return Violation[d for (i, d) in enumerate(diags) if i ∉ drop]
 end
 
 const _PLACEMENT_SUBSUMES_UNUSED = (
