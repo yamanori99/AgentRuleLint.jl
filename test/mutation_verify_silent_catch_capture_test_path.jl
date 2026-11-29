@@ -17,7 +17,8 @@ try
     end
     """
     write(joinpath(_TMP, "src", "capture_assert_src.jl"), src_body)
-    ver = AgentRuleLint.agentrulelint_version_pin()
+    pkg = AgentRuleLint.AGENTRULELINT_VERSION
+    ver = string(pkg.major, ".", pkg.minor)
     cfg = """
     agentrulelint_version = \"$(ver)\"
 
