@@ -1,6 +1,7 @@
 # Verify dogfood forwards --approval-by-review to every check when DOGFOOD_APPROVAL_BY_REVIEW=1.
 # 0 = not detected (both human and json invocations carry the flag)
 # 42 = detected (mutation dropped flag from at least one check)
+using AgentRuleLint
 include(joinpath(@__DIR__, "..", "..", "git_test_helpers.jl"))
 
 const _DETECT = 42
@@ -57,7 +58,7 @@ function _repo_with_dogfood(dogfood_src::AbstractString)
     write(joinpath(dir, "Project.toml"), "name = \"StubPkg\"\nversion = \"0.0.1\"\n")
     write(joinpath(dir, "src.jl"), "v = 1\n")
     git_commit_all!(dir, "base")
-    run_git_cmd(dir, "branch", _BASE_REF, "HEAD"; cwd = dir)
+    AgentRuleLint.run_git_cmd(dir, "branch", _BASE_REF, "HEAD"; cwd = dir)
     write(joinpath(dir, "src.jl"), "v = 2\n")
     git_commit_all!(dir, "head")
     return dir
