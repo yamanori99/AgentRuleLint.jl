@@ -4,6 +4,11 @@ using AgentRuleLint
 
 const run_git_cmd = AgentRuleLint.run_git_cmd
 
+function _pad_src(core::String)
+    pad = join(["function _mut_pad_$i(x::Int)\n    return x + $i\nend" for i in 1:5], "\n\n")
+    return pad * "\n\n" * core
+end
+
 function main()
     return AgentRuleLint.git_run_scope() do
         dir = mktempdir()
@@ -24,42 +29,42 @@ function main()
                 """,
             )
             mkpath(joinpath(dir, "src"))
-            mkpath(joinpath(dir, "lib"))
             write(
                 joinpath(dir, "src", "a.jl"),
-                """
-                function anchor_fn(x)
-                    return x
-                end
-                """,
-            )
-            write(
-                joinpath(dir, "lib", "donor.jl"),
-                """
-                function donor_fn(p)
-                    return p + 3
-                end
-                """,
+                _pad_src(
+                    """
+                    @testset "box_a" begin
+                        function twin_fn(x)
+                            return x
+                        end
+                    end
+                    """,
+                ),
             )
             run_git_cmd(dir, "add", "-A"; cwd = dir)
             run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"; cwd = dir)
             run_git_cmd(dir, "mv", "src/a.jl", "src/b.jl"; cwd = dir)
-            run_git_cmd(dir, "add", "-A"; cwd = dir)
-            run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "rename"; cwd = dir)
-            write(joinpath(dir, "lib", "donor.jl"), "# gone\n")
             b_txt = read(joinpath(dir, "src", "b.jl"), String)
             write(
                 joinpath(dir, "src", "b.jl"),
-                b_txt * "\n\nfunction grafted_fn(p)\n    return p + 3\nend\n",
+                b_txt *
+                    """
+
+                    @testset "box_b" begin
+                        function twin_fn(y)
+                            return y
+                        end
+                    end
+                    """,
             )
             run_git_cmd(dir, "add", "-A"; cwd = dir)
             run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "head"; cwd = dir)
+            events = AgentRuleLint.git_diff_path_events(dir, "HEAD^1")
+            any(ev -> ev.status == 'R' && ev.old_path == "src/a.jl", events) || exit(2)
             res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
             hits = filter(d -> d.rule_id == "moved-definition", res.violations)
-            alive = any(
-                d -> occursin("donor_fn", d.message) && occursin("grafted_fn", d.message),
-                hits,
-            )
+            twin = filter(d -> occursin("twin_fn", d.message), hits)
+            alive = length(twin) == 1
             exit(alive ? 0 : 2)
         finally
             rm(dir, recursive = true, force = true)
