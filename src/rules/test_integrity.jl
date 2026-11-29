@@ -1,4 +1,6 @@
 const TEST_INTEGRITY_RULE = "test-integrity"
+
+const TEST_INTEGRITY_MSG_TRIVIAL = "@test condition is trivially true after constant folding"
 const RUNTESTS_REL = "test/runtests.jl"
 
 """Built-in default level for one detection row (single source for #180 / classification doc)."""
@@ -11,6 +13,7 @@ function test_integrity_builtin_level(det::TestIntegrityDetection.T)
     det == TestIntegrityDetection.RUNTESTS_REMOVED && return Level.DENY
     det == TestIntegrityDetection.DELETED_TEST_REFERENCED && return Level.DENY
     det == TestIntegrityDetection.BROAD_THROWS && return Level.ALLOW
+    det == TestIntegrityDetection.HEURISTIC_SELF_EQ && return Level.ALLOW
     det == TestIntegrityDetection.TOL_LOOSENED && return Level.ALLOW
     throw(InternalError("unknown TestIntegrityDetection: $det"))
 end
@@ -31,6 +34,7 @@ function test_integrity_detection_doc_label(det::TestIntegrityDetection.T)
         return "deleted test file still referenced from base test/runtests.jl"
     det == TestIntegrityDetection.BROAD_THROWS &&
         return "@test_throws uses overly broad exception type"
+    det == TestIntegrityDetection.HEURISTIC_SELF_EQ && return "@test compares an expression to itself (== or isequal may fail for NaN or missing)"
     det == TestIntegrityDetection.TOL_LOOSENED &&
         return "isapprox/≈ tolerance loosened vs base"
     throw(InternalError("unknown TestIntegrityDetection: $det"))
@@ -63,8 +67,8 @@ Built-in levels are per detection row (see docs/test-integrity-classification.md
 Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at
 forbid for every configured rule level, including allow. Rule level allow or warn
 affects only deny rows (skip/broken counts, runtests removals, deleted-file refs).
-Heuristic rows (broad @test_throws, isapprox tolerance) are off at every rule
-level; there is no config opt-in before 0.1.0.
+Heuristic rows (self-equality @test, broad @test_throws, isapprox tolerance) are
+off at every rule level; there is no config opt-in before 0.1.0.
 """
 
 function test_integrity_explain_extra()
@@ -739,6 +743,9 @@ function _walk_test_integrity_node!(
         pos::Int,
         track_exit::Bool,
     )
+    if syntax_kind(node) == KMacro || syntax_kind(node) == KQuote
+        return nothing
+    end
     if syntax_kind(node) == KMacrocall
         mname = _ti_macrocall_name(node, source, pos)
         if mname == "test"
@@ -768,6 +775,31 @@ function _walk_test_integrity_node!(
                         pos + syntax_span(node) - 1,
                         TEST_INTEGRITY_RULE,
                     )
+                else
+                    vac = classify_vacuous_test_condition(cond, source, cp)
+                    if vac == TEST_COND_EXACT_TRIVIAL
+                        _push_test_integrity!(
+                            diags,
+                            policy,
+                            TestIntegrityDetection.TRIVIAL_TEST,
+                            path,
+                            source,
+                            pos,
+                            pos + syntax_span(node) - 1,
+                            "@test condition is trivially true after constant folding",
+                        )
+                    elseif vac == TEST_COND_HEURISTIC_SELF_EQ
+                        _push_test_integrity!(
+                            diags,
+                            policy,
+                            TestIntegrityDetection.HEURISTIC_SELF_EQ,
+                            path,
+                            source,
+                            pos,
+                            pos + syntax_span(node) - 1,
+                            "@test compares an expression to itself (== or isequal may fail for NaN or missing)",
+                        )
+                    end
                 end
             end
         elseif mname == "test_throws"
