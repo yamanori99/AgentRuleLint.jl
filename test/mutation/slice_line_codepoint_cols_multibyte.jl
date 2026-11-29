@@ -3,21 +3,22 @@ include("mutation_lib.jl")
 const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 
 run_source_mutation(;
-    name = "codepoint_col_end_index multibyte end",
+    name = "slice_line_codepoint_cols multibyte end column",
     rel_path = "src/syntax/normalize.jl",
-    needle = """function codepoint_col_end_index(line::AbstractString, col::Int)
-    isempty(line) && return lastindex(line)
-    ec = min(max(col, 1), length(line))
-    ec >= length(line) && return lastindex(line)
+    needle = """
     i_after = codepoint_col_start_index(line, ec + 1)
-    return prevind(line, i_after)
-end""",
-    replacement = """function codepoint_col_end_index(line::AbstractString, col::Int)
-    i = codepoint_col_start_index(line, col)
-    i >= lastindex(line) && return lastindex(line)
-    nxt = nextind(line, i)
-    return nxt > lastindex(line) ? lastindex(line) : nxt - 1
-end""",
+    return line[i0:prevind(line, i_after)]
+""",
+    replacement = """
+    i = codepoint_col_start_index(line, ec)
+    i1 = if i >= lastindex(line)
+        lastindex(line)
+    else
+        nxt = nextind(line, i)
+        nxt > lastindex(line) ? lastindex(line) : nxt - 1
+    end
+    return line[i0:i1]
+""",
     verify = root -> begin
         script = """
         using AgentRuleLint
