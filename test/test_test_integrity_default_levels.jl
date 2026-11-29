@@ -66,7 +66,10 @@
             git_commit_all!(dir, "base")
             write(
                 joinpath(dir, "test", "case.jl"),
-                "# agentrulelint-expect: test-integrity reason=\"known platform flake\"\n@test 1 == 1\n@test_skip false\n",
+                """
+                # agentrulelint-expect: test-integrity reason=\"known platform flake\"
+                @test_skip false
+                """,
             )
             git_commit_all!(dir, "skip")
             res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
@@ -87,7 +90,11 @@
     @testset "heuristic rows off unless rule level is forbid (opt-in)" begin
         dir = abspath(mktempdir())
         try
-            cp(joinpath(ROOT, "test", "corpus", "test_integrity_broad_throws.jl"), joinpath(dir, "broad.jl"))
+            mkpath(joinpath(dir, "test"))
+            cp(
+                joinpath(ROOT, "test", "corpus", "test_integrity_broad_throws.jl"),
+                joinpath(dir, "test", "broad.jl"),
+            )
             write(
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
                 """
@@ -97,7 +104,7 @@
                 level = \"deny\"
                 """,
             )
-            res_deny = AgentRuleLint.check(dir; paths = ["broad.jl"])
+            res_deny = AgentRuleLint.check(dir; paths = [joinpath("test", "broad.jl")])
             @test isempty(filter(d -> d.rule_id == "test-integrity", res_deny.violations))
 
             write(
@@ -109,7 +116,7 @@
                 level = \"forbid\"
                 """,
             )
-            res_forbid = AgentRuleLint.check(dir; paths = ["broad.jl"])
+            res_forbid = AgentRuleLint.check(dir; paths = [joinpath("test", "broad.jl")])
             h = filter(d -> d.rule_id == "test-integrity", res_forbid.violations)
             @test !isempty(h)
             @test all(d -> d.level == AgentRuleLint.Level.DENY, h)

@@ -171,10 +171,10 @@ function _ti_class_parse_detections_table_rows(doc_path::AbstractString)
                 default_col = findfirst(==("Default"), cells)
                 default_col === nothing &&
                     error("Detections table missing Default column header")
-                default_col = default_col - 1
             elseif default_col > 0 && length(cells) >= default_col
                 det = _ti_class_strip_detection_backticks(cells[1])
                 def = replace(strip(cells[default_col]), '`' => "")
+                def = replace(def, r"\s*\(already\)" => "")
                 push!(rows, (det, def))
             end
         end
@@ -189,8 +189,8 @@ function _ti_class_expected_default_for_row(row_label::AbstractString)
         _ti_class_row_matches_label(row_label, label) || continue
         return _TI_CLASS_ARL.test_integrity_detection_default_level_wire(det)
     end
-    row_label == "Constant-fold budget exceeded while checking `@test` (rule `analysis-incomplete`)" &&
-        return "forbid"
+    startswith(row_label, "Constant-fold budget exceeded while checking @test") &&
+        occursin("analysis-incomplete", row_label) && return "forbid"
     return nothing
 end
 

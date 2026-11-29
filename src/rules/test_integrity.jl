@@ -29,7 +29,7 @@ const TEST_INTEGRITY_DETECTION_DOC_LABELS = Dict(
     TestIntegrityDetection.TOL_LOOSENED => "isapprox/≈ tolerance loosened vs base",
 )
 
-function test_integrity_detection_default_level_wire(det::TestIntegrityDetection)
+function test_integrity_detection_default_level_wire(det::TestIntegrityDetection.T)
     lvl = TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL[det]
     return lvl == Level.ALLOW ? "off" : lowercase(string(lvl))
 end
@@ -73,7 +73,7 @@ function _test_integrity_rule_enabled(policy::PolicyBundle)
     return rule.level != Level.ALLOW
 end
 
-function _test_integrity_effective_level(policy::PolicyBundle, det::TestIntegrityDetection)
+function _test_integrity_effective_level(policy::PolicyBundle, det::TestIntegrityDetection.T)
     rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
     rule === nothing && return Level.ALLOW
     rule.level == Level.ALLOW && return Level.ALLOW
@@ -101,7 +101,7 @@ end
 function _push_test_integrity!(
         diags::Vector{Violation},
         policy::PolicyBundle,
-        det::TestIntegrityDetection,
+        det::TestIntegrityDetection.T,
         path::String,
         source::AbstractString,
         byte_start::Int,
@@ -1115,7 +1115,7 @@ end
 function _push_deleted_test_file!(
         diags::Vector{Violation},
         policy::PolicyBundle,
-        det::TestIntegrityDetection,
+        det::TestIntegrityDetection.T,
         anchor_path::String,
         anchor_src::AbstractString,
         diff_scope::DiffScope,
