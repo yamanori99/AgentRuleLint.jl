@@ -2,6 +2,16 @@ const TEST_INTEGRITY_RULE = "test-integrity"
 const RUNTESTS_REL = "test/runtests.jl"
 
 const _SKIP_BROKEN_MACROS = ("test_skip", "test_broken")
+const _TI_ASSERT_MACROS = (
+    "test",
+    "test_throws",
+    "test_broken",
+    "test_skip",
+    "test_logs",
+    "test_warn",
+    "test_nowarn",
+    "inferred",
+)
 const _BROAD_THROW_TYPES = ("Exception", "ErrorException")
 
 struct RuntestsEntry
@@ -105,254 +115,6 @@ function _macrocall_args(node::SyntaxTree, pos::Int)
     return args, argpos
 end
 
-function _test_integrity_skip_reason_level(policy::PolicyBundle)
-    rule = get(policy.rules, TEST_INTEGRITY_SKIP_REASON_RULE, nothing)
-    rule === nothing && return Level.ALLOW
-    return rule.level == Level.ALLOW ? Level.ALLOW : rule.level
-end
-
-function _test_integrity_skip_reason_spec(policy::PolicyBundle)
-    rule = get(policy.rules, TEST_INTEGRITY_SKIP_REASON_RULE, nothing)
-    rule === nothing && return ("", "")
-    return rule.intent, rule.do_not
-end
-
-function _test_integrity_skip_reason_active(policy::PolicyBundle)
-    return _test_integrity_skip_reason_level(policy) != Level.ALLOW
-end
-
-function _push_test_integrity_skip_reason!(
-        diags::Vector{Violation},
-        policy::PolicyBundle,
-        path::String,
-        source::AbstractString,
-        byte_start::Int,
-        byte_end::Int,
-        msg::String,
-    )
-    lvl = _test_integrity_skip_reason_level(policy)
-    lvl == Level.ALLOW && return
-    intent, do_not = _test_integrity_skip_reason_spec(policy)
-    sp = span_from_byte_range(source, byte_start, byte_end)
-    push!(
-        diags,
-        Violation(
-            TEST_INTEGRITY_SKIP_REASON_RULE,
-            Origin.AGENTRULELINT,
-            lvl,
-            path,
-            sp,
-            sp.start_line,
-            "",
-            ExpectStatus.NONE,
-            false,
-            msg,
-            intent,
-            do_not,
-        ),
-    )
-    return nothing
-end
-
-function _ti_eol_comment_text(source::AbstractString, line_no::Int)
-    line_no < 1 && return ""
-    _, line_text, _ = line_byte_span(source, line_no)
-    idx = findfirst('#', line_text)
-    idx === nothing && return ""
-    cut = idx isa AbstractRange ? first(idx) : idx
-    return strip(line_text[(cut + 1):end])
-end
-
-function _ti_comment_text_on_or_above(source::AbstractString, line_no::Int)
-    parts = String[]
-    if line_no >= 2
-        txt = _ti_eol_comment_text(source, line_no - 1)
-        !isempty(txt) && push!(parts, txt)
-    end
-    txt = _ti_eol_comment_text(source, line_no)
-    !isempty(txt) && push!(parts, txt)
-    if line_no >= 2
-        upper = get(standalone_comment_lines(source), line_no - 1, "")
-        !isempty(upper) && push!(parts, upper)
-    end
-    return isempty(parts) ? "" : join(parts, "\n")
-end
-
-function _ti_comment_has_issue_ref(text::AbstractString)
-    isempty(text) && return false
-    for line in eachsplit(text, '\n')
-        t = strip(line)
-        isempty(t) && continue
-        occursin(r"#\d+", t) && return true
-        # End-of-line `#35` yields comment body `35` (leading `#` is the delimiter).
-        occursin(r"^\d+\z", t) && return true
-        occursin(r"https?://github\.com/[^/\s]+/[^/\s]+/issues/\d+", t) && return true
-    end
-    return false
-end
-
-function _ti_adjacent_issue_comment(source::AbstractString, line_no::Int)
-    return _ti_comment_has_issue_ref(_ti_comment_text_on_or_above(source, line_no))
-end
-
-function _ti_read_kw_assign(node::SyntaxTree, cp::Int, src::AbstractString)
-    syntax_kind(node) == KAssign || return nothing
-    key = ""
-    val_node = nothing
-    val_pos = 0
-    for (d, dp) in _child_positions(node, cp)[1]
-        syntax_is_trivia(d) && continue
-        if syntax_kind(d) == KIdentifier && isempty(key)
-            key = _node_text_trim(d, src, dp)
-        elseif val_node === nothing
-            val_node = d
-            val_pos = dp
-        end
-    end
-    (isempty(key) || val_node === nothing) && return nothing
-    return (key, val_node, val_pos)
-end
-
-function _ti_collect_kw_assigns!(
-        out::Vector{Tuple{String, SyntaxTree, Int}},
-        node::SyntaxTree,
-        pos::Int,
-        src::AbstractString,
-    )
-    k = syntax_kind(node)
-    if k == KParameters
-        for (cc, cpp) in _child_positions(node, pos)[1]
-            kw = _ti_read_kw_assign(cc, cpp, src)
-            kw === nothing && continue
-            push!(out, kw)
-        end
-    elseif k == KAssign
-        kw = _ti_read_kw_assign(node, pos, src)
-        kw === nothing || push!(out, kw)
-    elseif k == KCall
-        for (c, cp) in _child_positions(node, pos)[1]
-            syntax_is_trivia(c) && continue
-            _ti_collect_kw_assigns!(out, c, cp, src)
-        end
-    end
-    return nothing
-end
-
-function _ti_kw_assignments(node::SyntaxTree, pos::Int, src::AbstractString)
-    out = Tuple{String, SyntaxTree, Int}[]
-    syntax_kind(node) == KMacrocall || return out
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_kind(c) == KMacroName && continue
-        syntax_is_trivia(c) && continue
-        _ti_collect_kw_assigns!(out, c, cp, src)
-    end
-    return out
-end
-
-function _ti_kw_value_is_false(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KBool && return _node_text_trim(node, src, pos) == "false"
-    return false
-end
-
-function _ti_test_kw_needs_issue(key::AbstractString, val_node::SyntaxTree, src::AbstractString, val_pos::Int)
-    key == "broken" && return !_ti_kw_value_is_false(val_node, src, val_pos)
-    key == "skip" && return !_ti_kw_value_is_false(val_node, src, val_pos)
-    return false
-end
-
-function _ti_macro_has_context_kw(node::SyntaxTree, pos::Int, src::AbstractString)
-    for (key, _, _) in _ti_kw_assignments(node, pos, src)
-        key == "context" && return true
-    end
-    return false
-end
-
-function _ti_test_skip_reason_invalid(args::Vector{SyntaxTree}, argpos::Vector{Int}, src::AbstractString)
-    isempty(args) && return true
-    n1 = args[1]
-    p1 = argpos[1]
-    syntax_kind(n1) != KStringExpr && return true
-    _string_node_interpolated(n1, p1) && return true
-    lit = _fold_atom(n1, src, p1, 0, FoldBudget())
-    lit === nothing && return true
-    return isempty(strip(lit))
-end
-
-function _ti_push_skip_reason_syntax!(
-        diags::Vector{Violation},
-        policy::PolicyBundle,
-        path::String,
-        source::AbstractString,
-        node::SyntaxTree,
-        pos::Int,
-        mname::AbstractString,
-    )
-    _test_integrity_skip_reason_active(policy) || return nothing
-    mname = String(mname)
-    byte_end = pos + syntax_span(node) - 1
-    line = line_number_at_byte(source, pos)
-    if _ti_macro_has_context_kw(node, pos, source)
-        _push_test_integrity_skip_reason!(
-            diags,
-            policy,
-            path,
-            source,
-            pos,
-            byte_end,
-            "skip/broken test macros must not use a context= keyword",
-        )
-    end
-    if mname == "test_skip"
-        args, argpos = _macrocall_args(node, pos)
-        _ti_test_skip_reason_invalid(args, argpos, source) && _push_test_integrity_skip_reason!(
-            diags,
-            policy,
-            path,
-            source,
-            pos,
-            byte_end,
-            "@test_skip requires a non-empty literal reason string as its first argument",
-        )
-    elseif mname == "test_broken"
-        _ti_adjacent_issue_comment(source, line) || _push_test_integrity_skip_reason!(
-            diags,
-            policy,
-            path,
-            source,
-            pos,
-            byte_end,
-            "@test_broken requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
-        )
-    elseif mname == "test"
-        for (key, val_node, val_pos) in _ti_kw_assignments(node, pos, source)
-            _ti_test_kw_needs_issue(key, val_node, source, val_pos) || continue
-            _ti_adjacent_issue_comment(source, line) && continue
-            if key == "skip"
-                _push_test_integrity_skip_reason!(
-                    diags,
-                    policy,
-                    path,
-                    source,
-                    pos,
-                    byte_end,
-                    "@test with skip= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
-                )
-            else
-                _push_test_integrity_skip_reason!(
-                    diags,
-                    policy,
-                    path,
-                    source,
-                    pos,
-                    byte_end,
-                    "@test with broken= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
-                )
-            end
-        end
-    end
-    return nothing
-end
-
 function _qualified_ident_tail(node::SyntaxTree, src::AbstractString, pos::Int)
     if syntax_kind(node) == KIdentifier
         return _node_text_trim(node, src, pos)
@@ -426,6 +188,360 @@ function _top_level_include_paths(tree::SyntaxTree, src::AbstractString)
     return paths
 end
 
+function _try_push_literal_include_call!(out::Vector{String}, node::SyntaxTree, src::AbstractString, pos::Int)
+    syntax_kind(node) == KCall || return
+    _call_callee_ident(node, src, pos) == "include" || return
+    kids, _ = _child_positions(node, pos)
+    lit = nothing
+    litp = 0
+    seen_callee = false
+    for (c, cp) in kids
+        syntax_is_trivia(c) && continue
+        if !seen_callee
+            seen_callee = true
+            continue
+        end
+        lit = c
+        litp = cp
+        break
+    end
+    lit === nothing && return
+    path = _folded_string_arg(lit, src, litp)
+    path === nothing && return
+    push!(out, path)
+    return nothing
+end
+
+function _stmt_nodes_in_blocklike(node::SyntaxTree, pos::Int)
+    if syntax_kind(node) == KBlock
+        out = Tuple{SyntaxTree, Int}[]
+        for (c, cp) in _child_positions(node, pos)[1]
+            syntax_is_trivia(c) || push!(out, (c, cp))
+        end
+        return out
+    end
+    return Tuple{SyntaxTree, Int}[(node, pos)]
+end
+
+function _testset_bool_kw_fold(node::SyntaxTree, src::AbstractString, pos::Int)
+    if syntax_kind(node) == KBool
+        t = _node_text_trim(node, src, pos)
+        t == "true" && return :fold_true
+        t == "false" && return :fold_false
+        return :unfoldable
+    end
+    v = _fold_atom(node, src, pos, 0, FoldBudget())
+    v === true && return :fold_true
+    v === false && return :fold_false
+    return :unfoldable
+end
+
+function _testset_kw_assign_state(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
+    syntax_kind(node) != KAssign && return :absent
+    left = nothing
+    lp = 0
+    right = nothing
+    rp = 0
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        if left === nothing
+            left = c
+            lp = cp
+        else
+            right = c
+            rp = cp
+            break
+        end
+    end
+    left === nothing && return :absent
+    right === nothing && return :absent
+    syntax_kind(left) != KIdentifier && return :absent
+    _node_text_trim(left, src, lp) != kw && return :absent
+    return _testset_bool_kw_fold(right, src, rp)
+end
+
+function _testset_kw_call_state(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
+    syntax_kind(node) == KCall || return :absent
+    name = ""
+    bool_lit = ""
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        if syntax_kind(c) == KIdentifier
+            name = _node_text_trim(c, src, cp)
+        elseif syntax_kind(c) == KBool
+            bool_lit = _node_text_trim(c, src, cp)
+        end
+    end
+    name != kw && return :absent
+    bool_lit == "true" && return :fold_true
+    bool_lit == "false" && return :fold_false
+    return :unfoldable
+end
+
+function _testset_kw_arg_state(node::SyntaxTree, src::AbstractString, pos::Int, kw::AbstractString)
+    s = _testset_kw_assign_state(node, src, pos, kw)
+    s != :absent && return s
+    return _testset_kw_call_state(node, src, pos, kw)
+end
+
+function _merge_testset_kw_states(a::Symbol, b::Symbol)
+    (a == :unfoldable || b == :unfoldable) && return :unfoldable
+    (a == :fold_true || b == :fold_true) && return :fold_true
+    a == :fold_false && return :fold_false
+    b == :fold_false && return :fold_false
+    return a == :absent ? b : a
+end
+
+function _testset_skip_or_broken(node::SyntaxTree, src::AbstractString, pos::Int)
+    syntax_kind(node) != KMacrocall && return false
+    _ti_macrocall_name(node, src, pos) != "testset" && return false
+    args, argpos = _macrocall_args(node, pos)
+    skip_s = :absent
+    broken_s = :absent
+    for (a, ap) in zip(args, argpos)
+        ks = _testset_kw_arg_state(a, src, ap, "skip")
+        ks != :absent && (skip_s = _merge_testset_kw_states(skip_s, ks))
+        kb = _testset_kw_arg_state(a, src, ap, "broken")
+        kb != :absent && (broken_s = _merge_testset_kw_states(broken_s, kb))
+    end
+    for s in (skip_s, broken_s)
+        s == :fold_true && return true
+        s == :unfoldable && return true
+    end
+    return false
+end
+
+function _scan_driver_reachable_stmt!(out::Vector{String}, node::SyntaxTree, src::AbstractString, pos::Int)
+    if syntax_kind(node) == KCall && _call_callee_ident(node, src, pos) == "include"
+        _try_push_literal_include_call!(out, node, src, pos)
+        return nothing
+    end
+    if syntax_kind(node) == KMacrocall && _ti_macrocall_name(node, src, pos) == "testset"
+        _testset_skip_or_broken(node, src, pos) && return nothing
+        args, argpos = _macrocall_args(node, pos)
+        length(args) < 2 && return nothing
+        for i in 2:length(args)
+            for (stmt, sp) in _stmt_nodes_in_blocklike(args[i], argpos[i])
+                _scan_driver_reachable_stmt!(out, stmt, src, sp)
+            end
+        end
+    end
+    return nothing
+end
+
+function _driver_reachable_include_paths(tree::SyntaxTree, src::AbstractString)
+    out = String[]
+    for (node, pos) in _toplevel_stmt_nodes(tree)
+        _scan_driver_reachable_stmt!(out, node, src, pos)
+    end
+    return unique(out)
+end
+
+function _driver_reachable_include_paths_from_testset(node::SyntaxTree, src::AbstractString, pos::Int)
+    out = String[]
+    _testset_skip_or_broken(node, src, pos) && return out
+    args, argpos = _macrocall_args(node, pos)
+    length(args) < 2 && return out
+    for i in 2:length(args)
+        for (stmt, sp) in _stmt_nodes_in_blocklike(args[i], argpos[i])
+            _scan_driver_reachable_stmt!(out, stmt, src, sp)
+        end
+    end
+    return unique(out)
+end
+
+function _ti_empty_fingerprint()
+    return _TiFileFingerprint(Set{String}(), Dict(m => 0 for m in _TI_ASSERT_MACROS))
+end
+
+function _include_key_normalize(key::AbstractString)
+    p = normalize_path(key)
+    !startswith(p, "test/") && (p = "test/" * lstrip(p, '/'))
+    return p
+end
+
+struct _TiFileFingerprint
+    testsets::Set{String}
+    macro_counts::Dict{String, Int}
+end
+
+function _walk_testset_titles!(titles::Set{String}, node::SyntaxTree, src::AbstractString, pos::Int)
+    if syntax_kind(node) == KMacrocall && _ti_macrocall_name(node, src, pos) == "testset"
+        args, argpos = _macrocall_args(node, pos)
+        if !isempty(args)
+            title = _folded_string_arg(args[1], src, argpos[1])
+            title !== nothing && push!(titles, title)
+        end
+    end
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) || _walk_testset_titles!(titles, c, src, cp)
+    end
+    return nothing
+end
+
+function _ti_file_fingerprint(tree::SyntaxTree, src::AbstractString)
+    titles = Set{String}()
+    _walk_testset_titles!(titles, tree, src, 1)
+    counts = _count_macro_ops(tree, src, _TI_ASSERT_MACROS)
+    return _TiFileFingerprint(titles, counts)
+end
+
+function _ti_fingerprint_covers(base::_TiFileFingerprint, head::_TiFileFingerprint)
+    issubset(base.testsets, head.testsets) || return false
+    for m in _TI_ASSERT_MACROS
+        get(head.macro_counts, m, 0) >= get(base.macro_counts, m, 0) || return false
+    end
+    return true
+end
+
+function _ti_merge_fingerprints(a::_TiFileFingerprint, b::_TiFileFingerprint)
+    counts = copy(a.macro_counts)
+    for (m, n) in b.macro_counts
+        counts[m] = get(counts, m, 0) + n
+    end
+    return _TiFileFingerprint(union(a.testsets, b.testsets), counts)
+end
+
+function _context_for_path(contexts::Vector{FileContext}, relpath::AbstractString)
+    norm = _include_key_normalize(relpath)
+    for fc in contexts
+        normalize_path(fc.parsed.path) == norm && return fc
+    end
+    return nothing
+end
+
+function _path_deleted_in_diff(path_events::Vector{DiffPathEvent}, rel::AbstractString)
+    norm = _include_key_normalize(rel)
+    for ev in path_events
+        if ev.status == 'D' && _include_paths_match(ev.path, norm)
+            return true
+        elseif ev.status == 'R' && !isempty(ev.old_path) && _include_paths_match(ev.old_path, norm)
+            return true
+        end
+    end
+    return false
+end
+
+function _include_rename_covers_include_key(
+        inc_key::AbstractString,
+        root::AbstractString,
+        base_sha::AbstractString,
+        contexts::Vector{FileContext},
+        head_includes::Set{String},
+        path_events::Vector{DiffPathEvent},
+    )
+    old_norm = _include_key_normalize(inc_key)
+    _rename_covers_include(old_norm, head_includes, path_events) || return false
+    new_norm = ""
+    for ev in path_events
+        ev.status != 'R' && continue
+        isempty(ev.old_path) && continue
+        _include_paths_match(ev.old_path, old_norm) || continue
+        new_norm = _normalize_test_include_path(ev.path)
+        break
+    end
+    isempty(new_norm) && return false
+    git_tree_path_exists(root, base_sha, old_norm) || return false
+    base_src = git_show_blob_at_commit(root, base_sha, old_norm)
+    base_tree = parse_source(base_src; filename = old_norm)
+    base_fp = _ti_file_fingerprint(base_tree, base_src)
+    fc = _context_for_path(contexts, new_norm)
+    fc === nothing && return false
+    fc.tree === nothing && return false
+    new_fp = _ti_file_fingerprint(fc.tree, fc.parsed.normalized)
+    return _ti_fingerprint_covers(base_fp, new_fp)
+end
+
+function _split_covers_removed_include(
+        inc_key::AbstractString,
+        root::AbstractString,
+        base_sha::AbstractString,
+        contexts::Vector{FileContext},
+        path_events::Vector{DiffPathEvent},
+        base_driver_includes::Set{String},
+        head_driver_includes::Set{String},
+    )
+    old_norm = _include_key_normalize(inc_key)
+    _path_deleted_in_diff(path_events, old_norm) || return false
+    git_tree_path_exists(root, base_sha, old_norm) || return false
+    base_src = git_show_blob_at_commit(root, base_sha, old_norm)
+    base_tree = parse_source(base_src; filename = old_norm)
+    base_fp = _ti_file_fingerprint(base_tree, base_src)
+    new_paths = setdiff(head_driver_includes, base_driver_includes)
+    isempty(new_paths) && return false
+    combined = _ti_empty_fingerprint()
+    for np in new_paths
+        fc = _context_for_path(contexts, np)
+        fc === nothing && return false
+        fc.tree === nothing && return false
+        chunk = _ti_file_fingerprint(fc.tree, fc.parsed.normalized)
+        combined = _ti_merge_fingerprints(combined, chunk)
+    end
+    return _ti_fingerprint_covers(base_fp, combined)
+end
+
+function _testset_title_in_head_includes(
+        title::AbstractString,
+        contexts::Vector{FileContext},
+        head_runtests_tree::SyntaxTree,
+        head_runtests_src::AbstractString,
+    )
+    for inc in _driver_reachable_include_paths(head_runtests_tree, head_runtests_src)
+        fc = _context_for_path(contexts, inc)
+        fc === nothing && continue
+        fc.tree === nothing && continue
+        titles = Set{String}()
+        _walk_testset_titles!(titles, fc.tree, fc.parsed.normalized, 1)
+        title in titles && return true
+    end
+    return false
+end
+
+function _include_removed_from_head_driver(
+        inc_norm::AbstractString,
+        head_runtests_tree::SyntaxTree,
+        head_runtests_src::AbstractString,
+    )
+    for inc in _driver_reachable_include_paths(head_runtests_tree, head_runtests_src)
+        _include_paths_match(inc, inc_norm) && return false
+    end
+    return true
+end
+
+function _runtests_include_removal_accounted_for(
+        inc_key::AbstractString,
+        root::AbstractString,
+        base_sha::AbstractString,
+        contexts::Vector{FileContext},
+        path_events::Vector{DiffPathEvent},
+        base_driver_includes::Set{String},
+        head_driver_includes::Set{String},
+        head_runtests_tree::SyntaxTree,
+        head_runtests_src::AbstractString,
+    )
+    _include_rename_covers_include_key(
+        inc_key,
+        root,
+        base_sha,
+        contexts,
+        head_driver_includes,
+        path_events,
+    ) && return true
+    _split_covers_removed_include(
+        inc_key,
+        root,
+        base_sha,
+        contexts,
+        path_events,
+        base_driver_includes,
+        head_driver_includes,
+    ) && return true
+    for inc in _driver_reachable_include_paths(head_runtests_tree, head_runtests_src)
+        _include_paths_match(inc, inc_key) && return true
+    end
+    return false
+end
+
 function _walk_tree_first_macro(node::SyntaxTree, pos::Int, src::AbstractString, want::String)
     if syntax_kind(node) == KMacrocall && _ti_macrocall_name(node, src, pos) == want
         return (line_number_at_byte(src, pos), pos, pos + syntax_span(node) - 1)
@@ -444,6 +560,7 @@ end
 
 function _runtests_entries(tree::SyntaxTree, src::AbstractString)::Vector{RuntestsEntry}
     out = RuntestsEntry[]
+    seen_inc = Set{String}()
     for (node, pos) in _toplevel_stmt_nodes(tree)
         if syntax_kind(node) == KCall && _call_callee_ident(node, src, pos) == "include"
             kids, _ = _child_positions(node, pos)
@@ -468,6 +585,7 @@ function _runtests_entries(tree::SyntaxTree, src::AbstractString)::Vector{Runtes
                 out,
                 RuntestsEntry(:include, path, sp.start_line, pos, pos + syntax_span(node) - 1),
             )
+            push!(seen_inc, path)
         elseif syntax_kind(node) == KMacrocall && _ti_macrocall_name(node, src, pos) == "testset"
             args, argpos = _macrocall_args(node, pos)
             isempty(args) && continue
@@ -478,6 +596,12 @@ function _runtests_entries(tree::SyntaxTree, src::AbstractString)::Vector{Runtes
                 out,
                 RuntestsEntry(:testset, name, sp.start_line, pos, pos + syntax_span(node) - 1),
             )
+            nested = _driver_reachable_include_paths_from_testset(node, src, pos)
+            for path in nested
+                path in seen_inc && continue
+                push!(seen_inc, path)
+                push!(out, RuntestsEntry(:include, path, sp.start_line, pos, pos + syntax_span(node) - 1))
+            end
         end
     end
     return out
@@ -519,45 +643,39 @@ function _walk_test_integrity_node!(
         consts::Dict{String, TestFoldConst},
         node::SyntaxTree,
         pos::Int,
-        track_exit::Bool;
-        skip_reason_only::Bool = false,
+        track_exit::Bool,
     )
     if syntax_kind(node) == KMacrocall
         mname = _ti_macrocall_name(node, source, pos)
         if mname == "test"
-            if skip_reason_only
-                _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
-            else
-                args, argpos = _macrocall_args(node, pos)
-                if !isempty(args)
-                    cond = args[1]
-                    cp = argpos[1]
-                    fold_res = test_condition_fold_result(cond, source, cp, consts)
-                    if fold_res == TEST_FOLD_TRIVIAL
-                        _push_test_integrity!(
-                            diags,
-                            policy,
-                            path,
-                            source,
-                            pos,
-                            pos + syntax_span(node) - 1,
-                            "@test condition is trivially true after constant folding",
-                        )
-                    elseif fold_res == TEST_FOLD_BUDGET
-                        push_analysis_incomplete!(
-                            diags,
-                            policy,
-                            path,
-                            source,
-                            pos,
-                            pos + syntax_span(node) - 1,
-                            TEST_INTEGRITY_RULE,
-                        )
-                    end
+            args, argpos = _macrocall_args(node, pos)
+            if !isempty(args)
+                cond = args[1]
+                cp = argpos[1]
+                fold_res = test_condition_fold_result(cond, source, cp, consts)
+                if fold_res == TEST_FOLD_TRIVIAL
+                    _push_test_integrity!(
+                        diags,
+                        policy,
+                        path,
+                        source,
+                        pos,
+                        pos + syntax_span(node) - 1,
+                        "@test condition is trivially true after constant folding",
+                    )
+                elseif fold_res == TEST_FOLD_BUDGET
+                    push_analysis_incomplete!(
+                        diags,
+                        policy,
+                        path,
+                        source,
+                        pos,
+                        pos + syntax_span(node) - 1,
+                        TEST_INTEGRITY_RULE,
+                    )
                 end
-                _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
             end
-        elseif mname == "test_throws" && !skip_reason_only
+        elseif mname == "test_throws"
             args, argpos = _macrocall_args(node, pos)
             if !isempty(args) && _exception_type_too_broad(args[1], source, argpos[1])
                 _push_test_integrity!(
@@ -570,10 +688,8 @@ function _walk_test_integrity_node!(
                     "@test_throws uses overly broad exception type ($(strip(_node_text(source, argpos[1], args[1]))))",
                 )
             end
-        elseif mname in ("test_skip", "test_broken")
-            _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
         end
-    elseif !skip_reason_only && track_exit && syntax_kind(node) == KCall && _is_exit_call(node, source, pos)
+    elseif track_exit && syntax_kind(node) == KCall && _is_exit_call(node, source, pos)
         _push_test_integrity!(
             diags,
             policy,
@@ -586,18 +702,7 @@ function _walk_test_integrity_node!(
     end
     child_track = track_exit && syntax_kind(node) != KFunction && syntax_kind(node) != KMacro
     for (c, cp) in _child_positions(node, pos)[1]
-        syntax_is_trivia(c) ||
-            _walk_test_integrity_node!(
-            diags,
-            policy,
-            path,
-            source,
-            consts,
-            c,
-            cp,
-            child_track;
-            skip_reason_only = skip_reason_only,
-        )
+        syntax_is_trivia(c) || _walk_test_integrity_node!(diags, policy, path, source, consts, c, cp, child_track)
     end
     return nothing
 end
@@ -609,20 +714,9 @@ function _walk_test_integrity_syntax!(
         source::AbstractString,
         tree::SyntaxTree,
         consts::Dict{String, TestFoldConst},
-        exit_scope::Bool;
-        skip_reason_only::Bool = false,
+        exit_scope::Bool,
     )
-    _walk_test_integrity_node!(
-        diags,
-        policy,
-        path,
-        source,
-        consts,
-        tree,
-        1,
-        exit_scope;
-        skip_reason_only = skip_reason_only,
-    )
+    _walk_test_integrity_node!(diags, policy, path, source, consts, tree, 1, exit_scope)
     return nothing
 end
 
@@ -764,7 +858,7 @@ function literal_include_graph(runtests_src::AbstractString; tree = nothing)
     src = normalize_source(runtests_src)
     greentree = tree === nothing ? parse_source(src; filename = RUNTESTS_REL) : tree
     push!(paths, RUNTESTS_REL)
-    for inc in _top_level_include_paths(greentree, src)
+    for inc in _driver_reachable_include_paths(greentree, src)
         rel = normalize_path(inc)
         !startswith(rel, "test/") && (rel = "test/" * lstrip(rel, '/'))
         push!(paths, rel)
@@ -782,28 +876,6 @@ function _file_test_integrity_syntax(fc::FileContext, policy::PolicyBundle, exit
     consts = collect_toplevel_const_bindings(tree, source)
     diags = Violation[]
     _walk_test_integrity_syntax!(diags, policy, path, source, tree, consts, exit_scope)
-    return diags
-end
-
-function _file_test_integrity_skip_reason_syntax(fc::FileContext, policy::PolicyBundle, exit_scope::Bool)
-    path = fc.parsed.path
-    !_under_test_tree(path) && return Violation[]
-    !julia_source_path(path) && return Violation[]
-    source = fc.parsed.normalized
-    tree = fc.tree
-    tree === nothing && return Violation[]
-    consts = collect_toplevel_const_bindings(tree, source)
-    diags = Violation[]
-    _walk_test_integrity_syntax!(
-        diags,
-        policy,
-        path,
-        source,
-        tree,
-        consts,
-        exit_scope;
-        skip_reason_only = true,
-    )
     return diags
 end
 
@@ -848,7 +920,9 @@ function _diff_runtests_removed!(
         policy::PolicyBundle,
         root::AbstractString,
         head_src::AbstractString,
-        base_ref::AbstractString;
+        base_ref::AbstractString,
+        contexts::Vector{FileContext},
+        path_events::Vector{DiffPathEvent};
         head_tree = nothing,
     )
     path = RUNTESTS_REL
@@ -859,9 +933,26 @@ function _diff_runtests_removed!(
     ht = head_tree === nothing ? parse_source(head_src; filename = path) : head_tree
     base_entries = Set((e.kind, e.key) for e in _runtests_entries(base_tree, base_src))
     head_entries = Set((e.kind, e.key) for e in _runtests_entries(ht, head_src))
+    base_driver_includes = Set(_include_key_normalize(p) for p in _driver_reachable_include_paths(base_tree, base_src))
+    head_driver_includes = Set(_include_key_normalize(p) for p in _driver_reachable_include_paths(ht, head_src))
     for ek in base_entries
         ek in head_entries && continue
         kind, key = ek
+        if kind == :include
+            _runtests_include_removal_accounted_for(
+                key,
+                root,
+                sha,
+                contexts,
+                path_events,
+                base_driver_includes,
+                head_driver_includes,
+                ht,
+                head_src,
+            ) && continue
+        elseif kind == :testset
+            _testset_title_in_head_includes(key, contexts, ht, head_src) && continue
+        end
         label = kind == :include ? "include($key)" : "@testset \"$key\""
         _push_test_integrity!(
             diags,
@@ -1113,15 +1204,29 @@ function _diff_deleted_test_files!(
             break
         end
         covered || continue
-        _push_deleted_test_file!(
-            diags,
-            policy,
-            anchor_path,
-            anchor_src,
-            diff_scope,
-            rel,
-            "deleted test file still referenced from base test/runtests.jl: $rel",
-        )
+        include_removed = runtests_tree !== nothing &&
+            _include_removed_from_head_driver(rel, runtests_tree, head_rt)
+        if include_removed
+            _push_deleted_test_file!(
+                diags,
+                policy,
+                anchor_path,
+                anchor_src,
+                diff_scope,
+                rel,
+                "deleted test file still referenced from base test/runtests.jl (include removed in same diff): $rel",
+            )
+        else
+            _push_deleted_test_file!(
+                diags,
+                policy,
+                anchor_path,
+                anchor_src,
+                diff_scope,
+                rel,
+                "deleted test file still referenced from base test/runtests.jl: $rel",
+            )
+        end
     end
     return diags
 end
@@ -1133,9 +1238,8 @@ function run_test_integrity(
         diff_base = nothing,
         diff_scope = nothing,
     )
-    ti_active = _test_integrity_level(policy) != Level.ALLOW
-    sr_active = _test_integrity_skip_reason_active(policy)
-    !ti_active && !sr_active && return Violation[]
+    lvl = _test_integrity_level(policy)
+    lvl == Level.ALLOW && return Violation[]
     root = abspath(String(root))
     exit_paths = Set{String}()
     runtests_fc = nothing
@@ -1153,17 +1257,14 @@ function run_test_integrity(
     diags = Violation[]
     for fc in contexts
         exit_scope = normalize_path(fc.parsed.path) in exit_paths
-        ti_active && append!(diags, _file_test_integrity_syntax(fc, policy, exit_scope))
-        sr_active && !ti_active &&
-            append!(diags, _file_test_integrity_skip_reason_syntax(fc, policy, exit_scope))
+        append!(diags, _file_test_integrity_syntax(fc, policy, exit_scope))
     end
 
     diff_base === nothing && return diags
-    !ti_active && return diags
 
     sha = git_resolve_commit_sha(root, diff_base)
+    path_events = diff_scope === nothing ? DiffPathEvent[] : git_diff_path_events(root, diff_base)
     if diff_scope !== nothing
-        path_events = git_diff_path_events(root, diff_base)
         append!(diags, _diff_deleted_test_files!(policy, root, diff_base, diff_scope, contexts, path_events))
     end
     for fc in contexts
@@ -1188,13 +1289,15 @@ function run_test_integrity(
             diff_base;
             head_tree = fc.tree,
         )
-        if path == RUNTESTS_REL
+        if path == RUNTESTS_REL && diff_scope !== nothing
             _diff_runtests_removed!(
                 diags,
                 policy,
                 root,
                 head_src,
-                diff_base;
+                diff_base,
+                contexts,
+                path_events;
                 head_tree = fc.tree,
             )
         end

@@ -24,6 +24,9 @@ const _TI_MSG_TO_DETECTION_ROWS = Dict(
     "deleted test file still referenced from base test/runtests.jl: <rel>" => [
         "deleted test file still referenced from base test/runtests.jl",
     ],
+    "deleted test file still referenced from base test/runtests.jl (include removed in same diff): <rel>" => [
+        "deleted test file still referenced from base test/runtests.jl",
+    ],
     "@test_throws uses overly broad exception type (...)" => [
         "@test_throws uses overly broad exception type",
     ],
@@ -112,7 +115,7 @@ function _ti_class_collect_rule_diag_templates(src_path::AbstractString)
         if _TI_CLASS_ARL.syntax_kind(node) == _TI_CLASS_ARL.KCall
             callee = _ti_class_call_callee(node, src, pos)
             if callee == "_push_test_integrity!" ||
-                    callee == "_push_test_integrity_skip_reason!" ||
+                    callee == "_tir_push!" ||
                     callee == "_push_deleted_test_file!"
                 args = _ti_class_call_positional_args(node, pos)
                 if length(args) >= 7
@@ -243,7 +246,11 @@ end
 function _ti_class_run_checks(root::AbstractString)
     doc = joinpath(root, "docs", "test-integrity-classification.md")
     rule_src = joinpath(root, "src", "rules", "test_integrity.jl")
-    templates = _ti_class_collect_rule_diag_templates(rule_src)
+    skip_src = joinpath(root, "src", "rules", "test_integrity_skip_reason.jl")
+    templates = unique(vcat(
+        _ti_class_collect_rule_diag_templates(rule_src),
+        _ti_class_collect_rule_diag_templates(skip_src),
+    ))
     detection_rows = _ti_class_parse_detections_table(doc)
     mapped_labels = Set{String}()
 

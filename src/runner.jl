@@ -143,6 +143,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
             diff_scope = diff_scope,
         ),
     )
+    append!(all_diags, run_test_integrity_skip_reason(root, contexts, policy))
     all_diags = dedupe_analysis_incomplete!(all_diags)
 
     used_by_path = Dict{String, Set{Int}}()
