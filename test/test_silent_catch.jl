@@ -94,7 +94,7 @@
 
     @testset "macro detection uses macro_name AST" begin
         src = "try x() catch err\n        @info \"@warn\" exception = err\n    end\n"
-        tree = AgentRuleLint.parse_source(src)
+        tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
         site = only(AgentRuleLint.collect_try_catch_sites(tree, src))
         body = site.catch_body
         body !== nothing || error("expected catch body")

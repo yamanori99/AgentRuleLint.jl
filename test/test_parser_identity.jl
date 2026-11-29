@@ -20,8 +20,20 @@ const _SYNTAX_VERSION_PATTERN = Regex(AgentRuleLint.SYNTAX_VERSION_HEADER_PATTER
         "",
         "",
     )
+    parse_ver, parse_src = AgentRuleLint.resolve_target_syntax_version(ROOT)
     cs = AgentRuleLint.ConfigSource(AgentRuleLint.ConfigSourceKind.BUILTIN, "", "", "")
-    res = AgentRuleLint.CheckResult([v], true, 0, cs, AgentRuleLint.OutputFormat.JSON, 20, 0, 0)
+    res = AgentRuleLint.CheckResult(
+        [v],
+        true,
+        0,
+        cs,
+        AgentRuleLint.OutputFormat.JSON,
+        20,
+        0,
+        0;
+        syntax_version = AgentRuleLint.format_syntax_version(parse_ver),
+        syntax_version_source = parse_src,
+    )
     hdr = JSON.parse(first(split(AgentRuleLint.format_json(res), '\n')); dicttype = Dict{String, Any})
 
     @testset "parser identifies loaded JuliaSyntax, not running Julia" begin
@@ -35,10 +47,11 @@ const _SYNTAX_VERSION_PATTERN = Regex(AgentRuleLint.SYNTAX_VERSION_HEADER_PATTER
         @test parser == AgentRuleLint.parser_rev_string()
     end
 
-    @testset "syntax_version matches parseall default" begin
-        @test hdr["syntax_version"] == AgentRuleLint.syntax_version_string()
-        @test hdr["syntax_version"] == "$(VERSION.major).$(VERSION.minor)"
+    @testset "syntax_version matches target resolve" begin
+        @test hdr["syntax_version"] == res.syntax_version
+        @test hdr["syntax_version"] == AgentRuleLint.format_syntax_version(parse_ver)
         @test match(_SYNTAX_VERSION_PATTERN, hdr["syntax_version"]) !== nothing
+        @test hdr["syntax_version_source"] == AgentRuleLint.wire_name(parse_src)
     end
 
     @testset "formatter header uses live parser identity" begin
@@ -54,22 +67,10 @@ const _SYNTAX_VERSION_PATTERN = Regex(AgentRuleLint.SYNTAX_VERSION_HEADER_PATTER
         end
         @test seen[] !== nothing
         @test seen[].syntax_version == alt
-        @test seen[].syntax_version != AgentRuleLint.DEFAULT_PARSE_SYNTAX_VERSION ||
-            VERSION == alt
     end
 
     @testset "mutation harness parser VERSION bug (repository source)" begin
         sample = joinpath(@__DIR__, "mutation", "parser_identity_version_bug.jl")
         @test isfile(sample)
-    end
-
-    @testset "parseall default matches header syntax_version" begin
-        seen = Ref{Any}(nothing)
-        AgentRuleLint.with_parse_source_observer(x -> (seen[] = x)) do
-            AgentRuleLint.parse_source("1\n")
-        end
-        @test seen[] !== nothing
-        @test seen[].syntax_version == AgentRuleLint.DEFAULT_PARSE_SYNTAX_VERSION
-        @test "$(seen[].syntax_version.major).$(seen[].syntax_version.minor)" == hdr["syntax_version"]
     end
 end

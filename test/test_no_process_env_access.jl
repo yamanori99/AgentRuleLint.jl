@@ -148,7 +148,7 @@ end
 
 function _scan_env_guard_source(rel::AbstractString, source::AbstractString)
     src = AgentRuleLint.normalize_source(source)
-    tree = AgentRuleLint.parse_source(src; filename = rel)
+    tree = AgentRuleLint.parse_source(src; filename = rel, syntax_version = VERSION)
     violations = Tuple{String, Int, Symbol, String}[]
     used = Set{Tuple{String, Symbol}}()
     _walk_env_guard!(tree, 1, src, rel, violations, used)

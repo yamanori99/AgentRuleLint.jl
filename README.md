@@ -12,7 +12,10 @@
 **AgentRuleLint.jl** is a static linter and CI guardrail harness for Julia
 repositories worked on with AI coding agents. It enforces invariants and agent
 policy rules, and catches shortcuts such as lint evasion, silent fallbacks, and
-weakened tests.
+weakened tests. The **linter** requires Julia 1.13+ to run; a **target** package may
+still declare a lower `[compat] julia`. Parsing uses that compat floor from the
+repository root `Project.toml` (or the running Julia version when compat is missing),
+unless you pass `--syntax-version MAJOR.MINOR`.
 
 > [!NOTE]
 > **0.1.0-DEV** (not registered in General). Rules were first exercised in

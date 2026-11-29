@@ -100,6 +100,8 @@ struct CheckResult
     git_executable::String
     git_version::String
     config_notice::String
+    syntax_version::String
+    syntax_version_source::SyntaxVersionSource.T
 
     function CheckResult(
             violations::Vector{Violation},
@@ -121,6 +123,8 @@ struct CheckResult
             git_executable::String = "",
             git_version::String = "",
             config_notice::String = "",
+            syntax_version::String = "$(VERSION.major).$(VERSION.minor)",
+            syntax_version_source::SyntaxVersionSource.T = SyntaxVersionSource.RUNNING,
         )
         _check_below_threshold_invariant(below_threshold_count, below_threshold_level, below_threshold_mixed)
         return new(
@@ -143,6 +147,8 @@ struct CheckResult
             git_executable,
             git_version,
             config_notice,
+            syntax_version,
+            syntax_version_source,
         )
     end
 end
@@ -305,6 +311,7 @@ struct FileContext
     tree::Union{Nothing, JuliaSyntax.GreenNode{JuliaSyntax.SyntaxHead}}
     expects::Vector{ExpectLine}
     expect_errors::Vector{Violation}
+    parse_syntax_version::VersionNumber
 end
 
 struct RuleRunContext

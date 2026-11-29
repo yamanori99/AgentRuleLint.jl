@@ -39,18 +39,28 @@ function _skeleton_walk!(parts::Vector{String}, node, pos)
     return nothing
 end
 
-function skeleton_ast_snippet(source::AbstractString)
-    tree = parse_source(source)
+function skeleton_ast_snippet(source::AbstractString, syntax_version::VersionNumber)
+    tree = parse_source(source; syntax_version = syntax_version)
     parts = String[]
     _skeleton_walk!(parts, tree, 1)
     return join(parts, "/")
 end
 
-function format_report(fingerprint::AbstractString, diagnostic::Violation, source::AbstractString)
+function format_report(
+        fingerprint::AbstractString,
+        diagnostic::Violation,
+        source::AbstractString,
+        result::CheckResult,
+    )
     buf = IOBuffer()
-    println(buf, JSON.json(ReportHeaderRecord()))
+    println(buf, JSON.json(ReportHeaderRecord(result)))
     println(buf, JSON.json(ReportRuleIdRecord(diagnostic.rule_id)))
-    skel = skeleton_ast_snippet(source)
+    parse_syntax = VersionNumber(
+        parse(Int, split(result.syntax_version, '.')[1]),
+        parse(Int, split(result.syntax_version, '.')[2]),
+        0,
+    )
+    skel = skeleton_ast_snippet(source, parse_syntax)
     lines = split(normalize_source(source), '\n')
     line =
         diagnostic.anchor_line <= length(lines) ? String(lines[diagnostic.anchor_line]) : String(source)

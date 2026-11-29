@@ -3,18 +3,20 @@ using Test
 
 # Header JSON first lines from `format_json` on ec7228e (hand `_json_val`), placeholders for runtime fields.
 const _MAIN_HEADER_BUILTIN =
-    "{\"config_source\":{\"kind\":\"builtin\"},\"git_executable\":\"GIT\",\"git_version\":\"GV\",\"julia_version\":\"JVER\",\"parser\":\"PARSER\",\"position_encoding\":\"utf8-codepoint-1based\",\"syntax_version\":\"SVER\",\"type\":\"header\",\"version\":\"VER\"}"
+    "{\"config_source\":{\"kind\":\"builtin\"},\"git_executable\":\"GIT\",\"git_version\":\"GV\",\"julia_version\":\"JVER\",\"parser\":\"PARSER\",\"position_encoding\":\"utf8-codepoint-1based\",\"syntax_version\":\"SVER\",\"syntax_version_source\":\"SSRC\",\"type\":\"header\",\"version\":\"VER\"}"
 const _MAIN_HEADER_PATH =
-    "{\"config_source\":{\"kind\":\"path\",\"path\":\".AgentRuleLint.jl.toml\"},\"git_executable\":\"GIT\",\"git_version\":\"GV\",\"julia_version\":\"JVER\",\"parser\":\"PARSER\",\"position_encoding\":\"utf8-codepoint-1based\",\"syntax_version\":\"SVER\",\"type\":\"header\",\"version\":\"VER\"}"
+    "{\"config_source\":{\"kind\":\"path\",\"path\":\".AgentRuleLint.jl.toml\"},\"git_executable\":\"GIT\",\"git_version\":\"GV\",\"julia_version\":\"JVER\",\"parser\":\"PARSER\",\"position_encoding\":\"utf8-codepoint-1based\",\"syntax_version\":\"SVER\",\"syntax_version_source\":\"SSRC\",\"type\":\"header\",\"version\":\"VER\"}"
 const _MAIN_HEADER_GIT_REF =
-    "{\"config_source\":{\"kind\":\"git_ref\",\"path\":\".AgentRuleLint.jl.toml\",\"ref\":\"origin/main\",\"sha\":\"abc1234567890abcdef0123456789abcdef0123456\"},\"git_executable\":\"GIT\",\"git_version\":\"GV\",\"julia_version\":\"JVER\",\"parser\":\"PARSER\",\"position_encoding\":\"utf8-codepoint-1based\",\"syntax_version\":\"SVER\",\"type\":\"header\",\"version\":\"VER\"}"
+    "{\"config_source\":{\"kind\":\"git_ref\",\"path\":\".AgentRuleLint.jl.toml\",\"ref\":\"origin/main\",\"sha\":\"abc1234567890abcdef0123456789abcdef0123456\"},\"git_executable\":\"GIT\",\"git_version\":\"GV\",\"julia_version\":\"JVER\",\"parser\":\"PARSER\",\"position_encoding\":\"utf8-codepoint-1based\",\"syntax_version\":\"SVER\",\"syntax_version_source\":\"SSRC\",\"type\":\"header\",\"version\":\"VER\"}"
 
 function _normalize_check_header_line(line::AbstractString)
     t = String(line)
     t = replace(t, string(AgentRuleLint.AGENTRULELINT_VERSION) => "VER")
     t = replace(t, string(VERSION) => "JVER")
     t = replace(t, AgentRuleLint.parser_rev_string() => "PARSER")
-    t = replace(t, AgentRuleLint.syntax_version_string() => "SVER")
+    parse_ver, _ = AgentRuleLint.resolve_target_syntax_version(ROOT)
+    t = replace(t, AgentRuleLint.format_syntax_version(parse_ver) => "SVER")
+    t = replace(t, "\"syntax_version_source\":\"running\"" => "\"syntax_version_source\":\"SSRC\"")
     return t
 end
 

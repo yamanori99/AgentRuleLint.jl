@@ -30,6 +30,7 @@ struct HeaderRecord
     parser::String
     position_encoding::String
     syntax_version::String
+    syntax_version_source::SyntaxVersionSource.T
     type::String
     version::String
 end
@@ -42,7 +43,8 @@ function HeaderRecord(result::CheckResult)
         string(VERSION),
         parser_rev_string(),
         "utf8-codepoint-1based",
-        syntax_version_string(),
+        result.syntax_version,
+        result.syntax_version_source,
         "header",
         string(AGENTRULELINT_VERSION),
     )
@@ -81,16 +83,18 @@ struct ReportHeaderRecord
     parser::String
     position_encoding::String
     syntax_version::String
+    syntax_version_source::SyntaxVersionSource.T
     type::String
 end
 
-function ReportHeaderRecord()
+function ReportHeaderRecord(result::CheckResult)
     return ReportHeaderRecord(
         string(AGENTRULELINT_VERSION),
         string(VERSION),
         parser_rev_string(),
         "utf8-codepoint-1based",
-        syntax_version_string(),
+        result.syntax_version,
+        result.syntax_version_source,
         "header",
     )
 end
@@ -161,3 +165,4 @@ StructUtils.lower(::JSONStyle, x::Origin.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::Level.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::ExpectStatus.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::SeveritySource.T) = wire_name(x)
+StructUtils.lower(::JSONStyle, x::SyntaxVersionSource.T) = wire_name(x)

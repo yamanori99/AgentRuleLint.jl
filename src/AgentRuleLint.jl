@@ -110,6 +110,7 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         :allow_paths => nothing,
         :write_ratchet => false,
         :exit_severity => nothing,
+        :syntax_version => nothing,
     )
     i = 1
     positional = String[]
@@ -169,6 +170,19 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
             opts[:allow_paths] !== nothing &&
                 throw(ArgumentError("duplicate --allow-paths"))
             opts[:allow_paths] = parse_allow_paths_cli(a[(length("--allow-paths=") + 1):end])
+        elseif a == "--syntax-version"
+            opts[:syntax_version] !== nothing &&
+                throw(ArgumentError("duplicate --syntax-version"))
+            if i + 1 > length(rest) || startswith(rest[i + 1], "-")
+                throw(ArgumentError("--syntax-version requires MAJOR.MINOR (e.g. 1.11)"))
+            end
+            opts[:syntax_version] = rest[i + 1]
+            i += 2
+            continue
+        elseif startswith(a, "--syntax-version=")
+            opts[:syntax_version] !== nothing &&
+                throw(ArgumentError("duplicate --syntax-version"))
+            opts[:syntax_version] = a[(length("--syntax-version=") + 1):end]
         elseif a == "--write"
             cmd == "ratchet" || throw(
                 ArgumentError("unknown option for $cmd: --write (use agentrulelint ratchet --write)"),
@@ -259,6 +273,8 @@ function _cli_check(positional::Vector{String}, opts)
         config_from = opts[:config_from],
         worktree_config = opts[:worktree_config],
     )
+    syntax_cli = opts[:syntax_version]
+    syntax_cli !== nothing && parse_syntax_version_cli(syntax_cli)
     result = check(
         root;
         paths = paths,
@@ -268,6 +284,7 @@ function _cli_check(positional::Vector{String}, opts)
         diff_base = _resolve_diff_kw(opts),
         allow_paths = opts[:allow_paths],
         exit_severity = opts[:exit_severity],
+        syntax_version_cli = syntax_cli,
     )
     fmt = _resolve_emit_format(result, opts)
     _emit(result, fmt, opts; root = root)
@@ -301,7 +318,7 @@ function _cli_report(positional::Vector{String}, ::Dict)
     d = first(matches)
     ap = joinpath(root, d.path)
     src = isfile(ap) ? normalize_source(read(ap, String)) : ""
-    print(format_report(fp, d, src))
+    print(format_report(fp, d, src, result))
     return 0
 end
 
@@ -386,6 +403,7 @@ function _print_cli_help(cmd::String)
               --output <path>             Write formatted output to <path>
               --exit-severity forbid|deny|warn
                                           Fail at this level or above (default warn; CLI overrides config)
+              --syntax-version MAJOR.MINOR  Julia syntax version for parsing (overrides target [compat] julia)
 
             Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.
             """,
