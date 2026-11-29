@@ -4,8 +4,7 @@ const CEILINGS_REL_PATH = CEILINGS_REL
 
 const AUTO_PROTECTED_EXACT = Set(
     [
-        CONFIG_FILENAME,
-        LEGACY_CONFIG_FILENAME,
+        ".AgentRuleLintConfig.toml",
         ".JETLSConfig.toml",
         ".gitattributes",
         ".gitmodules",
@@ -31,7 +30,7 @@ end
 
 function auto_protected_reason(path::AbstractString)
     p = normalize_path(path)
-    (p == CONFIG_FILENAME || p == LEGACY_CONFIG_FILENAME) &&
+    p == ".AgentRuleLintConfig.toml" &&
         return "AgentRuleLint policy must not be weakened by agents."
     p == ".gitattributes" &&
         return "`.gitattributes` controls git diff and merge behavior and must not be weakened."
@@ -72,13 +71,13 @@ function _protected_paths_diag(path::String, message::String, policy::PolicyBund
     spec = _protected_paths_spec(policy)
     return Violation(
         PROTECTED_PATHS_RULE,
-        Origin.AGENTRULELINT,
+        :agentrulelint,
         spec.level,
         path,
         Span(1, 1, 1, 1),
         1,
         "",
-        ExpectStatus.NONE,
+        :none,
         false,
         message,
         spec.intent,
@@ -263,7 +262,7 @@ Group: integrity. Level: forbid (no inline expects).
 
 Runs only with `--diff <base>`. Reports nothing on a full-tree `check` without `--diff`.
 
-Auto-protected paths include `$CONFIG_FILENAME`, the retired legacy config filename at repo root (rename required), `.agentrulelint/**`
+Auto-protected paths include `.AgentRuleLintConfig.toml`, `.agentrulelint/**`
 (except `.agentrulelint/ceilings.toml` when the diff is monotonic non-increasing),
 `.gitattributes`, `.gitmodules`, `.JETLSConfig.toml`, `Manifest*.toml`, `JuliaManifest.toml`,
 `LocalPreferences.toml`, and every repo-relative `Project.toml`.
@@ -289,8 +288,8 @@ end
 
 const PROTECTED_PATHS_RULE_DEF = RuleDef(
     PROTECTED_PATHS_RULE,
-    Origin.AGENTRULELINT,
-    Level.FORBID,
+    :agentrulelint,
+    :forbid,
     "Protect designated policy, lockfiles, and workflow paths from silent edits.",
     "Edit protected files, weaken compat, or rename paths to evade review.",
     Dict{Symbol, String}(),

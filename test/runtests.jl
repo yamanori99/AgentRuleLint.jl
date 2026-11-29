@@ -8,7 +8,6 @@ const TEST_DIR = @__DIR__
 const ROOT = dirname(TEST_DIR)
 include(joinpath(TEST_DIR, "failure_digest.jl"))
 include(joinpath(TEST_DIR, "parallel_testsuite_config.jl"))
-include(joinpath(TEST_DIR, "shard_select.jl"))
 
 const _FAILURE_DIGEST_TS = Ref{Union{Nothing, Test.DefaultTestSet}}(nothing)
 
@@ -43,11 +42,6 @@ function build_testsuite()
     return tests
 end
 
-const init_worker_code = quote
-    using AgentRuleLint
-    AgentRuleLint.git_worker_bootstrap!()
-end
-
 const init_code = quote
     const ROOT = $(ROOT)
     const CORPUS = $(joinpath(ROOT, "test", "corpus"))
@@ -56,29 +50,18 @@ const init_code = quote
     include($(joinpath(TEST_DIR, "golden_test_helpers.jl")))
     include($(joinpath(TEST_DIR, "mutation_subprocess_helpers.jl")))
     using AgentRuleLint
-    const run_git_cmd = AgentRuleLint.run_git_cmd
-    const read_git_cmd = AgentRuleLint.read_git_cmd
-    include($(joinpath(TEST_DIR, "git_test_helpers.jl")))
     using Test
     using Aqua
     using JSON
 end
 
 const _SERIAL_AFTER = [
-    "test_output_width", # ENV["COLUMNS"] / ROOT/tmp_human_width
-    "test_output_formats", # ENV["COLUMNS"]
-    "test_output_goldens", # ROOT dogfood config and corpus neutrality
     "test_parallel_runner_digest_hook", # test/last_failures.txt
     "test_src_untouched", # git status --porcelain --untracked-files=all (see suite_git_status_exclusions.jl)
 ]
 
 function run_agentrulelint_tests()
-    return AgentRuleLint.git_run_scope(_run_agentrulelint_tests_body)
-end
-
-function _run_agentrulelint_tests_body()
     testsuite = build_testsuite()
-    apply_test_shard!(testsuite)
     args = parse_args(ARGS)
     # Probe-only suites (e.g. test_digest_deliberate_fail) stay out of the default run.
     if filter_tests!(testsuite, args) && isempty(args.positionals)
@@ -86,15 +69,13 @@ function _run_agentrulelint_tests_body()
             delete!(testsuite, probe)
         end
     end
-    serial_after = [s for s in _SERIAL_AFTER if haskey(testsuite, s)]
     try
         runtests(
             AgentRuleLint,
             args;
             testsuite,
             init_code,
-            init_worker_code,
-            serial = serial_after,
+            serial = _SERIAL_AFTER,
             serial_position = :after,
         )
     catch err

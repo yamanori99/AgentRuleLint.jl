@@ -16,9 +16,8 @@ function format_agent(
     rule_hits = length(groups)
     status = result.exit_code == 0 ? "OK" : "FAIL"
     ver = something(_agentrulelint_version, string(AGENTRULELINT_VERSION))
-    git_part = isempty(result.git_executable) ? "" : " git=$(result.git_executable)@$(result.git_version)"
     headline =
-        "AGENTRULELINT $status v$ver base=$base pos=utf8-codepoint-1based$git_part violations=$(result.violation_count) rules=$rule_hits"
+        "AGENTRULELINT $status v$ver base=$base pos=utf8-codepoint-1based violations=$(result.violation_count) rules=$rule_hits"
     extras = verdict_exit_paren(result)
     extras != "(exit $(result.exit_code))" && (headline *= " $extras")
     println(buf, headline)
@@ -29,7 +28,7 @@ function format_agent(
         total = length(all_ds)
         ceiling = rule_violation_total(ceilings, rid)
         ceiling_s = ceiling > 0 ? string(ceiling) : "-"
-        rule_line = "RULE $orig $rid level=$(wire_name(lvl)) count=$total ceiling=$ceiling_s"
+        rule_line = "RULE $orig $rid level=$lvl count=$total ceiling=$ceiling_s"
         println(buf, rule_line)
         !isempty(all_ds[1].intent) && println(buf, "intent: ", all_ds[1].intent)
         !isempty(all_ds[1].do_not) && println(buf, "do_not: ", all_ds[1].do_not)

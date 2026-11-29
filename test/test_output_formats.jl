@@ -6,30 +6,29 @@ using Test
 
 const SCHEMA_PATH = joinpath(ROOT, "schemas", "check-jsonl.schema.json")
 const HUMAN_GOLDEN_PATH = joinpath(@__DIR__, "fixtures", "human_output_golden.txt")
-const HUMAN_GOLDEN_CS =
-    AgentRuleLint.ConfigSource(AgentRuleLint.ConfigSourceKind.GIT_REF, "", "origin/main", "9f2c1a4e")
+const HUMAN_GOLDEN_CS = AgentRuleLint.ConfigSource(:git_ref, "", "origin/main", "9f2c1a4e")
 
 function strip_ansi_local(s::AbstractString)
     return AgentRuleLint.strip_ansi(s)
 end
 
 function check_result_fixture()
-    cs = AgentRuleLint.ConfigSource(AgentRuleLint.ConfigSourceKind.PATH, ".AgentRuleLint.jl.toml", "", "")
+    cs = AgentRuleLint.ConfigSource(:path, ".AgentRuleLintConfig.toml", "", "")
     d = AgentRuleLint.Violation(
         "project/no-internal-codename",
-        AgentRuleLint.Origin.PROJECT,
-        AgentRuleLint.Level.DENY,
+        :project,
+        :deny,
         "test/corpus/split_string.jl",
         AgentRuleLint.Span(1, 1, 1, 10),
         1,
         "v1:abc",
-        AgentRuleLint.ExpectStatus.NONE,
+        :none,
         false,
         "forbidden literal matched",
         "Keep internal codenames out of public package files.",
         "Do not split strings to evade.",
     )
-    return AgentRuleLint.CheckResult([d], true, 1, cs, AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+    return AgentRuleLint.CheckResult([d], true, 1, cs, :human, 20, 0, 1)
 end
 
 function human_fixture_result(paths::Vector{String})
@@ -127,13 +126,13 @@ end
         cs = AgentRuleLint.ConfigSource()
         z = AgentRuleLint.Violation(
             "r",
-            AgentRuleLint.Origin.PROJECT,
-            AgentRuleLint.Level.DENY,
+            :project,
+            :deny,
             "z/z.jl",
             AgentRuleLint.Span(1, 1, 1, 1),
             1,
             "v1:z",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             "z-msg",
             "",
@@ -141,19 +140,19 @@ end
         )
         a = AgentRuleLint.Violation(
             "r",
-            AgentRuleLint.Origin.PROJECT,
-            AgentRuleLint.Level.DENY,
+            :project,
+            :deny,
             "a/a.jl",
             AgentRuleLint.Span(1, 1, 1, 1),
             1,
             "v1:a",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             "a-msg",
             "",
             "",
         )
-        res = AgentRuleLint.CheckResult([z, a], true, 1, cs, AgentRuleLint.OutputFormat.HUMAN, 20, 0, 2)
+        res = AgentRuleLint.CheckResult([z, a], true, 1, cs, :human, 20, 0, 2)
         paths = String[]
         for line in split(AgentRuleLint.format_json(res), '\n'; keepempty = false)
             obj = jsonl_record(line)
@@ -289,7 +288,7 @@ end
         try
             ver = string(pkgversion(AgentRuleLint))
             write(
-                joinpath(dir, ".AgentRuleLint.jl.toml"),
+                joinpath(dir, ".AgentRuleLintConfig.toml"),
                 """
                 agentrulelint_version = \"=$(ver)\"
                 presets = [\"shell-safety\"]

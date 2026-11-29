@@ -41,10 +41,10 @@ end
 
 function git_ls_tracked_files(root::AbstractString)
     root = abspath(String(root))
-    _git_feature_not_repository(root, MANIFEST_SYNC_RULE)
-    prefix = "$MANIFEST_SYNC_RULE requires git: git ls-files failed for $(root)"
+    cmd = Cmd(["git", "-C", root, "ls-files", "-z", "--end-of-options"])
+    prefix = "git ls-files failed for $(root)"
     bytes = try
-        read_git_cmd(root, "ls-files", "-z", "--end-of-options"; error_prefix = prefix)
+        _read_git_cmd(cmd; error_prefix = prefix)
     catch err
         err isa InterruptException && rethrow()
         err isa GitError && rethrow()
@@ -166,7 +166,7 @@ end
 function _report_manifest_project_conflicts!(
         diags::Vector{Violation},
         conflicts::Vector{Tuple{String, String, String}},
-        level::Level.T,
+        level::Symbol,
         intent::String,
         do_not::String,
     )
@@ -266,7 +266,7 @@ end
 
 function _push_ms_violation!(
         diags::Vector{Violation},
-        level::Level.T,
+        level::Symbol,
         path::String,
         line::Int,
         msg::String,
@@ -279,13 +279,13 @@ function _push_ms_violation!(
         diags,
         Violation(
             MANIFEST_SYNC_RULE,
-            Origin.AGENTRULELINT,
+            :agentrulelint,
             level,
             path,
             sp,
             ln,
             "",
-            ExpectStatus.NONE,
+            :none,
             false,
             msg,
             intent,
@@ -321,7 +321,7 @@ end
 function _report_orphan_tracked_manifests!(
         diags::Vector{Violation},
         orphans::Vector{String},
-        level::Level.T,
+        level::Symbol,
         intent::String,
         do_not::String,
     )
@@ -356,7 +356,7 @@ end
 
 function _check_manifest_format!(
         diags::Vector{Violation},
-        level::Level.T,
+        level::Symbol,
         manifest_rel::String,
         man::Dict,
         source::AbstractString,
@@ -388,7 +388,7 @@ end
 
 function _check_manifest_top_level!(
         diags::Vector{Violation},
-        level::Level.T,
+        level::Symbol,
         manifest_rel::String,
         man::Dict,
         fmt_minor::Int,
@@ -416,7 +416,7 @@ end
 
 function _check_manifest_version_filename!(
         diags::Vector{Violation},
-        level::Level.T,
+        level::Symbol,
         manifest_rel::String,
         man::Dict,
         source::AbstractString,
@@ -481,7 +481,7 @@ end
 
 function _check_project_deps_in_manifest!(
         diags::Vector{Violation},
-        level::Level.T,
+        level::Symbol,
         ctx::ManifestProjectContext,
         wanted::Dict{String, String},
         pkg_src::Dict{String, String},
@@ -523,7 +523,7 @@ end
 
 function _check_manifest_internal_closure!(
         diags::Vector{Violation},
-        level::Level.T,
+        level::Symbol,
         manifest_rel::String,
         names::Set{String},
         internal::Dict{String, Vector{String}},
@@ -549,7 +549,7 @@ end
 
 function _check_uuid_uniqueness!(
         diags::Vector{Violation},
-        level::Level.T,
+        level::Symbol,
         manifest_rel::String,
         uuids::Dict{String, String},
         intent::String,
@@ -601,7 +601,7 @@ function _check_sources_warn!(
             want == got && continue
             _push_ms_violation!(
                 diags,
-                Level.WARN,
+                :warn,
                 ctx.project_rel,
                 _line_for_dep(project_text, pkg),
                 "sources path for '$pkg' disagrees with manifest path",
@@ -618,7 +618,7 @@ function _check_sources_warn!(
         url_ok && rev_ok && sub_ok && continue
         _push_ms_violation!(
             diags,
-            Level.WARN,
+            :warn,
             ctx.project_rel,
             _line_for_dep(project_text, pkg),
             "sources entry for '$pkg' disagrees with manifest repo metadata",
@@ -648,7 +648,7 @@ end
 
 function _check_extensions!(
         diags::Vector{Violation},
-        level::Level.T,
+        level::Symbol,
         project_rel::String,
         proj::Dict,
         project_text::AbstractString,
@@ -688,7 +688,7 @@ function _warn_subproject_manifests!(
             rel in tracked_set || continue
             _push_ms_violation!(
                 diags,
-                Level.WARN,
+                :warn,
                 sub,
                 1,
                 "workspace subproject has its own tracked manifest ($rel)",
@@ -709,7 +709,7 @@ end
 
 function _check_project_hash_diff!(
         diags::Vector{Violation},
-        level::Level.T,
+        level::Symbol,
         root::AbstractString,
         diff_base::AbstractString,
         ctx::ManifestProjectContext,
@@ -764,7 +764,7 @@ function run_manifest_sync(
     )
     spec = _manifest_sync_spec(policy)
     spec === nothing && return Violation[]
-    spec.level == Level.ALLOW && return Violation[]
+    spec.level == :allow && return Violation[]
     _manifest_sync_in_scope(paths, diff_base) || return Violation[]
     level = spec.level
     intent = spec.intent
@@ -786,7 +786,7 @@ function _audit_manifest_pair!(
         root::AbstractString,
         ctx::ManifestProjectContext,
         tracked_set::Set{String},
-        level::Level.T,
+        level::Symbol,
         intent::String,
         do_not::String,
         diff_base,
@@ -870,8 +870,8 @@ end
 
 const MANIFEST_SYNC_RULE_DEF = RuleDef(
     MANIFEST_SYNC_RULE,
-    Origin.AGENTRULELINT,
-    Level.DENY,
+    :agentrulelint,
+    :deny,
     "Tracked Manifest.toml files must stay consistent with Project.toml (integrity).",
     "Edit [deps] or other resolve sections without updating the tracked manifest.",
     Dict{Symbol, String}(:group => "integrity"),

@@ -1,6 +1,6 @@
 @testset "test-integrity rule" begin
     root = ROOT
-    cfg = read(joinpath(root, ".AgentRuleLint.jl.toml"), String)
+    cfg = read(joinpath(root, ".AgentRuleLintConfig.toml"), String)
 
     function check_rel(rel)
         return AgentRuleLint.check(root; paths = [rel])
@@ -38,7 +38,7 @@
         @test occursin("hollow or weakened tests", out)
         bad = abspath(mktempdir())
         try
-            write(joinpath(bad, ".AgentRuleLint.jl.toml"), "agentrulelint_version = \"=99.99.99\"\n")
+            write(joinpath(bad, ".AgentRuleLintConfig.toml"), "agentrulelint_version = \"=99.99.99\"\n")
             cd(bad) do
                 @test AgentRuleLint.cli_main(["explain", "test-integrity"]) == 2
             end
@@ -47,11 +47,29 @@
         end
     end
 
+    function init_git_repo!(dir)
+        run(setenv(Cmd(["git", "-C", dir, "init", "-q", "-b", "main"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.email", "ti@test"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.name", "ti"]); dir = dir))
+        return nothing
+    end
+
+    function git_commit_all!(dir, msg)
+        run(setenv(Cmd(["git", "-C", dir, "add", "-A"]); dir = dir))
+        run(
+            setenv(
+                Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", msg]);
+                dir = dir,
+            ),
+        )
+        return nothing
+    end
+
     @testset "diff: skip count and runtests removal" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
             write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
@@ -77,7 +95,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "approx.jl"), "isapprox(1.0, 2.0; atol=1e-12)\n")
             git_commit_all!(dir, "base")
@@ -96,7 +114,7 @@
     @testset "exit and Base.exit in driver" begin
         dir = abspath(mktempdir())
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"early.jl\")\n")
             write(joinpath(dir, "test", "early.jl"), "Base.exit(0)\n@test true\n")
@@ -121,7 +139,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "# empty\n")
             git_commit_all!(dir, "base")
@@ -150,12 +168,12 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
             write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
             git_commit_all!(dir, "base")
-            run_git_cmd(dir, "mv", "test/case.jl", "test/renamed.jl"; cwd = dir)
+            run(setenv(Cmd(["git", "-C", dir, "mv", "test/case.jl", "test/renamed.jl"]); dir = dir))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
             git_commit_all!(dir, "rename only")
             cd(dir) do
@@ -163,7 +181,7 @@
                 hits = filter(
                     d ->
                     d.rule_id == "test-integrity" &&
-                        d.expect_status == AgentRuleLint.ExpectStatus.DELETED_TEST &&
+                        d.expect_status == :deleted_test &&
                         d.path == "test/case.jl",
                     res.violations,
                 )
@@ -178,18 +196,18 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
             write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
             git_commit_all!(dir, "base")
-            run_git_cmd(dir, "mv", "test/case.jl", "test/renamed.jl"; cwd = dir)
+            run(setenv(Cmd(["git", "-C", dir, "mv", "test/case.jl", "test/renamed.jl"]); dir = dir))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"renamed.jl\")\n")
             git_commit_all!(dir, "rename and fix driver")
             cd(dir) do
                 res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
                 deleted_hits = filter(
-                    d -> d.rule_id == "test-integrity" && d.expect_status == AgentRuleLint.ExpectStatus.DELETED_TEST,
+                    d -> d.rule_id == "test-integrity" && d.expect_status == :deleted_test,
                     res.violations,
                 )
                 @test isempty(deleted_hits)
@@ -207,7 +225,7 @@
             res.violations,
         )
         @test !isempty(hits)
-        @test all(d -> d.level == AgentRuleLint.Level.FORBID, hits)
+        @test all(d -> d.level == :forbid, hits)
 
         path_const = rel("test_integrity_fold_budget_const.jl")
         res2 = check_rel(path_const)
@@ -218,14 +236,14 @@
             res2.violations,
         )
         @test !isempty(hits2)
-        @test all(d -> d.level == AgentRuleLint.Level.FORBID, hits2)
+        @test all(d -> d.level == :forbid, hits2)
     end
 
     @testset "diff: test-integrity deleted findings use expect_status :deleted_test" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"gone.jl\")\n")
             write(joinpath(dir, "test", "gone.jl"), "@test 1 == 1\n")
@@ -235,7 +253,7 @@
             cd(dir) do
                 res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
                 hits = filter(
-                    d -> d.rule_id == "test-integrity" && d.expect_status == AgentRuleLint.ExpectStatus.DELETED_TEST,
+                    d -> d.rule_id == "test-integrity" && d.expect_status == :deleted_test,
                     res.violations,
                 )
                 @test any(d -> d.path == "test/gone.jl", hits)
@@ -249,12 +267,12 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
             write(joinpath(dir, "test", "case.jl"), "@test 1 == 1\n")
             git_commit_all!(dir, "base")
-            run_git_cmd(dir, "mv", "test/runtests.jl", "test/driver.jl"; cwd = dir)
+            run(setenv(Cmd(["git", "-C", dir, "mv", "test/runtests.jl", "test/driver.jl"]); dir = dir))
             write(joinpath(dir, "test", "driver.jl"), "include(\"case.jl\")\n")
             git_commit_all!(dir, "rename driver")
             cd(dir) do
@@ -262,7 +280,7 @@
                 hits = filter(
                     d ->
                     d.rule_id == "test-integrity" &&
-                        d.expect_status == AgentRuleLint.ExpectStatus.DELETED_TEST &&
+                        d.expect_status == :deleted_test &&
                         d.path == "test/runtests.jl",
                     res.violations,
                 )
@@ -277,7 +295,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "runtests.jl"), "include(\"gone.jl\")\n")
             write(joinpath(dir, "test", "gone.jl"), "@test 1 == 1\n")
@@ -290,7 +308,7 @@
                 hits = filter(
                     d ->
                     d.rule_id == "test-integrity" &&
-                        d.expect_status == AgentRuleLint.ExpectStatus.DELETED_TEST &&
+                        d.expect_status == :deleted_test &&
                         d.path == "test/gone.jl",
                     res.violations,
                 )
@@ -305,7 +323,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(
                 joinpath(dir, "test", "pair.jl"),
@@ -343,7 +361,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(
                 joinpath(dir, "test", "pair.jl"),

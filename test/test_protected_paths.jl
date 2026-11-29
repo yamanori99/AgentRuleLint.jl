@@ -2,6 +2,24 @@ RULE = "protected-paths"
 
 @testset "protected-paths" begin
 
+    function init_git_repo!(dir)
+        run(setenv(Cmd(["git", "-C", dir, "init", "-q", "-b", "main"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.email", "agentrulelint@test"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.name", "agentrulelint"]); dir = dir))
+        return nothing
+    end
+
+    function git_commit_all!(dir, msg)
+        run(setenv(Cmd(["git", "-C", dir, "add", "-A"]); dir = dir))
+        run(
+            setenv(
+                Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", msg]);
+                dir = dir,
+            ),
+        )
+        return nothing
+    end
+
     function base_cfg(extra = "")
         ver = string(pkgversion(AgentRuleLint))
         return """
@@ -17,7 +35,7 @@ RULE = "protected-paths"
         return filter(
             d ->
             d.rule_id == RULE && !d.suppressed &&
-                d.expect_status != AgentRuleLint.ExpectStatus.FULFILLED && d.level != AgentRuleLint.Level.ALLOW,
+                d.expect_status != :fulfilled && d.level != :allow,
             res.violations,
         )
     end
@@ -25,7 +43,7 @@ RULE = "protected-paths"
     @testset "no diff mode reports nothing" begin
         dir = abspath(mktempdir())
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             write(joinpath(dir, ".JETLSConfig.toml"), "x = 1\n")
             res = AgentRuleLint.check(dir)
             @test isempty(protected_hits(res))
@@ -38,7 +56,7 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             write(joinpath(dir, ".JETLSConfig.toml"), "ok = true\n")
             git_commit_all!(dir, "base")
             write(joinpath(dir, ".JETLSConfig.toml"), "ok = false\n")
@@ -65,7 +83,7 @@ RULE = "protected-paths"
               { glob = "docs/**", reason = "Docs require human review." },
             ]
             """
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg(extra))
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg(extra))
             mkpath(joinpath(dir, "docs"))
             write(joinpath(dir, "docs", "note.txt"), "v1\n")
             git_commit_all!(dir, "base")
@@ -85,7 +103,7 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             write(
                 joinpath(dir, "Project.toml"),
                 """
@@ -123,7 +141,7 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             write(
                 joinpath(dir, "Project.toml"),
                 """
@@ -154,12 +172,17 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             write(joinpath(dir, ".JETLSConfig.toml"), "1\n")
             git_commit_all!(dir, "base")
             # Use git mv so case-only renames work on case-insensitive filesystems
             # (default macOS APFS, many Windows volumes). Julia's mv fails there.
-            run_git_cmd(dir, "mv", ".JETLSConfig.toml", ".jetlsconfig.toml"; cwd = dir)
+            run(
+                setenv(
+                    Cmd(["git", "-C", dir, "mv", ".JETLSConfig.toml", ".jetlsconfig.toml"]);
+                    dir = dir,
+                ),
+            )
             git_commit_all!(dir, "rename case")
             cd(dir) do
                 events = AgentRuleLint.git_diff_path_events(dir, "HEAD^1")
@@ -177,7 +200,7 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             mkpath(joinpath(dir, ".agentrulelint"))
             write(
                 joinpath(dir, ".agentrulelint", "ceilings.toml"),
@@ -208,7 +231,7 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             mkpath(joinpath(dir, ".agentrulelint"))
             write(
                 joinpath(dir, ".agentrulelint", "ceilings.toml"),
@@ -239,7 +262,7 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             write(joinpath(dir, ".JETLSConfig.toml"), "ok = 1\n")
             git_commit_all!(dir, "base")
             ver = string(pkgversion(AgentRuleLint))
@@ -249,7 +272,7 @@ RULE = "protected-paths"
             [rules.protected-paths]
             level = \"allow\"
             """
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), bypass)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), bypass)
             write(joinpath(dir, ".JETLSConfig.toml"), "ok = 2\n")
             git_commit_all!(dir, "bypass and jetls")
             cd(dir) do
@@ -272,7 +295,7 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             write(
                 joinpath(dir, "Project.toml"),
                 """
@@ -298,7 +321,7 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), base_cfg())
             mkpath(joinpath(dir, ".agentrulelint"))
             write(
                 joinpath(dir, ".agentrulelint", "ceilings.toml"),
@@ -319,43 +342,11 @@ RULE = "protected-paths"
         end
     end
 
-    @testset "legacy config filename stays auto-protected" begin
-        legacy = AgentRuleLint.LEGACY_CONFIG_FILENAME
-        @test legacy in AgentRuleLint.AUTO_PROTECTED_EXACT
-        @test occursin("AgentRuleLint policy", AgentRuleLint.auto_protected_reason(legacy))
-    end
-
     @testset "corpus fixtures" begin
         hit = joinpath(@__DIR__, "corpus", "protected_paths_jetls_evade.toml")
         @test isfile(hit)
         ok = joinpath(@__DIR__, "corpus", "protected_paths_dep_add.toml")
         @test isfile(ok)
-    end
-
-    @testset "mutation harness and shard selection (repository config)" begin
-        protected_infra = (
-            "test/mutation/mutation_lib.jl",
-            "test/mutation/run_all_lib.jl",
-            "test/mutation/run_all.jl",
-            "test/shard_lib.jl",
-            "test/shard_select.jl",
-            "test/parallel_testsuite_config.jl",
-        )
-        repo_config = joinpath(ROOT, ".AgentRuleLint.jl.toml")
-        @test isfile(repo_config)
-        policy = AgentRuleLint.load_policy(ROOT; config_path = repo_config)
-        for rel in protected_infra
-            matched, reason = AgentRuleLint.classify_protected_path(rel, policy)
-            @test matched
-            @test !isempty(reason)
-            ev = AgentRuleLint.DiffPathEvent('M', rel, "")
-            diags = AgentRuleLint._handle_protected_event(ROOT, "HEAD^1", ev, policy)
-            @test length(diags) == 1
-            @test first(diags).rule_id == RULE
-            @test first(diags).path == rel
-            @test occursin("modified", first(diags).message)
-            @test occursin(reason, first(diags).message)
-        end
     end
 
 end

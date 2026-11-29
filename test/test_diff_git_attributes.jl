@@ -1,4 +1,22 @@
 @testset "diff gitattributes hardening" begin
+    function init_git_repo!(dir)
+        run(setenv(Cmd(["git", "-C", dir, "init", "-q", "-b", "main"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.email", "agentrulelint@test"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.name", "agentrulelint"]); dir = dir))
+        return nothing
+    end
+
+    function git_commit_all!(dir, msg)
+        run(setenv(Cmd(["git", "-C", dir, "add", "-A"]); dir = dir))
+        run(
+            setenv(
+                Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", msg]);
+                dir = dir,
+            ),
+        )
+        return nothing
+    end
+
     function hardening_cfg()
         ver = string(pkgversion(AgentRuleLint))
         return """
@@ -19,7 +37,7 @@
 
     function assert_attrs_literal_and_protected!(dir, attr_line::String)
         init_git_repo!(dir)
-        write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+        write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
         write(joinpath(dir, "target.jl"), "x = 1\n")
         git_commit_all!(dir, "base")
         write(joinpath(dir, ".gitattributes"), attr_line)
@@ -63,7 +81,7 @@
             dir = abspath(mktempdir())
             try
                 init_git_repo!(dir)
-                write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+                write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
                 write(joinpath(dir, "keep.jl"), "1\n")
                 git_commit_all!(dir, "base")
                 write(joinpath(dir, rel), content)
@@ -148,7 +166,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
             rel = "café x.jl"
             write(joinpath(dir, rel), "1\n")
             git_commit_all!(dir, "base")
@@ -170,10 +188,10 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
             write(joinpath(dir, "src.jl"), "v=1\n")
             git_commit_all!(dir, "base")
-            run_git_cmd(dir, "mv", "src.jl", "dst.jl"; cwd = dir)
+            run(setenv(Cmd(["git", "-C", dir, "mv", "src.jl", "dst.jl"]); dir = dir))
             git_commit_all!(dir, "rename only")
             write(joinpath(dir, "dst.jl"), "v=1\nx=\"FORBIDDEN_DIFF_TOKEN\"\n")
             git_commit_all!(dir, "add literal on line two")
@@ -228,10 +246,10 @@
             dir = abspath(mktempdir())
             try
                 init_git_repo!(dir)
-                write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+                write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
                 write(joinpath(dir, "old.jl"), "alpha\nbeta\n")
                 git_commit_all!(dir, "base")
-                run_git_cmd(dir, "mv", "old.jl", "new.jl"; cwd = dir)
+                run(setenv(Cmd(["git", "-C", dir, "mv", "old.jl", "new.jl"]); dir = dir))
                 git_commit_all!(dir, "rename only")
                 dest = joinpath(dir, "new.jl")
                 cd(dir) do
@@ -250,10 +268,10 @@
             dir = abspath(mktempdir())
             try
                 init_git_repo!(dir)
-                write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+                write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
                 write(joinpath(dir, "src.jl"), "v=1\n")
                 git_commit_all!(dir, "base")
-                run_git_cmd(dir, "mv", "src.jl", "dst.jl"; cwd = dir)
+                run(setenv(Cmd(["git", "-C", dir, "mv", "src.jl", "dst.jl"]); dir = dir))
                 write(joinpath(dir, "dst.jl"), "v=1\nx=2\n")
                 git_commit_all!(dir, "rename and add one line")
                 dest = joinpath(dir, "dst.jl")
@@ -271,7 +289,7 @@
             dir = abspath(mktempdir())
             try
                 init_git_repo!(dir)
-                write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+                write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
                 body = join(["line" * string(i) for i in 1:20], "\n") * "\n"
                 write(joinpath(dir, "src.jl"), body)
                 git_commit_all!(dir, "base")
@@ -294,7 +312,7 @@
             dir = abspath(mktempdir())
             try
                 init_git_repo!(dir)
-                write(joinpath(dir, ".AgentRuleLint.jl.toml"), path_scoped_literal_cfg())
+                write(joinpath(dir, ".AgentRuleLintConfig.toml"), path_scoped_literal_cfg())
                 mkpath(joinpath(dir, "test"))
                 write(
                     joinpath(dir, "test", "moved.jl"),
@@ -302,7 +320,12 @@
                 )
                 git_commit_all!(dir, "base")
                 mkpath(joinpath(dir, "src"))
-                run_git_cmd(dir, "mv", "test/moved.jl", "src/moved.jl"; cwd = dir)
+                run(
+                    setenv(
+                        Cmd(["git", "-C", dir, "mv", "test/moved.jl", "src/moved.jl"]);
+                        dir = dir,
+                    ),
+                )
                 write(joinpath(dir, "src", "moved.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\nallowed\nedit\n")
                 git_commit_all!(dir, "rename and edit line three")
                 dest = joinpath(dir, "src", "moved.jl")
@@ -329,10 +352,10 @@
             dir = abspath(mktempdir())
             try
                 init_git_repo!(dir)
-                write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+                write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
                 write(joinpath(dir, "src.jl"), "keep\nbad\ntail\n")
                 git_commit_all!(dir, "base")
-                run_git_cmd(dir, "mv", "src.jl", "dst.jl"; cwd = dir)
+                run(setenv(Cmd(["git", "-C", dir, "mv", "src.jl", "dst.jl"]); dir = dir))
                 write(joinpath(dir, "dst.jl"), "keep\ntail\n")
                 git_commit_all!(dir, "rename and delete middle")
                 dest = joinpath(dir, "dst.jl")
@@ -353,7 +376,7 @@
             dir = abspath(mktempdir())
             try
                 init_git_repo!(dir)
-                write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+                write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
                 write(joinpath(dir, "keep.jl"), "1\n")
                 git_commit_all!(dir, "base")
                 write(joinpath(dir, "new.jl"), "safe\nx = \"FORBIDDEN_DIFF_TOKEN\"\n")
@@ -382,7 +405,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
             write(joinpath(dir, "target.jl"), "x = 1\n")
             git_commit_all!(dir, "base")
             write(joinpath(dir, ".gitattributes"), "*.jl -diff\n")
@@ -402,7 +425,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
             write(joinpath(dir, "target.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")
             git_commit_all!(dir, "base")
             chmod(joinpath(dir, "target.jl"), 0o755)
@@ -432,7 +455,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
             write(
                 joinpath(dir, "target.jl"),
                 "keep = 1\nx = \"FORBIDDEN_DIFF_TOKEN\"\ntail = 3\n",
@@ -457,7 +480,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
             write(joinpath(dir, "target.jl"), "a = 1\nb = 2\nc = 3\n")
             git_commit_all!(dir, "base")
             write(
@@ -486,7 +509,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), hardening_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), hardening_cfg())
             write(joinpath(dir, "gone.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")
             git_commit_all!(dir, "base")
             rm(joinpath(dir, "gone.jl"))

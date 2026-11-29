@@ -10,7 +10,7 @@ const REENTRANT_MINIMAL_CFG = joinpath(
     "goldens",
     "output",
     "minimal_config",
-    ".AgentRuleLint.jl.toml",
+    "AgentRuleLintConfig.toml",
 )
 const REENTRANT_SPAWN_WORKER = joinpath(@__DIR__, "check_reentrant_spawn_worker.jl")
 
@@ -28,7 +28,7 @@ function _reentrant_temp_root(; config_path::Union{Nothing, AbstractString} = no
     tmp = mktempdir()
     _reentrant_seed_corpus!(tmp)
     if config_path !== nothing
-        cp(config_path, joinpath(tmp, ".AgentRuleLint.jl.toml"); force = true)
+        cp(config_path, joinpath(tmp, ".AgentRuleLintConfig.toml"); force = true)
     end
     return tmp
 end
@@ -78,7 +78,6 @@ end
 
 @testset "check reentrant (concurrent)" begin
     spawn_roots = String[]
-    temp_roots = String[]
 
     @testset "repo config" begin
         seq = AgentRuleLint.check(ROOT; paths = REENTRANT_PATHS)
@@ -88,26 +87,26 @@ end
 
     @testset "no config file" begin
         tmp = _reentrant_temp_root()
-        push!(temp_roots, tmp)
-        @test !isfile(joinpath(tmp, ".AgentRuleLint.jl.toml"))
-        seq = AgentRuleLint.check(tmp; paths = REENTRANT_PATHS)
-        push!(spawn_roots, tmp)
-        _assert_async_parallel(seq, tmp)
+        try
+            @test !isfile(joinpath(tmp, ".AgentRuleLintConfig.toml"))
+            seq = AgentRuleLint.check(tmp; paths = REENTRANT_PATHS)
+            push!(spawn_roots, tmp)
+            _assert_async_parallel(seq, tmp)
+        finally
+            rm(tmp; recursive = true, force = true)
+        end
     end
 
     @testset "minimal config" begin
         tmp = _reentrant_temp_root(config_path = REENTRANT_MINIMAL_CFG)
-        push!(temp_roots, tmp)
-        seq = AgentRuleLint.check(tmp; paths = REENTRANT_PATHS)
-        push!(spawn_roots, tmp)
-        _assert_async_parallel(seq, tmp)
-    end
-
-    try
-        @test _assert_spawn_worker_roots(spawn_roots)
-    finally
-        for tmp in temp_roots
+        try
+            seq = AgentRuleLint.check(tmp; paths = REENTRANT_PATHS)
+            push!(spawn_roots, tmp)
+            _assert_async_parallel(seq, tmp)
+        finally
             rm(tmp; recursive = true, force = true)
         end
     end
+
+    @test _assert_spawn_worker_roots(spawn_roots)
 end

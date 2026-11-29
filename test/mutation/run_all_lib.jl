@@ -3,7 +3,6 @@
 const _MUTATION_RUN_DIR = @__DIR__
 const _MUTATION_REPO_ROOT = normpath(joinpath(_MUTATION_RUN_DIR, "..", ".."))
 
-include(joinpath(_MUTATION_RUN_DIR, "..", "shard_lib.jl"))
 include(joinpath(_MUTATION_RUN_DIR, "mutation_lib.jl"))
 
 function discover_mutation_scripts(dir::AbstractString = _MUTATION_RUN_DIR)
@@ -124,24 +123,10 @@ function _dirty_src_after_mutations(root::AbstractString)
 end
 
 function mutation_run_all_main(dir::AbstractString = _MUTATION_RUN_DIR)
-    all_scripts = discover_mutation_scripts(dir)
-    if isempty(all_scripts)
+    scripts = discover_mutation_scripts(dir)
+    if isempty(scripts)
         println(stderr, "mutation run_all: zero mutation files found under $dir")
         return 1
-    end
-
-    shard = parse_mutation_shard()
-    scripts = apply_mutation_shard(all_scripts)
-    harness_line = join([basename(s) for s in scripts], ", ")
-    if shard !== nothing
-        i, n = shard
-        println("mutation run_all: shard $i/$n; harnesses: $harness_line")
-    else
-        println("mutation run_all: harnesses: $harness_line")
-    end
-    if isempty(scripts)
-        println("mutation run_all: no harnesses assigned to this shard")
-        return 0
     end
 
     jobs = parse_mutation_jobs()

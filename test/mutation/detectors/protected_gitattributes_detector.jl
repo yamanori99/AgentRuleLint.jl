@@ -2,23 +2,15 @@
 
 using AgentRuleLint
 
-const run_git_cmd = AgentRuleLint.run_git_cmd
-
 function main()
-    return AgentRuleLint.git_run_scope() do
-        return _protected_gitattributes_detector_body()
-    end
-end
-
-function _protected_gitattributes_detector_body()
     dir = mktempdir()
     return try
-        run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
-        run_git_cmd(dir, "config", "user.email", "mut@test"; cwd = dir)
-        run_git_cmd(dir, "config", "user.name", "mut"; cwd = dir)
+        run(Cmd(["git", "-C", dir, "init", "-q", "-b", "main"]))
+        run(Cmd(["git", "-C", dir, "config", "user.email", "mut@test"]))
+        run(Cmd(["git", "-C", dir, "config", "user.name", "mut"]))
         ver = string(pkgversion(AgentRuleLint))
         write(
-            joinpath(dir, ".AgentRuleLint.jl.toml"),
+            joinpath(dir, ".AgentRuleLintConfig.toml"),
             """
             agentrulelint_version = \"=$(ver)\"
 
@@ -27,11 +19,11 @@ function _protected_gitattributes_detector_body()
             """,
         )
         write(joinpath(dir, "keep.jl"), "1\n")
-        run_git_cmd(dir, "add", "-A"; cwd = dir)
-        run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"; cwd = dir)
+        run(Cmd(["git", "-C", dir, "add", "-A"]))
+        run(Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"]))
         write(joinpath(dir, ".gitattributes"), "*.jl -diff\n")
-        run_git_cmd(dir, "add", "-A"; cwd = dir)
-        run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "attr"; cwd = dir)
+        run(Cmd(["git", "-C", dir, "add", "-A"]))
+        run(Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "attr"]))
         res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
         alive = res.exit_code == 1 &&
             any(d -> d.rule_id == "protected-paths" && d.path == ".gitattributes", res.violations)

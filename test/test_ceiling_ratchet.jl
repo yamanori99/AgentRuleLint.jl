@@ -1,4 +1,22 @@
 @testset "ceiling ratchet" begin
+    function init_git_repo!(dir)
+        run(setenv(Cmd(["git", "-C", dir, "init", "-q", "-b", "main"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.email", "agentrulelint@test"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.name", "agentrulelint"]); dir = dir))
+        return nothing
+    end
+
+    function git_commit_all!(dir, msg)
+        run(setenv(Cmd(["git", "-C", dir, "add", "-A"]); dir = dir))
+        run(
+            setenv(
+                Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", msg]);
+                dir = dir,
+            ),
+        )
+        return nothing
+    end
+
     function minimal_cfg()
         ver = string(pkgversion(AgentRuleLint))
         return """
@@ -26,7 +44,7 @@
     @testset "increase fails" begin
         dir = abspath(mktempdir())
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = \"CEILING_TOKEN\"\n")
             write_ceilings!(
                 dir,
@@ -53,7 +71,7 @@
     @testset "decrease requires lowering ceiling" begin
         dir = abspath(mktempdir())
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = 1\n")
             write_ceilings!(
                 dir,
@@ -80,7 +98,7 @@
     @testset "expect count implicit ceiling zero" begin
         dir = abspath(mktempdir())
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(
                 joinpath(dir, "hit.jl"),
                 "# agentrulelint-expect: project/ratchet-lit reason=\"r\"\nx = 1\n",
@@ -111,7 +129,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = 1\n")
             git_commit_all!(dir, "base")
             write_ceilings!(
@@ -141,7 +159,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = 1\n")
             git_commit_all!(dir, "base without ceilings file")
             write_ceilings!(
@@ -170,7 +188,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = 1\n")
             write_ceilings!(
                 dir,
@@ -195,7 +213,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = 1\n")
             write_ceilings!(
                 dir,
@@ -205,7 +223,11 @@
                 """,
             )
             git_commit_all!(dir, "commit with ceilings blob")
-            blob_sha = strip(git_read(dir, "rev-parse", "HEAD:.agentrulelint/ceilings.toml"))
+            blob_sha = strip(
+                String(
+                    read(Cmd(["git", "-C", dir, "rev-parse", "HEAD:.agentrulelint/ceilings.toml"])),
+                ),
+            )
             obj_path = joinpath(dir, ".git", "objects", blob_sha[1:2], blob_sha[3:end])
             rm(obj_path; force = true)
             cd(dir) do
@@ -227,7 +249,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = 1\n")
             write_ceilings!(
                 dir,
@@ -263,7 +285,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = 1\n")
             write_ceilings!(
                 dir,
@@ -288,7 +310,7 @@
     @testset "malformed and unknown rule id (exit 2 / ConfigError)" begin
         dir = abspath(mktempdir())
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "a.jl"), "1\n")
             write_ceilings!(dir, "bad_top = 1\n")
             err = try
@@ -340,7 +362,7 @@
     @testset "TOML round-trip with special path keys" begin
         dir = abspath(mktempdir())
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             policy = AgentRuleLint.resolve_policy(dir)
             weird = "src/\"weird\".jl"
             entry = AgentRuleLint.CeilingEntry(
@@ -361,7 +383,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = \"CEILING_TOKEN\"\n")
             write_ceilings!(
                 dir,
@@ -386,7 +408,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "hit.jl"), "x = \"CEILING_TOKEN\"\n")
             write(joinpath(dir, "other.jl"), "y = 1\n")
             write_ceilings!(

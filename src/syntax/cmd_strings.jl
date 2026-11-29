@@ -1,3 +1,5 @@
+using JuliaSyntax: GreenNode, head, is_infix_op_call, kind, span
+
 const _CMD_WRAPPER_CALLEES = Set(["run", "open", "read", "pipeline", "Cmd"])
 
 """True for `Cmd` or a dotted constructor whose leaf is `Cmd` (e.g. `Base.Cmd`)."""
@@ -6,13 +8,13 @@ function _is_cmd_constructor(fname::AbstractString)
 end
 
 function _cmdstring_text(node::GreenNode, src::AbstractString, pos::Int)
-    kind(node) == KCmdstring || return nothing
+    summary(node) == "cmdstring" || return nothing
     hasinterp = false
     parts = String[]
     for (c, p) in _child_positions(node, pos)[1]
-        if kind(c) == KCmdString
+        if summary(c) == "CmdString"
             push!(parts, _node_text(src, p, c))
-        elseif syntax_interpolation_child(c)
+        elseif string(kind(c)) == "\$" || summary(c) == "interpolation"
             hasinterp = true
         end
     end
@@ -22,7 +24,7 @@ function _cmdstring_text(node::GreenNode, src::AbstractString, pos::Int)
 end
 
 function _collect_cmd_from_vect(node::GreenNode, src::AbstractString, pos::Int, depth::Int, budget::FoldBudget)
-    kind(node) == KVect || return String[]
+    summary(node) == "vect" || return String[]
     strings = _fold_vect_strings(node, src, pos, depth, budget)
     return strings === nothing ? String[] : strings
 end
@@ -32,12 +34,13 @@ function _collect_cmd_from_call(node::GreenNode, src::AbstractString, pos::Int, 
     _is_cmd_constructor(fname) || return FoldedStringExpr[]
     out = FoldedStringExpr[]
     for (arg, ap) in zip(args, argpos)
-        if kind(arg) == KVect
+        s = summary(arg)
+        if s == "vect"
             strings = _collect_cmd_from_vect(arg, src, ap, 0, budget)
             isempty(strings) && continue
             val = join(strings, " ")
-            push!(out, FoldedStringExpr(val, ap, ap + syntax_span(arg) - 1))
-        elseif kind(arg) == KStringExpr || kind(arg) == KCmdstring
+            push!(out, FoldedStringExpr(val, ap, ap + span(arg) - 1))
+        elseif s == "string" || s == "cmdstring"
             folded = try_fold_expr(arg, src, ap, 0, budget)
             folded !== nothing && push!(out, folded)
         end
@@ -46,17 +49,18 @@ function _collect_cmd_from_call(node::GreenNode, src::AbstractString, pos::Int, 
 end
 
 function _shell_call_parts(node::GreenNode, src::AbstractString, pos::Int)
-    kind(node) == KCall || return ("", GreenNode[], Int[])
-    syntax_is_infix_op_call(node) && return ("", GreenNode[], Int[])
+    summary(node) == "call" || return ("", GreenNode[], Int[])
+    is_infix_op_call(head(node)) && return ("", GreenNode[], Int[])
     fname = ""
     args = GreenNode[]
     argpos = Int[]
     for (c, p) in _child_positions(node, pos)[1]
-        syntax_is_trivia(c) && continue
+        JuliaSyntax.is_trivia(head(c)) && continue
         if isempty(fname)
-            if kind(c) == KDot
+            s = summary(c)
+            if s == "."
                 fname = _shell_dot_callee(c, src, p)
-            elseif syntax_is_leaf(c)
+            elseif is_leaf(c)
                 fname = _identifier_name(c, src, p)
             else
                 return ("", GreenNode[], Int[])
@@ -72,10 +76,10 @@ function _shell_call_parts(node::GreenNode, src::AbstractString, pos::Int)
 end
 
 function _shell_dot_callee(node::GreenNode, src::AbstractString, pos::Int)
-    kind(node) == KDot || return ""
+    summary(node) == "." || return ""
     parts = String[]
     for (cc, cpp) in _child_positions(node, pos)[1]
-        syntax_is_leaf(cc) && push!(parts, _identifier_name(cc, src, cpp))
+        is_leaf(cc) && push!(parts, _identifier_name(cc, src, cpp))
     end
     isempty(parts) && return ""
     txt = join(parts, ".")
@@ -90,19 +94,21 @@ function _walk_cmd_strings!(
         budget::FoldBudget,
         out::Vector{FoldedStringExpr},
     )
-    if kind(node) == KCmdstring
+    s = summary(node)
+    if s == "cmdstring"
         cs = _cmdstring_text(node, src, pos)
         cs !== nothing && push!(out, cs)
-    elseif kind(node) == KCall
+    elseif s == "call"
         fname, args, argpos = _shell_call_parts(node, src, pos)
         if _is_cmd_constructor(fname)
             append!(out, _collect_cmd_from_call(node, src, pos, budget))
         elseif fname in _CMD_WRAPPER_CALLEES
             for (arg, ap) in zip(args, argpos)
-                if kind(arg) == KCmdstring
+                as = summary(arg)
+                if as == "cmdstring"
                     cs = _cmdstring_text(arg, src, ap)
                     cs !== nothing && push!(out, cs)
-                elseif kind(arg) == KCall
+                elseif as == "call"
                     afname, _, _ = _shell_call_parts(arg, src, ap)
                     _is_cmd_constructor(afname) &&
                         append!(out, _collect_cmd_from_call(arg, src, ap, budget))
@@ -111,7 +117,7 @@ function _walk_cmd_strings!(
         end
     end
     for (c, p) in _child_positions(node, pos)[1]
-        syntax_is_trivia(c) && continue
+        JuliaSyntax.is_trivia(head(c)) && continue
         _walk_cmd_strings!(c, src, p, budget, out)
     end
     return nothing

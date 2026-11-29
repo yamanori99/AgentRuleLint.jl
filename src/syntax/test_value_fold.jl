@@ -25,7 +25,7 @@ function _parse_bool_text(txt::AbstractString)
 end
 
 function _parse_int_node(node::GreenNode, src::AbstractString, pos::Int)
-    kind(node) == KInteger || return nothing
+    summary(node) == "Integer" || return nothing
     txt = _node_text_trim(node, src, pos)
     m = match(r"^-?\d+$", txt)
     m === nothing && return nothing
@@ -33,13 +33,13 @@ function _parse_int_node(node::GreenNode, src::AbstractString, pos::Int)
 end
 
 function _parse_float_node(node::GreenNode, src::AbstractString, pos::Int)
-    kind(node) == KFloat || return nothing
+    summary(node) == "Float" || return nothing
     txt = _node_text_trim(node, src, pos)
     return tryparse(Float64, txt)
 end
 
 function _is_eq_op(node::GreenNode, src::AbstractString, pos::Int)
-    return kind(node) == KIdentifier && _node_text_trim(node, src, pos) == "=="
+    return summary(node) == "Identifier" && _node_text_trim(node, src, pos) == "=="
 end
 
 function _try_fold_test_value(
@@ -53,17 +53,18 @@ function _try_fold_test_value(
     _fold_test_budget!(budget)
     depth > _FOLD_TEST_MAX_DEPTH && throw(FoldBudgetExceeded(budget.limit))
 
-    if kind(node) == KBool || (syntax_is_leaf(node) && kind(node) == KBool)
+    s = summary(node)
+    if s == "Bool" || (is_leaf(node) && kind(node) == JuliaSyntax.K"Bool")
         b = _parse_bool_text(_node_text_trim(node, src, pos))
         return b
-    elseif kind(node) == KInteger
+    elseif s == "Integer"
         return _parse_int_node(node, src, pos)
-    elseif kind(node) == KFloat
+    elseif s == "Float"
         return _parse_float_node(node, src, pos)
-    elseif kind(node) == KStringExpr || kind(node) == KCharExpr
+    elseif s == "string" || s == "char"
         v = _fold_atom(node, src, pos, depth, budget)
         return v
-    elseif kind(node) == KIdentifier
+    elseif s == "Identifier"
         name = _node_text_trim(node, src, pos)
         entry = get(consts, name, nothing)
         entry === nothing && return nothing
@@ -71,11 +72,11 @@ function _try_fold_test_value(
         return entry::FoldedTestValue
     end
 
-    if kind(node) == KCall
+    if s == "call"
         kids, _ = _child_positions(node, pos)
         args = Tuple{GreenNode, Int}[]
         for (c, cp) in kids
-            syntax_is_trivia(c) && continue
+            JuliaSyntax.is_trivia(head(c)) && continue
             push!(args, (c, cp))
         end
         length(args) == 3 || return nothing
@@ -97,10 +98,10 @@ function _try_fold_test_value(
         return false
     end
 
-    if kind(node) == KComparison
+    if s == "comparison"
         parts = Tuple{GreenNode, Int}[]
         for (c, cp) in _child_positions(node, pos)[1]
-            syntax_is_trivia(c) && continue
+            JuliaSyntax.is_trivia(head(c)) && continue
             push!(parts, (c, cp))
         end
         length(parts) ≥ 3 || return nothing
@@ -124,11 +125,11 @@ function _try_fold_test_value(
         return acc
     end
 
-    if syntax_is_infix_op_call(node)
+    if is_infix_op_call(head(node))
         kids, _ = _child_positions(node, pos)
         args = Tuple{GreenNode, Int}[]
         for (c, cp) in kids
-            syntax_is_trivia(c) && continue
+            JuliaSyntax.is_trivia(head(c)) && continue
             push!(args, (c, cp))
         end
         length(args) == 3 || return nothing
@@ -166,7 +167,7 @@ function collect_toplevel_const_bindings(
     consts = Dict{String, TestFoldConst}()
     budget = FoldBudget()
     for (node, pos) in _toplevel_stmt_nodes(tree)
-        kind(node) == KConst || continue
+        summary(node) == "const" || continue
         bind = _const_binding_pair(node, src, pos)
         bind === nothing && continue
         name, val_node, val_pos = bind
@@ -187,24 +188,24 @@ end
 
 function _toplevel_stmt_nodes(tree::GreenNode)
     out = Tuple{GreenNode, Int}[]
-    kind(tree) == KToplevel || return out
+    summary(tree) == "toplevel" || return out
     for (c, p) in _child_positions(tree, 1)[1]
-        syntax_is_trivia(c) && continue
+        JuliaSyntax.is_trivia(head(c)) && continue
         push!(out, (c, p))
     end
     return out
 end
 
 function _const_binding_pair(node::GreenNode, src::AbstractString, pos::Int)
-    kind(node) == KConst || return nothing
+    summary(node) == "const" || return nothing
     for (c, cp) in _child_positions(node, pos)[1]
-        kind(c) == KAssign || continue
+        summary(c) == "=" || continue
         left = nothing
         right = nothing
         lp = 0
         rp = 0
         for (cc, cpp) in _child_positions(c, cp)[1]
-            syntax_is_trivia(cc) && continue
+            JuliaSyntax.is_trivia(head(cc)) && continue
             if left === nothing
                 left = cc
                 lp = cpp
@@ -216,7 +217,7 @@ function _const_binding_pair(node::GreenNode, src::AbstractString, pos::Int)
         end
         left === nothing && return nothing
         right === nothing && return nothing
-        kind(left) == KIdentifier || return nothing
+        summary(left) == "Identifier" || return nothing
         name = _node_text_trim(left, src, lp)
         return (name, right, rp)
     end

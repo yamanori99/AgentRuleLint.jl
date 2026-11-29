@@ -8,7 +8,7 @@
 # 2. No config file — goldens in test/goldens/output/no_config/
 # 3. Minimal config (rules without intent/do_not) — goldens in
 #    test/goldens/output/minimal_config/ (fixture TOML:
-#    minimal_config/.AgentRuleLint.jl.toml)
+#    minimal_config/AgentRuleLintConfig.toml)
 #
 # #82 / #83: inactive built-in `explain` succeeds with
 # `level: <level> (default when enabled)` and `status: not enabled in this
@@ -80,15 +80,13 @@ function _assert_check_goldens(golden_dir::AbstractString, root::AbstractString;
     config_path !== nothing && (kwargs[:config_path] = config_path)
     res = AgentRuleLint.check(root; kwargs...)
     plain_io = IOContext(IOBuffer(), :color => false)
-    git_kw = (; git_executable = res.git_executable, git_version = res.git_version)
     human = _golden_normalize_text(
         AgentRuleLint.format_human(
             res;
             root = root,
             io = plain_io,
             output_width = OUTPUT_GOLDEN_WIDTH,
-        );
-        git_kw...,
+        ),
     )
     agent = _golden_normalize_text(
         AgentRuleLint.format_agent(
@@ -96,8 +94,7 @@ function _assert_check_goldens(golden_dir::AbstractString, root::AbstractString;
             root = root,
             io = plain_io,
             output_width = OUTPUT_GOLDEN_WIDTH,
-        );
-        git_kw...,
+        ),
     )
     json = _golden_json_without_header(AgentRuleLint.format_json(res))
     @test human ==
@@ -127,7 +124,7 @@ function _temp_corpus_root(; config_text::Union{Nothing, AbstractString} = nothi
     mkpath(joinpath(tmp, "test"))
     cp(joinpath(ROOT, "test", "corpus"), joinpath(tmp, "test", "corpus"); force = true)
     if config_text !== nothing
-        write(joinpath(tmp, ".AgentRuleLint.jl.toml"), config_text)
+        write(joinpath(tmp, ".AgentRuleLintConfig.toml"), config_text)
     end
     return tmp
 end
@@ -138,10 +135,6 @@ end
             for rel in _CHECK_GOLDEN_REL_PATHS
                 body = read(joinpath(gdir, rel), String)
                 @test occursin(OUTPUT_GOLDEN_VERSION_PLACEHOLDER, body)
-                if occursin("check_agent", rel) || occursin("check_human", rel)
-                    @test occursin(OUTPUT_GOLDEN_GIT_EXECUTABLE_PLACEHOLDER, body)
-                    @test occursin(OUTPUT_GOLDEN_GIT_VERSION_PLACEHOLDER, body)
-                end
             end
         end
     end
@@ -220,7 +213,7 @@ end
     @testset "no config: check and explain" begin
         tmp = _temp_corpus_root()
         try
-            @assert !isfile(joinpath(tmp, ".AgentRuleLint.jl.toml"))
+            @assert !isfile(joinpath(tmp, ".AgentRuleLintConfig.toml"))
             gdir = joinpath(OUTPUT_GOLDEN_DIR, "no_config")
             _assert_check_goldens(gdir, tmp)
             _assert_explain_goldens(gdir, OUTPUT_GOLDEN_NO_CONFIG_EXPLAIN_IDS; root = tmp)
@@ -233,7 +226,7 @@ end
         # #82: inactive built-ins are explainable; status marks them as not enabled.
         tmp = _temp_corpus_root()
         try
-            @assert !isfile(joinpath(tmp, ".AgentRuleLint.jl.toml"))
+            @assert !isfile(joinpath(tmp, ".AgentRuleLintConfig.toml"))
             gdir = joinpath(OUTPUT_GOLDEN_DIR, "no_config")
             for id in OUTPUT_GOLDEN_NO_CONFIG_INACTIVE_EXPLAIN_IDS
                 text = AgentRuleLint.explain_rule(id; root = tmp)
@@ -338,13 +331,13 @@ end
 
     @testset "minimal config: check and explain" begin
         fixture = read(
-            joinpath(OUTPUT_GOLDEN_DIR, "minimal_config", ".AgentRuleLint.jl.toml"),
+            joinpath(OUTPUT_GOLDEN_DIR, "minimal_config", "AgentRuleLintConfig.toml"),
             String,
         )
         tmp = _temp_corpus_root(; config_text = fixture)
         try
             gdir = joinpath(OUTPUT_GOLDEN_DIR, "minimal_config")
-            cfg = joinpath(tmp, ".AgentRuleLint.jl.toml")
+            cfg = joinpath(tmp, ".AgentRuleLintConfig.toml")
             _assert_check_goldens(gdir, tmp; config_path = cfg)
             _assert_explain_goldens(gdir, OUTPUT_GOLDEN_EXPLAIN_IDS; root = tmp)
         finally

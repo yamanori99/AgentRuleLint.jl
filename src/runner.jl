@@ -20,16 +20,15 @@ function discover_files(
     if !isempty(paths)
         out = String[]
         for p in paths
-            p = normalize_path(p)
             ap = isabspath(p) ? p : joinpath(root, p)
             if isfile(ap)
-                rel = normalize_path(relpath(ap, root))
+                rel = replace(relpath(ap, root), '\\' => '/')
                 selected_for_lint(rel, project_regexes) || continue
                 push!(out, rel)
             elseif isdir(ap)
                 for (dir, _, files) in walkdir(ap)
                     for f in files
-                        rel = normalize_path(relpath(joinpath(dir, f), root))
+                        rel = replace(relpath(joinpath(dir, f), root), '\\' => '/')
                         selected_for_lint(rel, project_regexes) || continue
                         push!(out, rel)
                     end
@@ -51,7 +50,7 @@ function discover_files(
     out = String[]
     for (dir, _, files) in walkdir(root)
         for f in files
-            rel = normalize_path(relpath(joinpath(dir, f), root))
+            rel = replace(relpath(joinpath(dir, f), root), '\\' => '/')
             selected_for_lint(rel, project_regexes) || continue
             push!(out, rel)
         end
@@ -92,28 +91,23 @@ end
 
 function is_violation_hit(d::Violation)
     d.suppressed && return false
-    d.expect_status == ExpectStatus.FULFILLED && return false
-    d.level == Level.ALLOW && return false
+    d.expect_status == :fulfilled && return false
+    d.level == :allow && return false
     return true
 end
 
 function _run_check_pipeline(root::AbstractString; kwargs...)
-    ensure_git_runtime!(root)
-    rt = git_runtime()
     policy = resolve_policy(
         root;
         config_path = get(kwargs, :config_path, nothing),
         config_from = get(kwargs, :config_from, nothing),
     )
     paths_kw = get(kwargs, :paths, String[])
-    user_paths_given = get(kwargs, :user_paths_given, String[])
     diff_base = get(kwargs, :diff_base, nothing)
-    allow_paths =
-        validate_allow_paths_kw(get(kwargs, :allow_paths, nothing), diff_base)
+    allow_paths = validate_allow_paths_kw(_resolve_allow_paths_kw(get(kwargs, :allow_paths, nothing)), diff_base)
     diff_scope = diff_base === nothing ? nothing : build_diff_scope(root, diff_base)
     project_regexes = project_rule_path_regexes(policy)
     rel_files = discover_files(root; paths = paths_kw, diff_base = diff_base, project_regexes = project_regexes)
-    validate_user_lint_paths!(root, user_paths_given, rel_files)
 
     contexts = FileContext[build_file_context(root, rel) for rel in rel_files]
     all_diags = Violation[]
@@ -143,7 +137,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     )
     all_diags = dedupe_analysis_incomplete!(all_diags)
 
-    used_by_path = Dict{String, Set{Int}}()
+    used_total = Set{Int}()
     for (fc, rel) in zip(contexts, rel_files)
         path_diags = Violation[]
         idxs = Int[]
@@ -161,12 +155,11 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         for (j, di) in enumerate(idxs)
             all_diags[di] = path_diags[j]
         end
-        used_by_path[rel] = used
+        union!(used_total, used)
     end
 
     for fc in contexts
-        used = used_by_path[fc.parsed.path]
-        append!(all_diags, unused_expect_diagnostics(fc.expects, used, fc, policy, all_diags))
+        append!(all_diags, unused_expect_diagnostics(fc.expects, used_total, fc, policy, all_diags))
     end
 
     append!(all_diags, run_manifest_sync(root, policy; diff_base = diff_base, paths = paths_kw))
@@ -255,12 +248,12 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
             is_violation_hit(d) && !violation_counts_toward_exit(d, threshold)
     ]
     below_n = length(below)
-    below_lvl, below_mixed = if below_n == 0
-        nothing, false
+    below_lvl = if below_n == 0
+        :none
     elseif all(d -> d.level == below[1].level, below)
-        below[1].level, false
+        below[1].level
     else
-        nothing, true
+        :mixed
     end
     empty_ceilings = CeilingEntry(
         Dict{String, Dict{String, Int}}(),
@@ -283,26 +276,17 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         baseline_exit_severity_source = baseline_src,
         below_threshold_count = below_n,
         below_threshold_level = below_lvl,
-        below_threshold_mixed = below_mixed,
-        git_executable = rt.executable,
-        git_version = rt.version,
     )
     return result, contexts
 end
 
 function run_check(root::AbstractString; kwargs...)
-    kwargs = _normalize_check_inputs!(kwargs)
-    return git_run_scope() do
-        result, _ = _run_check_pipeline(root; kwargs...)
-        result
-    end
+    result, _ = _run_check_pipeline(root; kwargs...)
+    return result
 end
 
 function run_check_pipeline(root::AbstractString; kwargs...)
-    kwargs = _normalize_check_inputs!(kwargs)
-    return git_run_scope() do
-        _run_check_pipeline(root; kwargs...)
-    end
+    return _run_check_pipeline(root; kwargs...)
 end
 
 function ratchet_write!(

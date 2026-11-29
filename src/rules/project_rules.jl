@@ -1,5 +1,5 @@
 function _effective_project_level(policy::PolicyBundle, pr::ProjectRule)
-    pr.level == Level.ALLOW && return policy.on_allow_rule
+    pr.level == :allow && return policy.on_allow_rule
     return pr.level
 end
 
@@ -19,7 +19,7 @@ end
 function _push_project_violation!(
         diags::Vector{Violation},
         rule_id::String,
-        eff_level::Level.T,
+        eff_level::Symbol,
         path::String,
         source::AbstractString,
         byte_start::Int,
@@ -33,13 +33,13 @@ function _push_project_violation!(
         diags,
         Violation(
             rule_id,
-            Origin.PROJECT,
+            :project,
             eff_level,
             path,
             sp,
             sp.start_line,
             "",
-            ExpectStatus.NONE,
+            :none,
             false,
             msg,
             intent,
@@ -55,7 +55,7 @@ function _run_project_rules_julia!(
         policy::PolicyBundle,
         pr::ProjectRule,
         rule_id::String,
-        eff_level::Level.T,
+        eff_level::Symbol,
     )
     path = fc.parsed.path
     source = fc.parsed.normalized
@@ -84,7 +84,7 @@ function _run_project_rules_julia!(
             )
         end
         for (c, p) in _child_positions(tree, 1)[1]
-            syntax_kind(c) == KStringExpr || continue
+            summary(c) == "string" || continue
             raw = _collect_string_chars(c, source, p)
             raw === nothing && continue
             occursin(lit, raw) || continue
@@ -96,7 +96,7 @@ function _run_project_rules_julia!(
                 path,
                 source,
                 p,
-                p + syntax_span(c) - 1,
+                p + span(c) - 1,
                 msg,
                 pr.intent,
                 pr.do_not,
@@ -115,7 +115,7 @@ function _run_project_rules_text!(
         fc::FileContext,
         pr::ProjectRule,
         rule_id::String,
-        eff_level::Level.T,
+        eff_level::Symbol,
     )
     path = fc.parsed.path
     source = fc.parsed.normalized
@@ -146,7 +146,7 @@ function run_project_rules(fc::FileContext, policy::PolicyBundle)
         path_matches_glob(path, pr.path_regexes) || continue
         rule_id = project_rule_id(pr)
         eff_level = _effective_project_level(policy, pr)
-        eff_level == Level.ALLOW && continue
+        eff_level == :allow && continue
         if julia_source_path(path)
             _run_project_rules_julia!(diags, fc, policy, pr, rule_id, eff_level)
         else

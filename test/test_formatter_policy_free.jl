@@ -43,7 +43,7 @@ end
             default_format = \"json\"
             presets = [\"shell-safety\"]
             """
-            write(joinpath(remote, ".AgentRuleLint.jl.toml"), conflict)
+            write(joinpath(remote, ".AgentRuleLintConfig.toml"), conflict)
             human_here = AgentRuleLint.format_human(
                 res;
                 root = ROOT,
@@ -87,23 +87,21 @@ end
         try
             mkpath(joinpath(tmp, "test"))
             cp(joinpath(ROOT, "test", "corpus"), joinpath(tmp, "test", "corpus"); force = true)
-            cfg_path = joinpath(tmp, ".AgentRuleLint.jl.toml")
+            cfg_path = joinpath(tmp, ".AgentRuleLintConfig.toml")
             write(cfg_path, cfg)
             path = joinpath("test", "corpus", "unsafe_inbounds.jl")
-            init_git_repo!(tmp)
-            run_git_cmd(tmp, "add", "."; cwd = tmp)
-            run_git_cmd(
-                tmp,
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "commit.gpgsign=false",
-                "commit",
-                "-m",
-                "strict-only";
-                cwd = tmp,
+            run(`git -C $tmp init`)
+            run(`git -C $tmp add .`)
+            run(
+                Cmd(
+                    `git -C $tmp commit -m strict-only`;
+                    env = Dict(
+                        "GIT_AUTHOR_NAME" => "t",
+                        "GIT_AUTHOR_EMAIL" => "t@t",
+                        "GIT_COMMITTER_NAME" => "t",
+                        "GIT_COMMITTER_EMAIL" => "t@t",
+                    ),
+                ),
             )
             res = AgentRuleLint.check(tmp; paths = [path], config_from = "HEAD")
             hits = filter(

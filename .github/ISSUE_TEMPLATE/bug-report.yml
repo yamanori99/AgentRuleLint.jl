@@ -51,7 +51,7 @@ body:
   - type: textarea
     id: config
     attributes:
-      label: Minimal .AgentRuleLint.jl.toml
+      label: Minimal .AgentRuleLintConfig.toml
       description: Redact secrets; use smallest config that reproduces the bug.
       render: shell
     validations:

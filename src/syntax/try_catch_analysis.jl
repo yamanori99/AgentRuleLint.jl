@@ -1,3 +1,7 @@
+using JuliaSyntax: GreenNode, children, head, kind, span, summary
+
+const _STMT_TRIVIA = ("NewlineWs", "SemicolonWs")
+
 struct TryCatchSite
     try_pos::Int
     try_line::Int
@@ -7,9 +11,10 @@ struct TryCatchSite
 end
 
 function _catch_binding_name(node::GreenNode, src::AbstractString, pos::Int)
-    if kind(node) == KPlaceholder
+    s = summary(node)
+    if s == "Placeholder"
         return :anonymous
-    elseif kind(node) == KIdentifier
+    elseif s == "Identifier"
         nm = _identifier_name(node, src, pos)
         isempty(nm) && return :anonymous
         return Symbol(nm)
@@ -18,11 +23,11 @@ function _catch_binding_name(node::GreenNode, src::AbstractString, pos::Int)
 end
 
 function _try_catch_site(node::GreenNode, pos::Int, src::AbstractString)::Union{Nothing, TryCatchSite}
-    kind(node) == KTry || return nothing
+    summary(node) == "try" || return nothing
     catch_node = nothing
     catch_pos = 0
     for (c, p) in _child_positions(node, pos)[1]
-        if kind(c) == KCatch
+        if summary(c) == "catch"
             catch_node = c
             catch_pos = p
         end
@@ -32,9 +37,10 @@ function _try_catch_site(node::GreenNode, pos::Int, src::AbstractString)::Union{
     catch_body = nothing
     catch_body_pos = 0
     for (c, p) in _child_positions(catch_node, catch_pos)[1]
-        if kind(c) == KIdentifier || kind(c) == KPlaceholder
+        s = summary(c)
+        if s == "Identifier" || s == "Placeholder"
             catch_var = _catch_binding_name(c, src, p)
-        elseif kind(c) == KBlock
+        elseif s == "block"
             catch_body = c
             catch_body_pos = p
         end
@@ -62,33 +68,34 @@ end
 function _block_statements(block::GreenNode, pos::Int)
     out = Tuple{GreenNode, Int}[]
     for (c, p) in _child_positions(block, pos)[1]
-        kind(c) in _STMT_TRIVIA_KINDS && continue
+        summary(c) in _STMT_TRIVIA && continue
         push!(out, (c, p))
     end
     return out
 end
 
 function _callee_name(node::GreenNode, pos::Int, src::AbstractString)
-    kind(node) != KCall && return ""
+    summary(node) != "call" && return ""
     for (c, _) in _child_positions(node, pos)[1]
-        kind(c) == KIdentifier && return _identifier_name(c, src, pos)
+        summary(c) == "Identifier" && return _identifier_name(c, src, pos)
     end
     return ""
 end
 
 function _call_first_identifier_arg(node::GreenNode, pos::Int, src::AbstractString)
-    kind(node) != KCall && return ""
+    summary(node) != "call" && return ""
     saw_paren = false
     for (c, p) in _child_positions(node, pos)[1]
-        if kind(c) == KOpenParen
+        s = summary(c)
+        if s == "("
             saw_paren = true
             continue
         end
         if !saw_paren
             continue
         end
-        kind(c) == KIdentifier && return _identifier_name(c, src, p)
-        kind(c) == KComma && continue
+        s == "Identifier" && return _identifier_name(c, src, p)
+        s == "," && continue
         break
     end
     return ""
@@ -97,14 +104,14 @@ end
 function _catch_var_type_test(lhs::GreenNode, lpos::Int, src::AbstractString, catch_var::Union{Nothing, Symbol})
     (catch_var === nothing || catch_var == :anonymous) && return false
     vname = String(catch_var)
-    if kind(lhs) == KCall
+    if summary(lhs) == "call"
         cn = _callee_name(lhs, lpos, src)
         if cn == "isa"
             return _call_first_identifier_arg(lhs, lpos, src) == vname
         end
         ids = String[]
         for (c, p) in _child_positions(lhs, lpos)[1]
-            kind(c) == KIdentifier && push!(ids, _identifier_name(c, src, p))
+            summary(c) == "Identifier" && push!(ids, _identifier_name(c, src, p))
         end
         return length(ids) >= 3 && ids[1] == vname && ids[2] == "isa"
     end
@@ -112,18 +119,18 @@ function _catch_var_type_test(lhs::GreenNode, lpos::Int, src::AbstractString, ca
 end
 
 function _or_chain_catchvar_isa_rethrow(node::GreenNode, pos::Int, src::AbstractString, catch_var::Union{Nothing, Symbol})
-    kind(node) != KOr && return false
+    summary(node) != "||" && return false
     saw_or = false
     lhs = nothing
     lhs_pos = 0
     rhs = nothing
     rhs_pos = 0
     for (c, p) in _child_positions(node, pos)[1]
-        if kind(c) == KOr
+        if summary(c) == "||"
             saw_or = true
             continue
         end
-        syntax_is_trivia(c) && continue
+        JuliaSyntax.is_trivia(head(c)) && continue
         if !saw_or && lhs === nothing
             lhs = c
             lhs_pos = p
@@ -135,7 +142,7 @@ function _or_chain_catchvar_isa_rethrow(node::GreenNode, pos::Int, src::Abstract
     end
     (lhs === nothing || rhs === nothing) && return false
     _catch_var_type_test(lhs, lhs_pos, src, catch_var) || return false
-    return kind(rhs) == KCall && _callee_name(rhs, rhs_pos, src) == "rethrow"
+    return summary(rhs) == "call" && _callee_name(rhs, rhs_pos, src) == "rethrow"
 end
 
 function _is_rethrow_or_throw(node::GreenNode, pos::Int, src::AbstractString)
@@ -148,11 +155,11 @@ function _propagating_call(node::GreenNode, pos::Int, src::AbstractString)
 end
 
 function _macrocall_name(node::GreenNode, pos::Int, src::AbstractString)
-    kind(node) != KMacrocall && return ""
+    summary(node) != "macrocall" && return ""
     for (c, p) in _child_positions(node, pos)[1]
-        kind(c) == KMacroName || continue
+        summary(c) == "macro_name" || continue
         for (cc, cp) in _child_positions(c, p)[1]
-            kind(cc) == KIdentifier && return _identifier_name(cc, src, cp)
+            summary(cc) == "Identifier" && return _identifier_name(cc, src, cp)
         end
     end
     return ""
@@ -160,9 +167,9 @@ end
 
 function _macrocall_has_exception_kw(node::GreenNode, pos::Int, src::AbstractString)
     for (c, cp) in _child_positions(node, pos)[1]
-        kind(c) == KAssign || continue
+        summary(c) == "=" || continue
         for (kc, kp) in _child_positions(c, cp)[1]
-            kind(kc) == KIdentifier || continue
+            summary(kc) == "Identifier" || continue
             _identifier_name(kc, src, kp) == "exception" && return true
         end
     end
@@ -170,7 +177,7 @@ function _macrocall_has_exception_kw(node::GreenNode, pos::Int, src::AbstractStr
 end
 
 function _macro_is_warn(node::GreenNode, pos::Int, src::AbstractString)
-    return kind(node) == KMacrocall && _macrocall_name(node, pos, src) == "warn"
+    return summary(node) == "macrocall" && _macrocall_name(node, pos, src) == "warn"
 end
 
 function _macro_warn_has_exception_kw(node::GreenNode, pos::Int, src::AbstractString)
@@ -188,17 +195,18 @@ function _stmt_is_warn_only(node::GreenNode, pos::Int, src::AbstractString; warn
 end
 
 function _stmt_unconditional_return(node::GreenNode)
-    return kind(node) == KReturn
+    return summary(node) == "return"
 end
 
 function _else_block_after_else_keyword(node::GreenNode, pos::Int)
     pending = false
     for (c, p) in _child_positions(node, pos)[1]
-        if kind(c) == KElse
+        s = summary(c)
+        if s == "else"
             pending = true
             continue
         end
-        if pending && kind(c) == KBlock
+        if pending && s == "block"
             return c, p
         end
         pending = false
@@ -207,8 +215,8 @@ function _else_block_after_else_keyword(node::GreenNode, pos::Int)
 end
 
 function _is_elseif_clause(node::GreenNode)
-    kind(node) != KElseif && return false
-    ch = syntax_children(node)
+    summary(node) != "elseif" && return false
+    ch = children(node)
     return ch !== nothing && length(ch) > 1
 end
 
@@ -221,7 +229,7 @@ function _elseif_chain_final_else(elseif_node::GreenNode, pos::Int)
 end
 
 function _if_final_else_block(node::GreenNode, pos::Int)
-    kind(node) != KIf && return nothing, 0
+    summary(node) != "if" && return nothing, 0
     for (c, p) in _child_positions(node, pos)[1]
         _is_elseif_clause(c) || continue
         return _elseif_chain_final_else(c, p)
@@ -244,18 +252,19 @@ function _expr_always_propagates(
         src::AbstractString,
         catch_var::Union{Nothing, Symbol},
     )
-    if kind(node) == KCall
+    s = summary(node)
+    if s == "call"
         return _propagating_call(node, pos, src)
-    elseif kind(node) == KOr
+    elseif s == "||"
         return _or_chain_catchvar_isa_rethrow(node, pos, src, catch_var)
-    elseif kind(node) == KIf
+    elseif s == "if"
         return _if_else_propagates(node, pos, src, catch_var)
     end
     return false
 end
 
 function _if_without_else(node::GreenNode, pos::Int)
-    kind(node) != KIf && return false
+    summary(node) != "if" && return false
     return _if_final_else_block(node, pos)[1] === nothing
 end
 
@@ -286,10 +295,10 @@ function _catch_body_swallows(
     for (i, (stmt, sp)) in enumerate(stmts)
         reachable || break
         _stmt_may_propagate(stmt, sp, src, catch_var) && return false
-        kind(stmt) == KIf && _if_else_propagates(stmt, sp, src, catch_var) && return false
+        summary(stmt) == "if" && _if_else_propagates(stmt, sp, src, catch_var) && return false
         _stmt_acceptable_warn_handling(stmt, sp, src; warn_counts = warn_counts_as_handling) && continue
         any_non_handling = true
-        if kind(stmt) == KIf && _if_without_else(stmt, sp)
+        if summary(stmt) == "if" && _if_without_else(stmt, sp)
             later_propagates = any(
                 j -> _stmt_may_propagate(stmts[j][1], stmts[j][2], src, catch_var),
                 (i + 1):length(stmts),

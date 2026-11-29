@@ -1,3 +1,7 @@
+using JuliaSyntax: GreenNode, children, head, kind, span
+
+const _CALL_SUMMARIES = ("call", "inertquote", "macrocall", "macro")
+
 """Code portion of a source line (before an end-of-line `#` comment)."""
 function code_prefix_on_line(line::AbstractString)
     idx = findfirst('#', line)
@@ -90,8 +94,9 @@ function expects_eligible_for_suppression(
 end
 
 function _walk_green(node::GreenNode, pos::Int, src::AbstractString, out::Set{Int})
-    if kind(node) in _CALL_KINDS
-        byte_end = pos + syntax_span(node) - 1
+    s = summary(node)
+    if s in _CALL_SUMMARIES
+        byte_end = pos + span(node) - 1
         byte_end = min(byte_end, ncodeunits(src))
         start_line = line_number_at_byte(src, pos)
         end_line = line_number_at_byte(src, byte_end)
@@ -101,12 +106,12 @@ function _walk_green(node::GreenNode, pos::Int, src::AbstractString, out::Set{In
             end
         end
     end
-    ch = syntax_children(node)
+    ch = children(node)
     ch === nothing && return
     cpos = pos
     for c in ch
         _walk_green(c, cpos, src, out)
-        cpos += syntax_span(c)
+        cpos += span(c)
     end
     return
 end

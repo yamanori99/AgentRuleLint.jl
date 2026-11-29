@@ -80,19 +80,19 @@ end
         long_dn = join(fill("word", 24), " ")
         d = AgentRuleLint.Violation(
             "project/test",
-            AgentRuleLint.Origin.PROJECT,
-            AgentRuleLint.Level.DENY,
+            :project,
+            :deny,
             "x.jl",
             AgentRuleLint.Span(1, 1, 1, 3),
             1,
             "v1:abc",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             "msg",
             "intent",
             long_dn,
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), :human, 20, 0, 1)
         out = AgentRuleLint.format_human(res; root = ROOT, output_width = 32)
         lines = filter(!isempty, split(out, '\n'))
         do_lines = filter(l -> occursin("do_not:", l) || occursin(r"^│\s{7,}", l), lines)
@@ -108,19 +108,19 @@ end
             write(joinpath(fixture_root, rel), long_line * "\n")
             d = AgentRuleLint.Violation(
                 "project/test",
-                AgentRuleLint.Origin.PROJECT,
-                AgentRuleLint.Level.DENY,
+                :project,
+                :deny,
                 rel,
                 AgentRuleLint.Span(1, 1, 1, 120),
                 1,
                 "v1:abc",
-                AgentRuleLint.ExpectStatus.NONE,
+                :none,
                 false,
                 "forbidden literal matched",
                 "",
                 "",
             )
-            res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+            res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), :human, 20, 0, 1)
             out = AgentRuleLint.format_human(res; root = fixture_root, output_width = 35)
             gutter_lines = filter(l -> occursin("> ", l) || occursin('~', l), split(out, '\n'))
             @test !isempty(gutter_lines)
@@ -136,19 +136,19 @@ end
         cjk = "日本語"^20
         d = AgentRuleLint.Violation(
             "project/test",
-            AgentRuleLint.Origin.PROJECT,
-            AgentRuleLint.Level.DENY,
+            :project,
+            :deny,
             "x.jl",
             AgentRuleLint.Span(1, 1, 1, 1),
             1,
             "v1:x",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             "msg",
             cjk,
             "",
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), :human, 20, 0, 1)
         out = AgentRuleLint.format_human(res; root = ROOT, output_width = 24)
         intent_lines = filter(l -> occursin("intent:", l) || occursin(r"^│\s{7,}", l), split(out, '\n'))
         @test length(intent_lines) >= 2
@@ -170,19 +170,19 @@ end
     @testset "locations are not truncated" begin
         d = AgentRuleLint.Violation(
             "project/test",
-            AgentRuleLint.Origin.PROJECT,
-            AgentRuleLint.Level.DENY,
+            :project,
+            :deny,
             "very/long/path/under/test/corpus/example_name.jl",
             AgentRuleLint.Span(9, 9, 9, 9),
             1,
             "v1:loc",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             "m",
             "",
             "",
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), :human, 20, 0, 1)
         loc_needle = "very/long/path/under/test/corpus/example_name.jl:9:9-9:9"
         out = AgentRuleLint.format_human(res; root = ROOT, output_width = 80)
         @test occursin(loc_needle, out)
@@ -191,19 +191,19 @@ end
     @testset "json output unchanged" begin
         d = AgentRuleLint.Violation(
             "project/test",
-            AgentRuleLint.Origin.PROJECT,
-            AgentRuleLint.Level.DENY,
+            :project,
+            :deny,
             "test/corpus/split_string.jl",
             AgentRuleLint.Span(1, 1, 1, 10),
             1,
             "v1:abc",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             "forbidden literal matched",
             "i",
             "d",
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), :human, 20, 0, 1)
         js = AgentRuleLint.format_json(res)
         @test occursin("\"type\":\"header\"", replace(js, " " => ""))
         @test !occursin("…", js)
@@ -226,19 +226,19 @@ end
         long_msg = "diagnostic-message-" * ('m'^180)
         d = AgentRuleLint.Violation(
             "project/test",
-            AgentRuleLint.Origin.PROJECT,
-            AgentRuleLint.Level.DENY,
+            :project,
+            :deny,
             long_path,
             AgentRuleLint.Span(2, 2, 2, 5),
             2,
             "v1:agentmeta",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             long_msg,
             "short intent",
             "short do_not",
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.AGENT, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), :agent, 20, 0, 1)
         out = AgentRuleLint.format_agent(res; root = ROOT, io = IOBuffer())
         loc = "$long_path:2:2-2:5"
         @test occursin("RULE ", out)
@@ -262,19 +262,19 @@ end
             write(joinpath(fixture_root, rel), body * "\n")
             d = AgentRuleLint.Violation(
                 "project/test",
-                AgentRuleLint.Origin.PROJECT,
-                AgentRuleLint.Level.DENY,
+                :project,
+                :deny,
                 rel,
                 AgentRuleLint.Span(1, 1, 1, length(body)),
                 1,
                 "v1:snip",
-                AgentRuleLint.ExpectStatus.NONE,
+                :none,
                 false,
                 "unused when snippet present",
                 "",
                 "",
             )
-            res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.AGENT, 20, 0, 1)
+            res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), :agent, 20, 0, 1)
             out = AgentRuleLint.format_agent(
                 res;
                 root = fixture_root,
@@ -309,7 +309,7 @@ end
         old = pwd()
         try
             v = string(pkgversion(AgentRuleLint))
-            cfg = joinpath(root, ".AgentRuleLint.jl.toml")
+            cfg = joinpath(root, ".AgentRuleLintConfig.toml")
             write(
                 cfg,
                 """

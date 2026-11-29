@@ -1,41 +1,7 @@
 using TOML
 
-const CONFIG_FILENAME = ".AgentRuleLint.jl.toml"
-const LEGACY_CONFIG_FILENAME = ".AgentRuleLintConfig.toml"
-const CONFIG_FILE_HEADER =
-    "# AgentRuleLint.jl — https://github.com/yamanori99/AgentRuleLint.jl\n"
+const CONFIG_FILENAME = ".AgentRuleLintConfig.toml"
 const CEILINGS_REL = ".agentrulelint/ceilings.toml"
-
-function legacy_config_rename_error()::ConfigError
-    return ConfigError(
-        "found $LEGACY_CONFIG_FILENAME; rename to $CONFIG_FILENAME with: git mv $LEGACY_CONFIG_FILENAME $CONFIG_FILENAME",
-    )
-end
-
-function reject_legacy_config_file!(root::AbstractString)
-    root = abspath(String(root))
-    isfile(joinpath(root, LEGACY_CONFIG_FILENAME)) && throw(legacy_config_rename_error())
-    return nothing
-end
-
-function reject_legacy_config_at_ref!(root::AbstractString, commit_sha::AbstractString)
-    git_tree_path_exists(root, commit_sha, LEGACY_CONFIG_FILENAME) &&
-        throw(legacy_config_rename_error())
-    return nothing
-end
-
-function render_init_config()::String
-    ver = AGENTRULELINT_VERSION
-    return string(
-        CONFIG_FILE_HEADER,
-        """
-        agentrulelint_version = \"=$(ver)\"
-
-        [rules.protected-paths]
-        level = \"forbid\"
-        """,
-    )
-end
 
 const TOP_LEVEL_CONFIG_KEYS = Set(
     [
@@ -47,6 +13,7 @@ const TOP_LEVEL_CONFIG_KEYS = Set(
         "project_rules",
     ]
 )
+const VALID_EXIT_SEVERITY = Set([:forbid, :deny, :warn])
 const RULE_TABLE_KEYS = Set(["level", "intent", "do_not"])
 const EXPECT_AUDIT_RULE_KEYS = Set(["level", "intent", "do_not", "on_allow_rule"])
 const SILENT_CATCH_RULE_KEYS = Set(["level", "intent", "do_not", "warn_counts_as_handling"])
@@ -76,6 +43,9 @@ const PROJECT_RULE_KEYS = Set(
         "do_not",
     ]
 )
+const VALID_RULE_LEVELS = Set([:forbid, :deny, :allow, :warn])
+const VALID_ON_ALLOW_RULE = Set([:forbid, :deny, :warn, :allow])
+const VALID_OUTPUT_FORMATS = Set([:human, :json, :agent])
 const KNOWN_PRESET_NAMES = Set(["shell-safety", "unsafe-boundary/strict"])
 const SHELL_SAFETY_PRESET_ID = "shell-safety/process-pattern"
 const UNSAFE_BOUNDARY_STRICT_PRESET_ID = "unsafe-boundary/strict"
@@ -88,15 +58,12 @@ function _reject_unknown_keys!(dict::Dict, allowed::Set{String}, label::String)
 end
 
 function _parse_rule_level(raw, label::String)
-    s = raw isa AbstractString ? strip(raw) : raw isa Symbol ? String(raw) : ""
+    s = raw isa AbstractString ? lowercase(strip(raw)) : raw isa Symbol ? lowercase(string(raw)) : ""
     s == "" && throw(ConfigError("missing rule level in $label"))
-    try
-        return parse_enum(Level.T, s)
-    catch err
-        err isa ConfigError || rethrow()
-        valid = join(wire_name.(instances(Level.T)), "|")
-        throw(ConfigError("unknown rule level '$raw' in $label (expected $valid)"))
-    end
+    sym = Symbol(s)
+    sym in VALID_RULE_LEVELS ||
+        throw(ConfigError("unknown rule level '$raw' in $label (expected forbid|deny|allow|warn)"))
+    return sym
 end
 
 function _parse_warn_counts_as_handling(raw, label::String)
@@ -106,29 +73,23 @@ function _parse_warn_counts_as_handling(raw, label::String)
 end
 
 function _parse_on_allow_rule(raw, label::String)
-    s = raw isa AbstractString ? strip(String(raw)) : ""
-    try
-        return parse_enum(Level.T, s)
-    catch err
-        err isa ConfigError || rethrow()
-        valid = join(wire_name.(instances(Level.T)), "|")
+    s = raw isa AbstractString ? lowercase(strip(raw)) : ""
+    sym = Symbol(s)
+    sym in VALID_ON_ALLOW_RULE ||
         throw(
-            ConfigError(
-                "unknown on_allow_rule '$raw' in $label (expected $valid)",
-            ),
-        )
-    end
+        ConfigError(
+            "unknown on_allow_rule '$raw' in $label (expected forbid|deny|warn|allow)",
+        ),
+    )
+    return sym
 end
 
 function _parse_default_format(raw, label::String)
-    s = raw isa AbstractString ? strip(String(raw)) : ""
-    try
-        return parse_enum(OutputFormat.T, s)
-    catch err
-        err isa ConfigError || rethrow()
-        valid = join(wire_name.(instances(OutputFormat.T)), "|")
-        throw(ConfigError("unknown default_format '$raw' in $label (expected $valid)"))
-    end
+    s = raw isa AbstractString ? lowercase(strip(raw)) : ""
+    sym = Symbol(s)
+    sym in VALID_OUTPUT_FORMATS ||
+        throw(ConfigError("unknown default_format '$raw' in $label (expected human|json|agent)"))
+    return sym
 end
 
 function _parse_preset_list(raw, label::String)
@@ -145,7 +106,7 @@ function _parse_preset_list(raw, label::String)
 end
 
 _rule_level(s::AbstractString) = _parse_rule_level(s, "rule level")
-_rule_level(s::Symbol) = _parse_rule_level(String(s), "rule level")
+_rule_level(s::Symbol) = s in VALID_RULE_LEVELS ? s : throw(ConfigError("unknown rule level '$s'"))
 
 function _require_string(dict, key, path)
     haskey(dict, key) || throw(ConfigError("missing key '$key' in $path"))
@@ -197,6 +158,36 @@ function load_toml_file(path::String)
     end
 end
 
+"""Read stdout from `cmd`; on failure raise `GitError` including stderr and showerror.
+
+Stderr is drained concurrently so a full stderr pipe cannot deadlock against a
+blocking stdout read (e.g. CRLF / rename-detection warnings from git). The stderr
+task is always awaited in `finally` so a failed stdout read cannot leave it orphaned.
+"""
+function _read_git_cmd(cmd::Cmd; error_prefix::AbstractString)
+    out = Pipe()
+    err = Pipe()
+    proc = run(pipeline(cmd, stdout = out, stderr = err), wait = false)
+    close(out.in)
+    close(err.in)
+    err_task = @async read(err)
+    local stdout_data
+    try
+        stdout_data = read(out)
+    catch
+        fetch(err_task)
+        rethrow()
+    end
+    stderr_data = fetch(err_task)
+    wait(proc)
+    if !success(proc)
+        stderr_s = strip(String(stderr_data))
+        detail = isempty(stderr_s) ? "exit $(proc.exitcode)" : "exit $(proc.exitcode): $stderr_s"
+        throw(GitError("$error_prefix ($detail)"))
+    end
+    return stdout_data
+end
+
 function _collect_rule_tables(raw::Dict)
     out = Tuple{String, Dict}[]
     seen = Set{String}()
@@ -246,7 +237,7 @@ function _load_shell_safety_config(presets::Vector{String}, rules::Dict{String, 
     active = "shell-safety" in presets
     !active && return ShellSafetyConfig()
     spec = get(rules, SHELL_SAFETY_PRESET_ID, nothing)
-    level = spec === nothing ? Level.DENY : spec.level
+    level = spec === nothing ? :deny : spec.level
     intent = spec === nothing ? "" : spec.intent
     do_not = spec === nothing ? "" : spec.do_not
     return ShellSafetyConfig(true, level, intent, do_not)
@@ -256,7 +247,7 @@ function _load_unsafe_boundary_strict_config(presets::Vector{String}, rules::Dic
     active = UNSAFE_BOUNDARY_STRICT_PRESET_ID in presets
     !active && return UnsafeBoundaryStrictConfig()
     spec = get(rules, UNSAFE_BOUNDARY_STRICT_PRESET_ID, nothing)
-    level = spec === nothing ? Level.WARN : spec.level
+    level = spec === nothing ? :warn : spec.level
     intent = spec === nothing ? "" : spec.intent
     do_not = spec === nothing ? "" : spec.do_not
     return UnsafeBoundaryStrictConfig(true, level, intent, do_not)
@@ -340,8 +331,8 @@ function _load_rules_table(raw::Dict)
         end
         _reject_unknown_keys!(content, allowed, "rules.$id")
         level = haskey(content, "level") ?
-            _parse_rule_level(content["level"], "rules.$id.level") : Level.DENY
-        if id in INTEGRITY_FORBID_RULES && level != Level.FORBID
+            _parse_rule_level(content["level"], "rules.$id.level") : :deny
+        if id in INTEGRITY_FORBID_RULES && level != :forbid
             throw(
                 ConfigError(
                     "rules.$id.level must be forbid (integrity rules cannot be weakened)",
@@ -351,8 +342,8 @@ function _load_rules_table(raw::Dict)
         intent = _opt_string(content, "intent")
         do_not = _opt_string(content, "do_not")
         origin =
-            id in (SHELL_SAFETY_PRESET_ID, UNSAFE_BOUNDARY_STRICT_PRESET_ID) ? Origin.PRESET :
-            Origin.AGENTRULELINT
+            id in (SHELL_SAFETY_PRESET_ID, UNSAFE_BOUNDARY_STRICT_PRESET_ID) ? :preset :
+            :agentrulelint
         extra = Dict{Symbol, String}()
         if id == "silent-catch" && haskey(content, "warn_counts_as_handling")
             extra[:warn_counts_as_handling] = _parse_warn_counts_as_handling(
@@ -360,7 +351,7 @@ function _load_rules_table(raw::Dict)
                 "rules.silent-catch.warn_counts_as_handling",
             )
         end
-        eff_level = id in INTEGRITY_FORBID_RULES ? Level.FORBID : level
+        eff_level = id in INTEGRITY_FORBID_RULES ? :forbid : level
         rules[id] = fill_builtin_docs!(RuleSpec(id, origin, eff_level, intent, do_not, extra))
     end
     return rules
@@ -417,7 +408,7 @@ function _load_project_rules(raw::Vector)
         label = "project_rules[$i]"
         _reject_unknown_keys!(entry, PROJECT_RULE_KEYS, label)
         id = validate_kebab_rule_id(_require_string(entry, "id", label), label)
-        level = haskey(entry, "level") ? _parse_rule_level(entry["level"], "$label.level") : Level.DENY
+        level = haskey(entry, "level") ? _parse_rule_level(entry["level"], "$label.level") : :deny
         paths_raw = get(entry, "paths", String[])
         paths_raw isa AbstractVector || throw(ConfigError("$label.paths must be an array"))
         paths = String[]
@@ -468,7 +459,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     fmt = if haskey(raw, "default_format")
         _parse_default_format(raw["default_format"], CONFIG_FILENAME)
     else
-        OutputFormat.HUMAN
+        :human
     end
     max_hits = if haskey(raw, "max_hits_per_rule")
         v = raw["max_hits_per_rule"]
@@ -483,7 +474,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     else
         DEFAULT_EXIT_SEVERITY
     end
-    exit_src = exit_from_config ? SeveritySource.CONFIG : SeveritySource.DEFAULT
+    exit_src = exit_from_config ? :config : :default
     presets = if haskey(raw, "presets")
         _parse_preset_list(raw["presets"], "presets")
     else
@@ -496,7 +487,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     pr_raw = get(raw, "project_rules", [])
     pr_raw isa AbstractVector || throw(ConfigError("project_rules must be an array"))
     project = _load_project_rules(pr_raw)
-    on_allow = Level.WARN
+    on_allow = :warn
     es = _expect_audit_table(raw)
     if es !== nothing && haskey(es, "on_allow_rule")
         on_allow = _parse_on_allow_rule(es["on_allow_rule"], "rules.expect-audit.on_allow_rule")
@@ -534,25 +525,22 @@ function load_policy(root::AbstractString; config_path = nothing)
     cfg = something(config_path, joinpath(root, CONFIG_FILENAME))
     raw = load_toml_file(cfg)
     rel = relpath(cfg, root)
-    cs = ConfigSource(ConfigSourceKind.PATH, rel, "", "")
+    cs = ConfigSource(:path, rel, "", "")
     return policy_from_dict(raw, cfg; config_source = cs)
 end
 
 function git_resolve_commit_sha(root::AbstractString, ref::AbstractString)
     root = abspath(String(root))
     spec = string(ref, "^{commit}")
+    cmd = Cmd(["git", "-C", root, "rev-parse", "--verify", "--end-of-options", spec])
     ref_s = String(ref)
     prefix = if ref_s == "HEAD^1"
-        "--config-from/--diff requires git: diff base ref not available: HEAD^1 (shallow clone or single-parent HEAD)"
+        "diff base ref not available: HEAD^1 (shallow clone or single-parent HEAD)"
     else
-        "--config-from/--diff requires git: diff base ref not available: $ref_s"
+        "diff base ref not available: $ref_s"
     end
     try
-        return strip(
-            String(
-                read_git_cmd(root, "rev-parse", "--verify", "--end-of-options", spec; error_prefix = prefix),
-            ),
-        )
+        return strip(String(_read_git_cmd(cmd; error_prefix = prefix)))
     catch err
         err isa InterruptException && rethrow()
         err isa GitError && rethrow()
@@ -562,21 +550,23 @@ end
 
 function git_tree_path_exists(root::AbstractString, commit_sha::AbstractString, relpath::AbstractString)
     root = abspath(String(root))
-    prefix = "--config-from/--diff requires git: failed to list $(relpath) at commit $(commit_sha)"
+    cmd = Cmd(
+        [
+            "git",
+            "-C",
+            root,
+            "ls-tree",
+            "--name-only",
+            "-z",
+            "--end-of-options",
+            String(commit_sha),
+            "--",
+            String(relpath),
+        ]
+    )
+    prefix = "failed to list $(relpath) at commit $(commit_sha)"
     try
-        return !isempty(
-            read_git_cmd(
-                root,
-                "ls-tree",
-                "--name-only",
-                "-z",
-                "--end-of-options",
-                String(commit_sha),
-                "--",
-                String(relpath);
-                error_prefix = prefix,
-            ),
-        )
+        return !isempty(_read_git_cmd(cmd; error_prefix = prefix))
     catch err
         err isa InterruptException && rethrow()
         err isa GitError && rethrow()
@@ -587,13 +577,10 @@ end
 function git_show_blob_at_commit(root::AbstractString, commit_sha::AbstractString, relpath::AbstractString)
     root = abspath(String(root))
     showspec = string(commit_sha, ":", relpath)
-    prefix = "--config-from/--diff requires git: failed to read $(relpath) at commit $(commit_sha)"
+    cmd = Cmd(["git", "-C", root, "show", "--end-of-options", showspec])
+    prefix = "failed to read $(relpath) at commit $(commit_sha)"
     try
-        return String(
-            strip(
-                String(read_git_cmd(root, "show", "--end-of-options", showspec; error_prefix = prefix)),
-            ),
-        )
+        return String(strip(String(_read_git_cmd(cmd; error_prefix = prefix))))
     catch err
         err isa InterruptException && rethrow()
         err isa GitError && rethrow()
@@ -610,13 +597,9 @@ end
 
 function load_policy_from_ref(root::AbstractString, ref::AbstractString)
     root = abspath(String(root))
-    sha = git_resolve_commit_sha(root, ref)
-    reject_legacy_config_at_ref!(root, sha)
-    git_tree_path_exists(root, sha, CONFIG_FILENAME) ||
-        throw(ConfigError("config not found: $CONFIG_FILENAME (at $ref)"))
-    cfg_text = git_show_blob_at_commit(root, sha, CONFIG_FILENAME)
+    cfg_text, sha = git_show_file(ref, CONFIG_FILENAME, root)
     raw = load_toml_string(cfg_text, "$CONFIG_FILENAME@$ref")
-    cs = ConfigSource(ConfigSourceKind.GIT_REF, CONFIG_FILENAME, String(ref), sha)
+    cs = ConfigSource(:git_ref, CONFIG_FILENAME, String(ref), sha)
     cfg_path = joinpath(root, CONFIG_FILENAME)
     return build_policy(raw, cfg_path, cs)
 end
@@ -631,18 +614,18 @@ function default_policy(root::AbstractString)
         MANIFEST_SYNC_RULE => rule_def_to_spec(MANIFEST_SYNC_RULE_DEF),
         PROTECTED_PATHS_RULE => rule_def_to_spec(PROTECTED_PATHS_RULE_DEF),
     )
-    cs = ConfigSource(ConfigSourceKind.BUILTIN, "", "", "")
+    cs = ConfigSource(:builtin, "", "", "")
     cfg = joinpath(abspath(root), CONFIG_FILENAME)
     return PolicyBundle(
         ver,
-        OutputFormat.HUMAN,
+        :human,
         DEFAULT_EXIT_SEVERITY,
-        SeveritySource.DEFAULT,
+        :default,
         20,
         String[],
         rules,
         ProjectRule[],
-        Level.WARN,
+        :warn,
         ShellSafetyConfig(),
         UnsafeBoundaryConfig(),
         UnsafeBoundaryStrictConfig(),
@@ -657,16 +640,9 @@ function resolve_policy(root::AbstractString; config_path = nothing, config_from
     if config_from !== nothing
         return load_policy_from_ref(root, config_from)
     end
-    reject_legacy_config_file!(root)
-    given, cfg = resolve_user_config_path(root, config_path)
+    cfg = something(config_path, joinpath(abspath(root), CONFIG_FILENAME))
     if isfile(cfg)
         return load_policy(root; config_path = cfg)
     end
-    given !== nothing &&
-        throw(
-        ConfigError(
-            "config not found: given=$(repr(given)) normalized=$(repr(normalize_path(given)))",
-        ),
-    )
     return default_policy(root)
 end

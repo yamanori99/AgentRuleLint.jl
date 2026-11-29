@@ -15,16 +15,16 @@ function Base.isless(a::Span, b::Span)
 end
 
 struct ConfigSource
-    kind::ConfigSourceKind.T
+    kind::Symbol
     path::String
     ref::String
     sha::String
 end
 
-ConfigSource() = ConfigSource(ConfigSourceKind.BUILTIN, "", "", "")
+ConfigSource() = ConfigSource(:builtin, "", "", "")
 
 function config_source_dict(cs::ConfigSource)
-    d = Dict{String, Any}("kind" => wire_name(cs.kind))
+    d = Dict{String, Any}("kind" => string(cs.kind))
     !isempty(cs.path) && (d["path"] = cs.path)
     !isempty(cs.ref) && (d["ref"] = cs.ref)
     !isempty(cs.sha) && (d["sha"] = cs.sha)
@@ -34,13 +34,13 @@ end
 """Single lint finding (`rule_id` is always a canonical slug)."""
 struct Violation
     rule_id::String
-    origin::Origin.T
-    level::Level.T
+    origin::Symbol
+    level::Symbol
     path::String
     span::Span
     anchor_line::Int
     fingerprint::String
-    expect_status::ExpectStatus.T
+    expect_status::Symbol # :none; expect-audit states; :deleted_test for test-integrity diff path findings
     suppressed::Bool
     message::String
     intent::String
@@ -58,77 +58,42 @@ end
 
 Base.:(==)(a::CeilingEntry, b::CeilingEntry) = isequal(a, b)
 
-const DEFAULT_EXIT_SEVERITY = Level.WARN
-
-function _check_below_threshold_invariant(
-        below_threshold_count::Int,
-        below_threshold_level::Union{Nothing, Level.T},
-        below_threshold_mixed::Bool,
-    )
-    if below_threshold_count <= 0
-        below_threshold_level === nothing || throw(
-            InternalError("below_threshold_count == 0 requires below_threshold_level === nothing"),
-        )
-        below_threshold_mixed && throw(
-            InternalError("below_threshold_count == 0 requires below_threshold_mixed == false"),
-        )
-        return
-    end
-    if below_threshold_mixed
-        below_threshold_level === nothing || throw(
-            InternalError("below_threshold_mixed requires below_threshold_level === nothing"),
-        )
-        return
-    end
-    below_threshold_level === nothing && throw(
-        InternalError(
-            "homogeneous below-threshold findings require below_threshold_level",
-        ),
-    )
-    return
-end
+const DEFAULT_EXIT_SEVERITY = :warn
 
 struct CheckResult
     violations::Vector{Violation}
     complete::Bool
     exit_code::Int
     config_source::ConfigSource
-    default_format::OutputFormat.T
+    default_format::Symbol
     max_hits_per_rule::Int
     suppressed_count::Int
     violation_count::Int
     ceilings::CeilingEntry
-    exit_severity::Level.T
-    exit_severity_source::SeveritySource.T
-    baseline_exit_severity::Level.T
-    baseline_exit_severity_source::SeveritySource.T
+    exit_severity::Symbol
+    exit_severity_source::Symbol
+    baseline_exit_severity::Symbol
+    baseline_exit_severity_source::Symbol
     below_threshold_count::Int
-    below_threshold_level::Union{Nothing, Level.T}
-    below_threshold_mixed::Bool
-    git_executable::String
-    git_version::String
+    below_threshold_level::Symbol
 
     function CheckResult(
             violations::Vector{Violation},
             complete::Bool,
             exit_code::Int,
             config_source::ConfigSource,
-            default_format::OutputFormat.T,
+            default_format::Symbol,
             max_hits_per_rule::Int,
             suppressed_count::Int,
             violation_count::Int;
             ceilings::CeilingEntry = CeilingEntry(Dict(), Dict()),
-            exit_severity::Level.T = DEFAULT_EXIT_SEVERITY,
-            exit_severity_source::SeveritySource.T = SeveritySource.DEFAULT,
-            baseline_exit_severity::Level.T = DEFAULT_EXIT_SEVERITY,
-            baseline_exit_severity_source::SeveritySource.T = SeveritySource.DEFAULT,
+            exit_severity::Symbol = DEFAULT_EXIT_SEVERITY,
+            exit_severity_source::Symbol = :default,
+            baseline_exit_severity::Symbol = DEFAULT_EXIT_SEVERITY,
+            baseline_exit_severity_source::Symbol = :default,
             below_threshold_count::Int = 0,
-            below_threshold_level::Union{Nothing, Level.T} = nothing,
-            below_threshold_mixed::Bool = false,
-            git_executable::String = "",
-            git_version::String = "",
+            below_threshold_level::Symbol = :none,
         )
-        _check_below_threshold_invariant(below_threshold_count, below_threshold_level, below_threshold_mixed)
         return new(
             violations,
             complete,
@@ -145,9 +110,6 @@ struct CheckResult
             baseline_exit_severity_source,
             below_threshold_count,
             below_threshold_level,
-            below_threshold_mixed,
-            git_executable,
-            git_version,
         )
     end
 end
@@ -200,8 +162,8 @@ format_error(err) = sprint(showerror, err)
 
 struct RuleSpec
     id::String
-    origin::Origin.T
-    level::Level.T
+    origin::Symbol
+    level::Symbol
     intent::String
     do_not::String
     extra::Dict{Symbol, String}
@@ -214,8 +176,8 @@ end
 """
 struct RuleDef
     id::String
-    origin::Origin.T
-    default_level::Level.T
+    origin::Symbol
+    default_level::Symbol
     intent::String
     do_not::String
     extra::Dict{Symbol, String}
@@ -230,25 +192,25 @@ end
 
 struct ShellSafetyConfig
     active::Bool
-    level::Level.T
+    level::Symbol
     intent::String
     do_not::String
 end
 
-ShellSafetyConfig() = ShellSafetyConfig(false, Level.DENY, "", "")
+ShellSafetyConfig() = ShellSafetyConfig(false, :deny, "", "")
 
 struct UnsafeBoundaryStrictConfig
     active::Bool
-    level::Level.T
+    level::Symbol
     intent::String
     do_not::String
 end
 
-UnsafeBoundaryStrictConfig() = UnsafeBoundaryStrictConfig(false, Level.WARN, "", "")
+UnsafeBoundaryStrictConfig() = UnsafeBoundaryStrictConfig(false, :warn, "", "")
 
 struct ProjectRule
     id::String
-    level::Level.T
+    level::Symbol
     paths::Vector{String}
     path_regexes::Vector{Regex}
     forbid_literals::Vector{String}
@@ -258,14 +220,14 @@ end
 
 struct UnsafeBoundaryConfig
     active::Bool
-    level::Level.T
+    level::Symbol
     allow_modules::Vector{String}
     allow_globs::Vector{Regex}
     intent::String
     do_not::String
 end
 
-UnsafeBoundaryConfig() = UnsafeBoundaryConfig(false, Level.WARN, String[], Regex[], "", "")
+UnsafeBoundaryConfig() = UnsafeBoundaryConfig(false, :warn, String[], Regex[], "", "")
 
 struct ProtectedGlobEntry
     regex::Regex
@@ -273,14 +235,14 @@ struct ProtectedGlobEntry
 end
 struct PolicyBundle
     agentrulelint_version::VersionNumber
-    default_format::OutputFormat.T
-    exit_severity::Level.T
-    exit_severity_source::SeveritySource.T
+    default_format::Symbol
+    exit_severity::Symbol
+    exit_severity_source::Symbol
     max_hits_per_rule::Int
     presets::Vector{String}
     rules::Dict{String, RuleSpec}
     project_rules::Vector{ProjectRule}
-    on_allow_rule::Level.T
+    on_allow_rule::Symbol
     shell_safety::ShellSafetyConfig
     unsafe_boundary::UnsafeBoundaryConfig
     unsafe_boundary_strict::UnsafeBoundaryStrictConfig
@@ -351,17 +313,8 @@ end
 is_fail_closed(err) =
     err isa ConfigError || err isa GitError || err isa ParseError
 
-function origin_label(o::Origin.T)::String
-    if o == Origin.AGENTRULELINT
-        return "[AgentRuleLint]"
-    elseif o == Origin.PRESET
-        return "[Preset]"
-    elseif o == Origin.PROJECT
-        return "[Project]"
-    else
-        throw(InternalError("internal: unknown origin $o"))
-    end
-end
+origin_label(o::Symbol) =
+    o == :agentrulelint ? "[AgentRuleLint]" : o == :preset ? "[Preset]" : "[Project]"
 
 rule_display_id(r::RuleSpec) = r.id
 project_rule_id(pr::ProjectRule) = "project/$(pr.id)"
@@ -377,10 +330,10 @@ end
 function is_forbid_rule(policy::PolicyBundle, rule_ref::String)
     r = strip(rule_ref)
     for (_, spec) in policy.rules
-        (spec.id == r || r == spec.id) && spec.level == Level.FORBID && return true
+        (spec.id == r || r == spec.id) && spec.level == :forbid && return true
     end
     for pr in policy.project_rules
-        (r == pr.id || r == project_rule_id(pr)) && pr.level == Level.FORBID && return true
+        (r == pr.id || r == project_rule_id(pr)) && pr.level == :forbid && return true
     end
     return false
 end

@@ -1,3 +1,5 @@
+using JuliaSyntax: GreenNode, head, is_infix_op_call, span
+
 const _INDIRECT_EVAL_MODULES = Set(["Base", "Core"])
 
 const _ALLOWED_BOUNDARY_QUALIFIERS = Set(["", "Base", "Core", "Meta", "Base.Meta", "Core.Meta"])
@@ -52,21 +54,22 @@ function _is_boundary_value_ref(refname::AbstractString)
     return leaf == "parse" && qual in ("Meta", "Base.Meta", "Core.Meta")
 end
 
-function _value_ref_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    if syntax_kind(node) == KDot
+function _value_ref_name(node::GreenNode, src::AbstractString, pos::Int)
+    s = summary(node)
+    if s == "."
         return _dot_callee_name(node, src, pos)
-    elseif syntax_kind(node) == KIdentifier
+    elseif s == "Identifier"
         return _identifier_name(node, src, pos)
     end
     return ""
 end
 
-function _assignment_binding_parts(node::SyntaxTree, pos::Int)
-    syntax_kind(node) == KAssign || return (nothing, 0, nothing, 0)
+function _assignment_binding_parts(node::GreenNode, pos::Int)
+    summary(node) == "=" || return (nothing, 0, nothing, 0)
     lhs = rhs = nothing
     lpos = rpos = 0
     for (c, p) in _walk_kids(node, pos)
-        syntax_is_trivia(c) && continue
+        JuliaSyntax.is_trivia(head(c)) && continue
         if lhs === nothing
             lhs = c
             lpos = p
@@ -79,29 +82,29 @@ function _assignment_binding_parts(node::SyntaxTree, pos::Int)
     return (lhs, lpos, rhs, rpos)
 end
 
-function _lhs_binding_ident(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KIdentifier || return ""
+function _lhs_binding_ident(node::GreenNode, src::AbstractString, pos::Int)
+    summary(node) == "Identifier" || return ""
     return _identifier_name(node, src, pos)
 end
 
-function _walk_kids(node::SyntaxTree, pos::Int)
+function _walk_kids(node::GreenNode, pos::Int)
     return _child_positions(node, pos)[1]
 end
 
-function _macro_ref_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KMacroName || return ""
+function _macro_ref_name(node::GreenNode, src::AbstractString, pos::Int)
+    summary(node) == "macro_name" || return ""
     parts = String[]
     for (c, p) in _walk_kids(node, pos)
-        syntax_is_leaf(c) && push!(parts, _identifier_name(c, src, p))
+        is_leaf(c) && push!(parts, _identifier_name(c, src, p))
     end
     if !isempty(parts)
         return all(p -> p == "@", parts) ? "@" : (parts[1] == "@" ? "@" * join(parts[2:end]) : join(parts, ""))
     end
     for (c, p) in _walk_kids(node, pos)
-        if syntax_kind(c) == KDot
+        if summary(c) == "."
             ids = String[]
             for (cc, cpp) in _walk_kids(c, p)
-                syntax_is_leaf(cc) && push!(ids, _identifier_name(cc, src, cpp))
+                is_leaf(cc) && push!(ids, _identifier_name(cc, src, cpp))
             end
             return join(ids, ".")
         end
@@ -109,22 +112,23 @@ function _macro_ref_name(node::SyntaxTree, src::AbstractString, pos::Int)
     return ""
 end
 
-function _macrocall_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KMacrocall || return ""
+function _macrocall_name(node::GreenNode, src::AbstractString, pos::Int)
+    summary(node) == "macrocall" || return ""
     mname = ""
     for (c, p) in _walk_kids(node, pos)
-        if syntax_kind(c) == KDot
+        s = summary(c)
+        if s == "."
             parts = String[]
             macro_leaf = ""
             for (cc, cpp) in _walk_kids(c, p)
-                if syntax_kind(cc) == KMacroName
+                if summary(cc) == "macro_name"
                     macro_leaf = _macro_ref_name(cc, src, cpp)
-                elseif syntax_is_leaf(cc)
+                elseif is_leaf(cc)
                     push!(parts, _identifier_name(cc, src, cpp))
                 end
             end
             !isempty(macro_leaf) && return join(parts, ".") * ".@" * macro_leaf
-        elseif syntax_kind(c) == KMacroName
+        elseif s == "macro_name"
             mname = _macro_ref_name(c, src, p)
         end
     end
@@ -133,21 +137,21 @@ function _macrocall_name(node::SyntaxTree, src::AbstractString, pos::Int)
     return "@" * mname
 end
 
-function _dot_callee_parts(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KDot || return String[]
+function _dot_callee_parts(node::GreenNode, src::AbstractString, pos::Int)
+    summary(node) == "." || return String[]
     parts = String[]
     for (cc, cpp) in _walk_kids(node, pos)
-        if syntax_kind(cc) == KDot
+        if summary(cc) == "."
             append!(parts, _dot_callee_parts(cc, src, cpp))
-        elseif syntax_kind(cc) == KIdentifier
+        elseif summary(cc) == "Identifier"
             push!(parts, _identifier_name(cc, src, cpp))
         end
     end
     return parts
 end
 
-function _dot_callee_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KDot || return ""
+function _dot_callee_name(node::GreenNode, src::AbstractString, pos::Int)
+    summary(node) == "." || return ""
     parts = _dot_callee_parts(node, src, pos)
     isempty(parts) && return ""
     txt = join(parts, ".")
@@ -155,25 +159,26 @@ function _dot_callee_name(node::SyntaxTree, src::AbstractString, pos::Int)
     return txt
 end
 
-function _call_expr_parts(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KCall || return ("", SyntaxTree[], Int[])
-    syntax_is_infix_op_call(node) && return ("", SyntaxTree[], Int[])
+function _call_expr_parts(node::GreenNode, src::AbstractString, pos::Int)
+    summary(node) == "call" || return ("", GreenNode[], Int[])
+    is_infix_op_call(head(node)) && return ("", GreenNode[], Int[])
     fname = ""
-    args = SyntaxTree[]
+    args = GreenNode[]
     argpos = Int[]
     for (c, p) in _walk_kids(node, pos)
-        syntax_is_trivia(c) && continue
+        JuliaSyntax.is_trivia(head(c)) && continue
         if isempty(fname)
-            if syntax_kind(c) == KDot
+            s = summary(c)
+            if s == "."
                 fname = _dot_callee_name(c, src, p)
-                isempty(fname) && return ("", SyntaxTree[], Int[])
-            elseif syntax_is_leaf(c) || syntax_kind(c) == KMacro
+                isempty(fname) && return ("", GreenNode[], Int[])
+            elseif is_leaf(c) || s == "macro"
                 fname = _identifier_name(c, src, p)
             else
-                return ("", SyntaxTree[], Int[])
+                return ("", GreenNode[], Int[])
             end
         else
-            sk = string(syntax_kind(c))
+            sk = string(kind(c))
             sk in ("()", "inertparen", ",") && continue
             push!(args, c)
             push!(argpos, p)
@@ -182,45 +187,46 @@ function _call_expr_parts(node::SyntaxTree, src::AbstractString, pos::Int)
     return (fname, args, argpos)
 end
 
-function _quote_symbol_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KQuote || return nothing
+function _quote_symbol_name(node::GreenNode, src::AbstractString, pos::Int)
+    summary(node) == "quote" || return nothing
     for (c, p) in _walk_kids(node, pos)
-        syntax_is_trivia(c) && continue
-        syntax_kind(c) == KIdentifier && return _identifier_name(c, src, p)
-        syntax_kind(c) == KQuote && return _quote_symbol_name(c, src, p)
+        JuliaSyntax.is_trivia(head(c)) && continue
+        summary(c) == "Identifier" && return _identifier_name(c, src, p)
+        summary(c) == "quote" && return _quote_symbol_name(c, src, p)
     end
     return nothing
 end
 
-function _expr_has_string_interpolation(node::SyntaxTree, pos::Int)
-    syntax_kind(node) == KStringExpr && return _string_node_interpolated(node, pos)
+function _expr_has_string_interpolation(node::GreenNode, pos::Int)
+    summary(node) == "string" && return _string_node_interpolated(node, pos)
     for (c, p) in _walk_kids(node, pos)
-        syntax_is_trivia(c) && continue
+        JuliaSyntax.is_trivia(head(c)) && continue
         _expr_has_string_interpolation(c, p) && return true
     end
     return false
 end
 
-function _is_static_eval_arg(node::SyntaxTree, src::AbstractString, pos::Int)
-    if syntax_kind(node) == KStringExpr
+function _is_static_eval_arg(node::GreenNode, src::AbstractString, pos::Int)
+    s = summary(node)
+    if s == "string"
         return !_string_node_interpolated(node, pos)
-    elseif syntax_kind(node) in (KInteger, KFloat, KCharExpr)
+    elseif s in ("Integer", "Float", "character")
         return true
-    elseif syntax_kind(node) == KQuote
+    elseif s == "quote"
         sym = _quote_symbol_name(node, src, pos)
         sym !== nothing && return true
         for (c, p) in _walk_kids(node, pos)
-            syntax_kind(c) == KParens || continue
+            summary(c) == "parens" || continue
             for (cc, _) in _walk_kids(c, p)
-                syntax_kind(cc) == KIdentifier && return true
+                summary(cc) == "Identifier" && return true
             end
         end
         return false
-    elseif syntax_kind(node) == KTuple || syntax_kind(node) == KVect
+    elseif s == "tuple" || s == "vect"
         any = false
         for (c, p) in _walk_kids(node, pos)
-            syntax_is_trivia(c) && continue
-            sk = string(syntax_kind(c))
+            JuliaSyntax.is_trivia(head(c)) && continue
+            sk = string(kind(c))
             sk in ("()", ",") && continue
             any = true
             _is_static_eval_arg(c, src, p) || return false
@@ -231,18 +237,19 @@ function _is_static_eval_arg(node::SyntaxTree, src::AbstractString, pos::Int)
 end
 
 """Top-level `@eval` over quotes / literals without runtime interpolation (excluded)."""
-function _top_level_literal_at_eval(node::SyntaxTree, src::AbstractString, pos::Int, at_toplevel::Bool)
+function _top_level_literal_at_eval(node::GreenNode, src::AbstractString, pos::Int, at_toplevel::Bool)
     at_toplevel || return false
-    syntax_kind(node) != KMacrocall && return false
+    summary(node) != "macrocall" && return false
     mname = _macrocall_name(node, src, pos)
     _matches_qualified_macro(mname, "eval") || return false
-    args = SyntaxTree[]
+    args = GreenNode[]
     argpos = Int[]
     seen_name = false
     for (c, p) in _walk_kids(node, pos)
-        syntax_is_trivia(c) && continue
+        JuliaSyntax.is_trivia(head(c)) && continue
         if !seen_name
-            if syntax_kind(c) in (KMacroName, KMacro, KDot)
+            s = summary(c)
+            if s in ("macro_name", "macro", ".")
                 seen_name = true
                 continue
             end
@@ -257,11 +264,11 @@ function _top_level_literal_at_eval(node::SyntaxTree, src::AbstractString, pos::
     return true
 end
 
-function _module_decl_ident(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KModule || return nothing
+function _module_decl_ident(node::GreenNode, src::AbstractString, pos::Int)
+    summary(node) == "module" || return nothing
     for (c, p) in _walk_kids(node, pos)
-        syntax_is_trivia(c) && continue
-        syntax_kind(c) == KIdentifier && return _identifier_name(c, src, p)
+        JuliaSyntax.is_trivia(head(c)) && continue
+        summary(c) == "Identifier" && return _identifier_name(c, src, p)
     end
     return nothing
 end
@@ -312,21 +319,21 @@ end
 
 function _indirect_eval_field_call(
         fname::AbstractString,
-        args::Vector{SyntaxTree},
+        args::Vector{GreenNode},
         argpos::Vector{Int},
         src::AbstractString,
     )
     fname == "getfield" || fname == "getproperty" || return false
     length(args) < 2 && return false
     modname = ""
-    if syntax_kind(args[1]) == KIdentifier
+    if summary(args[1]) == "Identifier"
         modname = _identifier_name(args[1], src, argpos[1])
     end
     modname in _INDIRECT_EVAL_MODULES || return false
     return _quote_symbol_name(args[2], src, argpos[2]) == "eval"
 end
 
-function _eval_call_is_runtime(node::SyntaxTree, src::AbstractString, pos::Int, args, argpos)
+function _eval_call_is_runtime(node::GreenNode, src::AbstractString, pos::Int, args, argpos)
     _expr_has_string_interpolation(node, pos) && return true
     isempty(args) && return true
     for (c, p) in zip(args, argpos)
@@ -350,34 +357,36 @@ function _allow_site(ctx::UnsafeBoundaryWalk)
     return _in_allowed_module(ctx.module_stack, ctx.allow_modules)
 end
 
-function _record_hit!(ctx::UnsafeBoundaryWalk, pos::Int, node::SyntaxTree, msg::String)
+function _record_hit!(ctx::UnsafeBoundaryWalk, pos::Int, node::GreenNode, msg::String)
     _allow_site(ctx) && return
-    byte_end = pos + syntax_span(node) - 1
+    byte_end = pos + span(node) - 1
     push!(ctx.hits, (pos, byte_end, msg))
     return nothing
 end
 
-function _walk_unsafe_boundary!(node::SyntaxTree, pos::Int, ctx::UnsafeBoundaryWalk)
-    if syntax_kind(node) == KModule
+function _walk_unsafe_boundary!(node::GreenNode, pos::Int, ctx::UnsafeBoundaryWalk)
+    s = summary(node)
+
+    if s == "module"
         ident = _module_decl_ident(node, ctx.source, pos)
         if ident !== nothing
             push!(ctx.module_stack, ident)
             for (c, p) in _walk_kids(node, pos)
-                syntax_is_trivia(c) && continue
-                syntax_kind(c) == KBlock && _walk_unsafe_boundary!(c, p, ctx)
+                JuliaSyntax.is_trivia(head(c)) && continue
+                summary(c) == "block" && _walk_unsafe_boundary!(c, p, ctx)
             end
             pop!(ctx.module_stack)
             return
         end
     end
 
-    if syntax_kind(node) == KFunction
+    if s == "function"
         old_top = ctx.at_toplevel
         ctx.at_toplevel = false
         head_call_seen = false
         for (c, p) in _walk_kids(node, pos)
-            syntax_is_trivia(c) && continue
-            if !head_call_seen && syntax_kind(c) == KCall
+            JuliaSyntax.is_trivia(head(c)) && continue
+            if !head_call_seen && summary(c) == "call"
                 head_call_seen = true
                 _, args, argpos = _call_expr_parts(c, ctx.source, p)
                 for (ac, ap) in zip(args, argpos)
@@ -391,7 +400,7 @@ function _walk_unsafe_boundary!(node::SyntaxTree, pos::Int, ctx::UnsafeBoundaryW
         return
     end
 
-    if syntax_kind(node) == KAssign && !ctx.macro_only
+    if s == "=" && !ctx.macro_only
         lhs, lpos, rhs, rpos = _assignment_binding_parts(node, pos)
         if lhs !== nothing && rhs !== nothing
             lhs_name = _lhs_binding_ident(lhs, ctx.source, lpos)
@@ -405,7 +414,7 @@ function _walk_unsafe_boundary!(node::SyntaxTree, pos::Int, ctx::UnsafeBoundaryW
         end
     end
 
-    if syntax_kind(node) == KMacrocall
+    if s == "macrocall"
         mname = _macrocall_name(node, ctx.source, pos)
         macro_label = _unsafe_macro_label(mname, ctx.macro_suffixes)
         if !isempty(macro_label)
@@ -416,7 +425,7 @@ function _walk_unsafe_boundary!(node::SyntaxTree, pos::Int, ctx::UnsafeBoundaryW
                 _record_hit!(ctx, pos, node, "unsafe boundary escape ($macro_label)")
             end
         end
-    elseif syntax_kind(node) == KCall && !ctx.macro_only
+    elseif s == "call" && !ctx.macro_only
         fname, args, argpos = _call_expr_parts(node, ctx.source, pos)
         if haskey(ctx.dangerous_aliases, fname)
             _record_hit!(ctx, pos, node, "call via value alias ($fname)")
@@ -442,14 +451,14 @@ function _walk_unsafe_boundary!(node::SyntaxTree, pos::Int, ctx::UnsafeBoundaryW
         end
     end
 
-    if syntax_kind(node) == KModule
+    if s == "module"
         return
     end
 
-    child_toplevel = ctx.at_toplevel && syntax_kind(node) == KToplevel
+    child_toplevel = ctx.at_toplevel && s == "toplevel"
     for (c, p) in _walk_kids(node, pos)
-        syntax_is_trivia(c) && continue
-        if child_toplevel && syntax_kind(c) != KModule
+        JuliaSyntax.is_trivia(head(c)) && continue
+        if child_toplevel && summary(c) != "module"
             saved = ctx.at_toplevel
             ctx.at_toplevel = true
             _walk_unsafe_boundary!(c, p, ctx)
@@ -465,7 +474,7 @@ end
 function _diagnose_unsafe_boundary_macros(
         fc::FileContext,
         cfg::UnsafeBoundaryConfig,
-        eff_level::Level.T,
+        eff_level::Symbol,
         rule_id::AbstractString,
         suffixes::Set{String},
         intent::AbstractString,
@@ -488,7 +497,7 @@ function _diagnose_unsafe_boundary_macros(
     _walk_unsafe_boundary!(tree, 1, ctx)
     diags = Violation[]
     seen = Set{Tuple{Int, Int}}()
-    origin = rule_id == "unsafe-boundary" ? Origin.AGENTRULELINT : Origin.PRESET
+    origin = rule_id == "unsafe-boundary" ? :agentrulelint : :preset
     for (bs, be, msg) in ctx.hits
         key = (bs, be)
         key in seen && continue
@@ -512,13 +521,13 @@ end
 
 function _unsafe_boundary_allow_cfg(policy::PolicyBundle)
     policy.unsafe_boundary.active && return policy.unsafe_boundary
-    return UnsafeBoundaryConfig(true, Level.WARN, String[], Regex[], "", "")
+    return UnsafeBoundaryConfig(true, :warn, String[], Regex[], "", "")
 end
 
 function diagnose_unsafe_boundary(
         fc::FileContext,
         policy::PolicyBundle,
-        eff_level::Level.T,
+        eff_level::Symbol,
     )
     cfg = policy.unsafe_boundary
     intent = isempty(cfg.intent) ? UNSAFE_BOUNDARY_RULE_DEF.intent : cfg.intent
@@ -538,7 +547,7 @@ function diagnose_unsafe_boundary_strict(
         fc::FileContext,
         policy::PolicyBundle,
         strict_cfg::UnsafeBoundaryStrictConfig,
-        eff_level::Level.T,
+        eff_level::Symbol,
     )
     ub = _unsafe_boundary_allow_cfg(policy)
     if policy.unsafe_boundary.active
@@ -590,8 +599,8 @@ end
 
 const UNSAFE_BOUNDARY_RULE_DEF = RuleDef(
     "unsafe-boundary",
-    Origin.AGENTRULELINT,
-    Level.WARN,
+    :agentrulelint,
+    :warn,
     "Keep runtime evaluation, metaprogramming escapes, and FFI calls inside reviewed module or path boundaries.",
     "Alias Core.eval to a local name, pass eval/Meta.parse/ccall/invokelatest as values, split strings, Expr(:call,:eval,...), or hide calls outside allow_modules / allow_globs.",
     Dict{Symbol, String}(),

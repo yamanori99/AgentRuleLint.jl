@@ -3,8 +3,8 @@
 
 const CEILING_RATCHET_RULE_DEF = RuleDef(
     CEILING_RATCHET_RULE,
-    Origin.AGENTRULELINT,
-    Level.FORBID,
+    :agentrulelint,
+    :forbid,
     "Keep violation and expect ceilings monotonic (down only).",
     "Raise ceilings or leave stale slack after counts decrease.",
     Dict{Symbol, String}(),

@@ -1,5 +1,4 @@
 include("mutation_lib.jl")
-using AgentRuleLint
 
 const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 
@@ -9,26 +8,25 @@ run_source_mutation(;
     needle = "append!(args, _git_diff_path_args(path_status, path, old_path))",
     replacement = "push!(args, normalize_path(path))",
     verify = root -> begin
-        cfg_file = repr(AgentRuleLint.CONFIG_FILENAME)
         script = """
         using AgentRuleLint
         dir = mktempdir()
         try
-            AgentRuleLint.run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
-            AgentRuleLint.run_git_cmd(dir, "config", "user.email", "t@t"; cwd = dir)
-            AgentRuleLint.run_git_cmd(dir, "config", "user.name", "t"; cwd = dir)
+            run(Cmd(["git","-C",dir,"init","-q","-b","main"]))
+            run(Cmd(["git","-C",dir,"config","user.email","t@t"]))
+            run(Cmd(["git","-C",dir,"config","user.name","t"]))
             function commit!(m)
-                AgentRuleLint.run_git_cmd(dir, "add", "-A"; cwd = dir)
-                AgentRuleLint.run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", m; cwd = dir)
+                run(Cmd(["git","-C",dir,"add","-A"]))
+                run(Cmd(["git","-C",dir,"-c","commit.gpgsign=false","commit","-q","-m",m]))
             end
             ver = string(pkgversion(AgentRuleLint))
             cfg =
                 "agentrulelint_version = \\\"=" * ver *
                 "\\\"\\n[[project_rules]]\\nid = \\\"diff-literal\\\"\\nlevel = \\\"deny\\\"\\npaths = [\\\"**\\\"]\\nforbid_literals = [\\\"FORBIDDEN_DIFF_TOKEN\\\"]\\nintent = \\\"\\\"\\ndo_not = \\\"\\\"\\n"
-            write(joinpath(dir, $cfg_file), cfg)
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), cfg)
             write(joinpath(dir,"src.jl"), "x = \\\"FORBIDDEN_DIFF_TOKEN\\\"\\n")
             commit!("base")
-            AgentRuleLint.run_git_cmd(dir, "mv", "src.jl", "dst.jl"; cwd = dir)
+            run(Cmd(["git","-C",dir,"mv","src.jl","dst.jl"]))
             write(joinpath(dir,"dst.jl"), "x = \\\"FORBIDDEN_DIFF_TOKEN\\\"\\nedit\\n")
             commit!("edit")
             try

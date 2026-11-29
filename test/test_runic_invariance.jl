@@ -22,7 +22,7 @@ function diagnostic_signatures(result::CheckResult)
         (
             d.rule_id,
             d.anchor_line,
-            AgentRuleLint.wire_name(d.expect_status),
+            String(d.expect_status),
             d.suppressed,
         ) for d in result.violations
     )
@@ -39,12 +39,12 @@ end
         formatted = runic_format_str(src)
         tmp = mktempdir()
         write(joinpath(tmp, f), src)
-        write(joinpath(tmp, ".AgentRuleLint.jl.toml"), read(joinpath(root, ".AgentRuleLint.jl.toml"), String))
+        write(joinpath(tmp, ".AgentRuleLintConfig.toml"), read(joinpath(root, ".AgentRuleLintConfig.toml"), String))
         before = AgentRuleLint.run_check(tmp; paths = [f]).violations
         write(joinpath(tmp, f), formatted)
         after = AgentRuleLint.run_check(tmp; paths = [f]).violations
         sig(v) =
-            diagnostic_signatures(AgentRuleLint.CheckResult(v, true, 0, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 0))
+            diagnostic_signatures(AgentRuleLint.CheckResult(v, true, 0, AgentRuleLint.ConfigSource(), :human, 20, 0, 0))
         @test sig(before) == sig(after)
     end
 end

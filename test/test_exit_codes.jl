@@ -16,7 +16,7 @@ end
     root = mktempdir()
     try
         write(
-            joinpath(root, ".AgentRuleLint.jl.toml"),
+            joinpath(root, ".AgentRuleLintConfig.toml"),
             """
             agentrulelint_version = \"=$(AgentRuleLint.AGENTRULELINT_VERSION)\"
             [rules.expect-audit]
@@ -25,9 +25,9 @@ end
             """,
         )
         pol = AgentRuleLint.resolve_policy(root)
-        @test pol.on_allow_rule == AgentRuleLint.Level.FORBID
+        @test pol.on_allow_rule == :forbid
         write(
-            joinpath(root, ".AgentRuleLint.jl.toml"),
+            joinpath(root, ".AgentRuleLintConfig.toml"),
             """
             agentrulelint_version = \"=$(AgentRuleLint.AGENTRULELINT_VERSION)\"
             [rules.expect-audit]

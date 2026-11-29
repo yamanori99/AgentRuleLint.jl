@@ -1,4 +1,3 @@
-using AgentRuleLint
 using Test
 
 # ROOT comes from ParallelTestRunner init_code in test/runtests.jl.
@@ -14,7 +13,7 @@ function sole_fp(res::CheckResult, pred)
 end
 
 function _git_commit_scratch!(scratch::AbstractString)
-    run_git_cmd(scratch, "add", "-A"; cwd = scratch)
+    run(setenv(Cmd(["git", "-C", scratch, "add", "-A"]); dir = scratch))
     run(
         setenv(
             Cmd(
@@ -38,16 +37,16 @@ function _git_commit_scratch!(scratch::AbstractString)
 end
 
 function _init_scratch_git!(scratch::AbstractString)
-    run_git_cmd(scratch, "init", "-q", "-b", "main"; cwd = scratch)
-    run_git_cmd(scratch, "config", "user.email", "agentrulelint@test"; cwd = scratch)
-    run_git_cmd(scratch, "config", "user.name", "agentrulelint"; cwd = scratch)
+    run(setenv(Cmd(["git", "-C", scratch, "init", "-q", "-b", "main"]); dir = scratch))
+    run(setenv(Cmd(["git", "-C", scratch, "config", "user.email", "agentrulelint@test"]); dir = scratch))
+    run(setenv(Cmd(["git", "-C", scratch, "config", "user.name", "agentrulelint"]); dir = scratch))
     _git_commit_scratch!(scratch)
     return nothing
 end
 
 function _fingerprint_scratch_root()
     scratch = mktempdir()
-    for name in (AgentRuleLint.CONFIG_FILENAME, "Project.toml", "Manifest.toml")
+    for name in (".AgentRuleLintConfig.toml", "Project.toml", "Manifest.toml")
         cp(joinpath(ROOT, name), joinpath(scratch, name))
     end
     corpus_dst = joinpath(scratch, "test", "corpus")

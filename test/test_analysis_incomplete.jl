@@ -16,13 +16,13 @@
         source = "x = 1\n"
         d = AgentRuleLint.Violation(
             AgentRuleLint.ANALYSIS_INCOMPLETE_RULE,
-            AgentRuleLint.Origin.AGENTRULELINT,
-            AgentRuleLint.Level.FORBID,
+            :agentrulelint,
+            :forbid,
             "f.jl",
             AgentRuleLint.Span(1, 1, 1, 1),
             1,
             "",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             AgentRuleLint.analysis_incomplete_message("f.jl", "project/no-pad"),
             "i",
@@ -47,7 +47,7 @@
         try
             v = string(pkgversion(AgentRuleLint))
             write(
-                joinpath(root, ".AgentRuleLint.jl.toml"),
+                joinpath(root, ".AgentRuleLintConfig.toml"),
                 """
                 agentrulelint_version = \"=$(v)\"
                 [rules.expect-audit]
@@ -67,7 +67,7 @@
             res = AgentRuleLint.check(root; paths = ["padded.jl"])
             incomplete = filter(AgentRuleLint.is_analysis_incomplete, res.violations)
             @test length(incomplete) == 1
-            @test incomplete[1].level == AgentRuleLint.Level.FORBID && !incomplete[1].suppressed
+            @test incomplete[1].level == :forbid && !incomplete[1].suppressed
             @test occursin("(project/no-pad)", incomplete[1].message)
             @test res.exit_code == 1
         finally
@@ -93,13 +93,13 @@
         path = "budget.jl"
         point = AgentRuleLint.Violation(
             AgentRuleLint.ANALYSIS_INCOMPLETE_RULE,
-            AgentRuleLint.Origin.AGENTRULELINT,
-            AgentRuleLint.Level.FORBID,
+            :agentrulelint,
+            :forbid,
             path,
             AgentRuleLint.Span(2, 31988, 2, 31988),
             2,
             "",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             AgentRuleLint.analysis_incomplete_message(path, "project/no-pad"),
             "i",
@@ -107,13 +107,13 @@
         )
         wide = AgentRuleLint.Violation(
             AgentRuleLint.ANALYSIS_INCOMPLETE_RULE,
-            AgentRuleLint.Origin.AGENTRULELINT,
-            AgentRuleLint.Level.FORBID,
+            :agentrulelint,
+            :forbid,
             path,
             AgentRuleLint.Span(2, 1, 2, 128042),
             2,
             "",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             AgentRuleLint.analysis_incomplete_message(path, "test-integrity"),
             "i",
@@ -131,13 +131,13 @@
         # Equal extent: earlier start wins.
         a = AgentRuleLint.Violation(
             AgentRuleLint.ANALYSIS_INCOMPLETE_RULE,
-            AgentRuleLint.Origin.AGENTRULELINT,
-            AgentRuleLint.Level.FORBID,
+            :agentrulelint,
+            :forbid,
             path,
             AgentRuleLint.Span(3, 1, 3, 9),
             3,
             "",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             AgentRuleLint.analysis_incomplete_message(path, "test-integrity"),
             "i",
@@ -145,13 +145,13 @@
         )
         b = AgentRuleLint.Violation(
             AgentRuleLint.ANALYSIS_INCOMPLETE_RULE,
-            AgentRuleLint.Origin.AGENTRULELINT,
-            AgentRuleLint.Level.FORBID,
+            :agentrulelint,
+            :forbid,
             path,
             AgentRuleLint.Span(3, 5, 3, 13),
             3,
             "",
-            AgentRuleLint.ExpectStatus.NONE,
+            :none,
             false,
             AgentRuleLint.analysis_incomplete_message(path, "project/no-pad"),
             "i",
@@ -167,7 +167,7 @@
         try
             v = string(pkgversion(AgentRuleLint))
             write(
-                joinpath(root, ".AgentRuleLint.jl.toml"),
+                joinpath(root, ".AgentRuleLintConfig.toml"),
                 """
                 agentrulelint_version = \"=$(v)\"
                 [rules.analysis-incomplete]

@@ -2,10 +2,10 @@
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "0275c09f42d680b44b6801aa28503cd9da1604d9"
+project_hash = "bc2ffa0281edf81d26cddb5bdc51a7c9a41110a2"
 
 [[deps.AgentRuleLint]]
-deps = ["EnumX", "Git", "JSON", "JuliaSyntax", "PrecompileTools", "SHA", "StyledStrings", "TOML"]
+deps = ["JuliaSyntax", "PrecompileTools", "SHA", "StyledStrings", "TOML"]
 path = "."
 uuid = "c092dd98-a32b-4bb3-9a47-6744e45ef2e3"
 version = "0.1.0-DEV"
@@ -60,43 +60,9 @@ deps = ["ArgTools", "FileWatching", "LibCURL", "NetworkOptions"]
 uuid = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
 version = "1.7.0"
 
-[[deps.EnumX]]
-git-tree-sha1 = "c49898e8438c828577f04b92fc9368c388ac783c"
-registries = "General"
-uuid = "4e289a0a-7415-4d19-859d-a7e5c4648b56"
-version = "1.0.7"
-
-[[deps.Expat_jll]]
-deps = ["Artifacts", "JLLWrappers", "Libdl"]
-git-tree-sha1 = "30fbbf8fb9d4e5d3264b4eb10c04f8a9ebaf9381"
-registries = "General"
-uuid = "2e619515-83b5-522b-bb60-26c02a35a201"
-version = "2.11.0+0"
-
 [[deps.FileWatching]]
 uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
 version = "1.11.0"
-
-[[deps.Git]]
-deps = ["Git_LFS_jll", "Git_jll", "JLLWrappers", "OpenSSH_jll"]
-git-tree-sha1 = "824a1890086880696fc908fe12a17bcf61738bd8"
-registries = "General"
-uuid = "d7ba0133-e1db-5d97-8f8c-041e4b3a1eb2"
-version = "1.5.0"
-
-[[deps.Git_LFS_jll]]
-deps = ["Artifacts", "JLLWrappers", "Libdl"]
-git-tree-sha1 = "d310b22511a51569401e975194cc76077bcd3786"
-registries = "General"
-uuid = "020c3dae-16b3-5ae5-87b3-4cb189e250b2"
-version = "3.8.1+0"
-
-[[deps.Git_jll]]
-deps = ["Artifacts", "Expat_jll", "JLLWrappers", "LibCURL_jll", "Libdl", "Libiconv_jll", "OpenSSL_jll", "PCRE2_jll", "Zlib_jll"]
-git-tree-sha1 = "3842d761162baf8efce819cdfb5ea070fe44ac40"
-registries = "General"
-uuid = "f8c6e375-362e-5223-8a59-34ff63f689eb"
-version = "2.56.0+0"
 
 [[deps.IOCapture]]
 deps = ["Logging", "Random"]
@@ -109,13 +75,6 @@ version = "1.0.0"
 deps = ["Markdown"]
 uuid = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
 version = "1.11.0"
-
-[[deps.JLLWrappers]]
-deps = ["Artifacts", "Preferences"]
-git-tree-sha1 = "7204148362dafe5fe6a273f855b8ccbe4df8173e"
-registries = "General"
-uuid = "692b3bcd-3c85-4b1f-b108-f13ce0eb3210"
-version = "1.8.0"
 
 [[deps.JSON]]
 deps = ["Dates", "Logging", "Parsers", "PrecompileTools", "StructUtils", "UUIDs", "Unicode"]
@@ -132,22 +91,9 @@ version = "1.13.4"
     ArrowTypes = "31f734f8-188a-4ce0-8406-c8a06bd891cd"
     Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 
-[[deps.JSONSchema]]
-deps = ["Downloads", "JSON", "URIs"]
-git-tree-sha1 = "5864ebcd5d9c6966c35bc29e536c8b40d713c00c"
-registries = "General"
-uuid = "7d188eb4-7ad8-530c-ae41-71a32a6d4692"
-version = "1.6.0"
-
-    [deps.JSONSchema.extensions]
-    JSONSchemaJSON3Ext = "JSON3"
-
-    [deps.JSONSchema.weakdeps]
-    JSON3 = "0f8b85d8-7281-11e9-16c2-39a750bddbf1"
-
 [[deps.JuliaSyntax]]
-git-tree-sha1 = "44859bf9d1ecbac9f70cac888a8cbb6453ab029d"
-repo-rev = "00299c08ce5591b7390c8c3592d888b39933f1bc"
+git-tree-sha1 = "9b7c846bf355ad8121be1568c8dbd9e8a7d51d8a"
+repo-rev = "bf1cda3cf6755bf3ba89e8c86efd6a71c0120725"
 repo-subdir = "JuliaSyntax"
 repo-url = "https://github.com/JuliaLang/julia"
 uuid = "70703baa-626e-46a2-a12c-08ffd08c73b4"
@@ -157,13 +103,6 @@ version = "2.0.0-DEV"
 deps = ["StyledStrings"]
 uuid = "ac6e5ff7-fb65-4e79-a425-ec3bc9c03011"
 version = "1.12.0"
-
-[[deps.LazyJLLWrappers]]
-deps = ["Artifacts", "Libdl", "Pkg", "Preferences", "TOML"]
-git-tree-sha1 = "4753919f2a12d14862eab9e4e4cfa2ed08af48d3"
-registries = "General"
-uuid = "21706172-204c-4d4f-5420-656854206f44"
-version = "1.2.7"
 
 [[deps.LibCURL]]
 deps = ["LibCURL_jll", "MozillaCACerts_jll"]
@@ -193,13 +132,6 @@ version = "1.11.104+0"
 [[deps.Libdl]]
 uuid = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
 version = "1.11.0"
-
-[[deps.Libiconv_jll]]
-deps = ["Artifacts", "LazyJLLWrappers", "Libdl"]
-git-tree-sha1 = "7b395350a0ba7cf31fd533af9f59ebc8eb144e08"
-registries = "General"
-uuid = "94ce4f54-9a6c-5748-9c1c-f9c7231a4531"
-version = "1.18.1"
 
 [[deps.LinearAlgebra]]
 deps = ["Libdl", "OpenBLAS_jll", "libblastrampoline_jll"]
@@ -234,13 +166,6 @@ version = "1.3.0"
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl"]
 uuid = "4536629a-c528-5b80-bd46-f80d51c5b363"
 version = "0.3.30+1"
-
-[[deps.OpenSSH_jll]]
-deps = ["Artifacts", "JLLWrappers", "Libdl", "OpenSSL_jll", "Zlib_jll"]
-git-tree-sha1 = "ee1c520aabde487eb82ae11815718dadb3214402"
-registries = "General"
-uuid = "9bd350c2-7e96-507f-8002-3f2e150b4e1b"
-version = "10.6.2+0"
 
 [[deps.OpenSSL_jll]]
 deps = ["Artifacts", "Libdl"]
@@ -381,13 +306,6 @@ version = "1.10.0"
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
 uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 version = "1.11.0"
-
-[[deps.URIs]]
-deps = ["Serialization"]
-git-tree-sha1 = "eb3b85ca904a1d1647b15acc091b113b8874b648"
-registries = "General"
-uuid = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
-version = "1.7.3"
 
 [[deps.UUIDs]]
 deps = ["Random", "SHA"]

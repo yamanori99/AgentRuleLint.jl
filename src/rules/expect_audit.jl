@@ -35,8 +35,8 @@ end
 
 const EXPECT_AUDIT_RULE_DEF = RuleDef(
     EXPECT_AUDIT_ID,
-    Origin.AGENTRULELINT,
-    Level.FORBID,
+    :agentrulelint,
+    :forbid,
     "Keep suppression comments auditable and fail-closed.",
     "Use inline or block comment expects to hide violations.",
     Dict{Symbol, String}(),

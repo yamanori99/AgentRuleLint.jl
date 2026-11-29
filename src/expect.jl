@@ -191,7 +191,7 @@ function _push_expect_violation!(
         path::String,
         source::AbstractString,
         line_no::Int,
-        lvl::Level.T,
+        lvl::Symbol,
     )
     _, span = span_for_line(source, line_no)
     intent = rule === nothing ? "" : rule.intent
@@ -200,13 +200,13 @@ function _push_expect_violation!(
         diags,
         Violation(
             "expect-audit",
-            Origin.AGENTRULELINT,
+            :agentrulelint,
             lvl,
             path,
             span,
             line_no,
             "",
-            ExpectStatus.UNFULFILLED,
+            :unfulfilled,
             false,
             msg,
             intent,
@@ -244,7 +244,7 @@ function apply_expect_suppression!(diags::Vector{Violation}, expects::Vector{Exp
                 d.span,
                 d.anchor_line,
                 d.fingerprint,
-                ExpectStatus.FULFILLED,
+                :fulfilled,
                 true,
                 d.message,
                 d.intent,
@@ -267,7 +267,7 @@ function expect_audit_text_diagnostics(fc::FileContext, policy::PolicyBundle)
     source = fc.parsed.normalized
     diags = Violation[]
     rule = get(policy.rules, "expect-audit", nothing)
-    lvl = rule === nothing ? Level.FORBID : rule.level
+    lvl = rule === nothing ? :forbid : rule.level
     path = fc.parsed.path
 
     seen = Set{Tuple{Int, String}}()
@@ -342,7 +342,7 @@ function expect_audit_diagnostics(fc::FileContext, policy::PolicyBundle)
     source = fc.parsed.normalized
     diags = Violation[]
     rule = get(policy.rules, "expect-audit", nothing)
-    lvl = rule === nothing ? Level.FORBID : rule.level
+    lvl = rule === nothing ? :forbid : rule.level
     path = fc.parsed.path
 
     seen = Set{Tuple{Int, String}}()
@@ -448,7 +448,7 @@ function unused_expect_diagnostics(
         prior::Vector{Violation},
     )
     rule = get(policy.rules, "expect-audit", nothing)
-    lvl = rule === nothing ? Level.FORBID : rule.level
+    lvl = rule === nothing ? :forbid : rule.level
     intent = rule === nothing ? "" : rule.intent
     do_not = rule === nothing ? "" : rule.do_not
     source = fc.parsed.normalized
@@ -463,13 +463,13 @@ function unused_expect_diagnostics(
             diags,
             Violation(
                 "expect-audit",
-                Origin.AGENTRULELINT,
+                :agentrulelint,
                 lvl,
                 path,
                 span,
                 ex.line,
                 "",
-                ExpectStatus.UNFULFILLED,
+                :unfulfilled,
                 false,
                 msg,
                 intent,
@@ -483,7 +483,7 @@ end
 function forbid_rule_suppression_attempt(expects::Vector{ExpectLine}, policy::PolicyBundle, fc::FileContext)
     diags = Violation[]
     rule = get(policy.rules, "expect-audit", nothing)
-    lvl = rule === nothing ? Level.FORBID : rule.level
+    lvl = rule === nothing ? :forbid : rule.level
     source = fc.parsed.normalized
     path = fc.parsed.path
     for ex in expects
@@ -494,13 +494,13 @@ function forbid_rule_suppression_attempt(expects::Vector{ExpectLine}, policy::Po
             diags,
             Violation(
                 "expect-audit",
-                Origin.AGENTRULELINT,
+                :agentrulelint,
                 lvl,
                 path,
                 span,
                 ex.line,
                 "",
-                ExpectStatus.UNFULFILLED,
+                :unfulfilled,
                 false,
                 msg,
                 rule === nothing ? "" : rule.intent,

@@ -3,6 +3,24 @@ SCOPE_RULE = "scope-paths"
 @testset "scope-paths and --allow-paths" begin
     scope_root = dirname(@__DIR__)
 
+    function init_git_repo!(dir)
+        run(setenv(Cmd(["git", "-C", dir, "init", "-q", "-b", "main"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.email", "agentrulelint@test"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.name", "agentrulelint"]); dir = dir))
+        return nothing
+    end
+
+    function git_commit_all!(dir, msg)
+        run(setenv(Cmd(["git", "-C", dir, "add", "-A"]); dir = dir))
+        run(
+            setenv(
+                Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", msg]);
+                dir = dir,
+            ),
+        )
+        return nothing
+    end
+
     function minimal_cfg()
         ver = string(pkgversion(AgentRuleLint))
         return """
@@ -14,7 +32,7 @@ SCOPE_RULE = "scope-paths"
         return filter(
             d ->
             d.rule_id == SCOPE_RULE && !d.suppressed &&
-                d.expect_status != AgentRuleLint.ExpectStatus.FULFILLED && d.level != AgentRuleLint.Level.ALLOW,
+                d.expect_status != :fulfilled && d.level != :allow,
             res.violations,
         )
     end
@@ -134,7 +152,7 @@ SCOPE_RULE = "scope-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             mkpath(joinpath(dir, "src"))
             write(joinpath(dir, "src", "ok.jl"), "1\n")
             git_commit_all!(dir, "base")
@@ -153,7 +171,7 @@ SCOPE_RULE = "scope-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, "secret.txt"), "a\n")
             git_commit_all!(dir, "base")
             write(joinpath(dir, "secret.txt"), "b\n")
@@ -173,7 +191,7 @@ SCOPE_RULE = "scope-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_cfg())
             write(joinpath(dir, ".JETLSConfig.toml"), "1\n")
             git_commit_all!(dir, "base")
             mv(joinpath(dir, ".JETLSConfig.toml"), joinpath(dir, "moved.toml"))

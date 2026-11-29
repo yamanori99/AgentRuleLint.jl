@@ -42,13 +42,13 @@ function push_analysis_incomplete!(
         diags,
         Violation(
             ANALYSIS_INCOMPLETE_RULE,
-            Origin.AGENTRULELINT,
-            Level.FORBID,
+            :agentrulelint,
+            :forbid,
             path,
             sp,
             sp.start_line,
             "",
-            ExpectStatus.NONE,
+            :none,
             false,
             analysis_incomplete_message(path, analyzer),
             intent,
@@ -127,8 +127,8 @@ end
 
 const ANALYSIS_INCOMPLETE_RULE_DEF = RuleDef(
     ANALYSIS_INCOMPLETE_RULE,
-    Origin.AGENTRULELINT,
-    Level.FORBID,
+    :agentrulelint,
+    :forbid,
     "Fail closed when static analysis cannot finish (constant-fold budget).",
     "Pad files with enough folds to exhaust the budget and hide later findings, or suppress the incomplete diagnostic.",
     Dict{Symbol, String}(),

@@ -2,23 +2,15 @@
 
 using AgentRuleLint
 
-const run_git_cmd = AgentRuleLint.run_git_cmd
-
 function main()
-    return AgentRuleLint.git_run_scope() do
-        return _diff_hardening_detector_body()
-    end
-end
-
-function _diff_hardening_detector_body()
     dir = mktempdir()
     return try
-        run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
-        run_git_cmd(dir, "config", "user.email", "mut@test"; cwd = dir)
-        run_git_cmd(dir, "config", "user.name", "mut"; cwd = dir)
+        run(Cmd(["git", "-C", dir, "init", "-q", "-b", "main"]))
+        run(Cmd(["git", "-C", dir, "config", "user.email", "mut@test"]))
+        run(Cmd(["git", "-C", dir, "config", "user.name", "mut"]))
         ver = string(pkgversion(AgentRuleLint))
         write(
-            joinpath(dir, ".AgentRuleLint.jl.toml"),
+            joinpath(dir, ".AgentRuleLintConfig.toml"),
             """
             agentrulelint_version = \"=$(ver)\"
 
@@ -35,12 +27,12 @@ function _diff_hardening_detector_body()
             """,
         )
         write(joinpath(dir, "target.jl"), "x = 1\n")
-        run_git_cmd(dir, "add", "-A"; cwd = dir)
-        run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"; cwd = dir)
+        run(Cmd(["git", "-C", dir, "add", "-A"]))
+        run(Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"]))
         write(joinpath(dir, ".gitattributes"), "*.jl -diff\n")
         write(joinpath(dir, "target.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")
-        run_git_cmd(dir, "add", "-A"; cwd = dir)
-        run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "head"; cwd = dir)
+        run(Cmd(["git", "-C", dir, "add", "-A"]))
+        run(Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "head"]))
         alive = try
             res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
             has_literal = any(d -> d.rule_id == "project/diff-literal", res.violations)

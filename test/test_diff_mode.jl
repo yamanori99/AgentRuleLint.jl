@@ -1,4 +1,22 @@
 @testset "diff mode (--diff)" begin
+    function init_git_repo!(dir)
+        run(setenv(Cmd(["git", "-C", dir, "init", "-q", "-b", "main"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.email", "agentrulelint@test"]); dir = dir))
+        run(setenv(Cmd(["git", "-C", dir, "config", "user.name", "agentrulelint"]); dir = dir))
+        return nothing
+    end
+
+    function git_commit_all!(dir, msg)
+        run(setenv(Cmd(["git", "-C", dir, "add", "-A"]); dir = dir))
+        run(
+            setenv(
+                Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", msg]);
+                dir = dir,
+            ),
+        )
+        return nothing
+    end
+
     function minimal_project_cfg()
         ver = string(pkgversion(AgentRuleLint))
         return """
@@ -18,7 +36,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_project_cfg())
             write(joinpath(dir, "target.jl"), "x = 1\ny = 2\n")
             git_commit_all!(dir, "base")
             write(joinpath(dir, "target.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\ny = 2\n")
@@ -41,7 +59,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_project_cfg())
             write(joinpath(dir, "oldname.jl"), "1\n")
             git_commit_all!(dir, "base")
             mv(joinpath(dir, "oldname.jl"), joinpath(dir, "renamed.jl"))
@@ -68,7 +86,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_project_cfg())
             write(joinpath(dir, "gone.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")
             git_commit_all!(dir, "base")
             rm(joinpath(dir, "gone.jl"))
@@ -86,21 +104,29 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_project_cfg())
             write(joinpath(dir, "merge_me.jl"), "ok = 1\n")
             git_commit_all!(dir, "main base")
-            run_git_cmd(dir, "checkout", "-q", "-b", "side"; cwd = dir)
+            run(setenv(Cmd(["git", "-C", dir, "checkout", "-q", "-b", "side"]); dir = dir))
             write(joinpath(dir, "side_only.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")
             git_commit_all!(dir, "side commit")
-            run_git_cmd(dir, "checkout", "-q", "main"; cwd = dir)
-            run_git_cmd(
-                dir,
-                "-c",
-                "commit.gpgsign=false",
-                "merge",
-                "--no-edit",
-                "side";
-                cwd = dir,
+            run(setenv(Cmd(["git", "-C", dir, "checkout", "-q", "main"]); dir = dir))
+            run(
+                setenv(
+                    Cmd(
+                        [
+                            "git",
+                            "-C",
+                            dir,
+                            "-c",
+                            "commit.gpgsign=false",
+                            "merge",
+                            "--no-edit",
+                            "side",
+                        ]
+                    );
+                    dir = dir,
+                ),
             )
             cd(dir) do
                 scope = AgentRuleLint.build_diff_scope(dir, "HEAD^1")
@@ -116,19 +142,14 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_project_cfg())
             write(joinpath(dir, "quiet.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")
             git_commit_all!(dir, "base")
-            run_git_cmd(
-                dir,
-                "-c",
-                "commit.gpgsign=false",
-                "commit",
-                "--allow-empty",
-                "-q",
-                "-m",
-                "empty";
-                cwd = dir,
+            run(
+                setenv(
+                    Cmd(["git", "-C", dir, "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-q", "-m", "empty"]);
+                    dir = dir,
+                ),
             )
             cd(dir) do
                 res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
@@ -143,7 +164,7 @@
     @testset "fail-closed git errors (exact messages)" begin
         dir = abspath(mktempdir())
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_project_cfg())
             err = try
                 AgentRuleLint.check(dir; diff_base = "HEAD^1")
                 nothing
@@ -186,7 +207,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            write(joinpath(dir, ".AgentRuleLintConfig.toml"), minimal_project_cfg())
             write(joinpath(dir, "t.jl"), "1\n")
             git_commit_all!(dir, "base")
             write(joinpath(dir, "t.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")

@@ -4,40 +4,6 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
-### **[CI-breaking]** Bundled git via Git.jl (>= 2.32); no system git
-
-AgentRuleLint runs **git bundled through Git.jl**, not `git` on `PATH`. Host git config and attributes
-are ignored (same isolation as #154): `GIT_CONFIG_NOSYSTEM`, empty global config, `GIT_OPTIONAL_LOCKS=0`,
-and related env; inherited `GIT_CONFIG_*` / repo-location env is stripped before each git child. Bundled
-git **2.32** or newer is required; if Git.jl cannot provide git, AgentRuleLint fails closed (exit 2).
-Plain `check` on a non-repository directory fails closed with a `GitError` naming the feature (for
-example **manifest-sync**). There is no escape hatch to another git binary. Output headers record the
-git path and version used for the run.
-
-CI that assumed the runner's system git, git older than 2.32, or user `diff.renames` / hooks in git
-config may see different behavior.
-
-### **[CI-breaking]** User-supplied paths normalized; non-matching paths exit 2
-
-Library `paths`, CLI positional paths, `--allow-paths`, and `--config` are normalized at
-the input boundary (`\\` is a path separator on every OS). An explicit lint path or
-`--config` target that matches no file after normalization is a `ConfigError` (exit 2)
-naming the value as given and as normalized; lint no longer returns zero findings silently
-for mistyped paths. `--allow-paths` globs are normalized the same way and are still matched
-only against changed paths in the diff, not against the repository file list.
-
-### **[CI-breaking]** Config file renamed to `.AgentRuleLint.jl.toml`
-
-AgentRuleLint reads only `.AgentRuleLint.jl.toml`. Leaving `.AgentRuleLintConfig.toml`
-in the repository root (alone or beside the new file) is a `ConfigError` (exit 2);
-`--config-from` fails the same way when the revision still has only the old name.
-
-Rename in your repo:
-
-```bash
-git mv .AgentRuleLintConfig.toml .AgentRuleLint.jl.toml
-```
-
 ### **[CI-breaking]** Diff scope uses `git diff --text`; `.gitattributes` and `.gitmodules` protected
 
 `check --diff` passes `--text` on all git diff invocations so changed-line selection does
@@ -95,7 +61,7 @@ on `InternalError`; the CLI prints that backtrace (Phase 3 /
 
 #### `silent-catch` default level is `warn` (was `deny`)
 
-With no `.AgentRuleLint.jl.toml`, `silent-catch` now defaults to **`warn`**.
+With no `.AgentRuleLintConfig.toml`, `silent-catch` now defaults to **`warn`**.
 Restore the previous built-in default with explicit config:
 
 ```toml

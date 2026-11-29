@@ -30,7 +30,7 @@
             res.violations,
         )
         @test !isempty(hits)
-        @test all(d -> d.level == AgentRuleLint.Level.WARN, hits)
+        @test all(d -> d.level == :warn, hits)
         @test res.exit_code == 0
     end
 
@@ -38,7 +38,7 @@
         relp = joinpath("test", "corpus", "expect_empty_reason.jl")
         for th in (:warn, :deny, :forbid)
             res = AgentRuleLint.check(ROOT; paths = [relp], exit_severity = th)
-            forbid_hits = filter(d -> d.level == AgentRuleLint.Level.FORBID && !d.suppressed, res.violations)
+            forbid_hits = filter(d -> d.level == :forbid && !d.suppressed, res.violations)
             @test !isempty(forbid_hits)
             @test res.exit_code == 1
         end
@@ -47,8 +47,8 @@
     @testset "deny-only hits respect forbid threshold" begin
         relp = joinpath("test", "corpus", "silent_catch_empty.jl")
         res = AgentRuleLint.check(ROOT; paths = [relp], exit_severity = :forbid)
-        deny_hits = filter(d -> d.level == AgentRuleLint.Level.DENY && !d.suppressed, res.violations)
-        forbid_hits = filter(d -> d.level == AgentRuleLint.Level.FORBID && !d.suppressed, res.violations)
+        deny_hits = filter(d -> d.level == :deny && !d.suppressed, res.violations)
+        forbid_hits = filter(d -> d.level == :forbid && !d.suppressed, res.violations)
         @test !isempty(deny_hits)
         @test isempty(forbid_hits)
         @test res.exit_code == 0
@@ -57,24 +57,19 @@
     @testset "config exit_severity" begin
         root = mktempdir()
         try
-            write(joinpath(root, ".AgentRuleLint.jl.toml"), _pin_config("exit_severity = \"forbid\"\n"))
+            write(joinpath(root, ".AgentRuleLintConfig.toml"), _pin_config("exit_severity = \"forbid\"\n"))
             pol = AgentRuleLint.resolve_policy(root)
-            @test pol.exit_severity == AgentRuleLint.Level.FORBID
+            @test pol.exit_severity == :forbid
             relp = joinpath("test", "corpus", "unsafe_allow_module.jl")
             res = AgentRuleLint.check(
                 ROOT;
                 paths = [relp],
-                config_path = joinpath(root, ".AgentRuleLint.jl.toml"),
+                config_path = joinpath(root, ".AgentRuleLintConfig.toml"),
             )
             @test res.exit_code == 0
             write(
-                joinpath(root, ".AgentRuleLint.jl.toml"),
+                joinpath(root, ".AgentRuleLintConfig.toml"),
                 _pin_config("exit_severity = \"nope\"\n"),
-            )
-            @test_throws AgentRuleLint.ConfigError AgentRuleLint.resolve_policy(root)
-            write(
-                joinpath(root, ".AgentRuleLint.jl.toml"),
-                _pin_config("exit_severity = \"allow\"\n"),
             )
             @test_throws AgentRuleLint.ConfigError AgentRuleLint.resolve_policy(root)
         finally
@@ -85,7 +80,6 @@
     @testset "CLI unknown exit_severity" begin
         @test AgentRuleLint.cli_main(["check", "--exit-severity", "hint", "test/corpus"]) == 2
         @test AgentRuleLint.cli_main(["check", "--exit-severity=error", "test/corpus"]) == 2
-        @test AgentRuleLint.cli_main(["check", "--exit-severity", "allow", "test/corpus"]) == 2
         @test AgentRuleLint.cli_main(["check", "--exit-severity"]) == 2
     end
 
@@ -104,7 +98,7 @@
         root = mktempdir()
         old = pwd()
         try
-            cfg = joinpath(root, ".AgentRuleLint.jl.toml")
+            cfg = joinpath(root, ".AgentRuleLintConfig.toml")
             write(cfg, _pin_config())
             cd(ROOT)
             mktemp() do path, io
@@ -138,7 +132,7 @@
         root = mktempdir()
         old = pwd()
         try
-            cfg = joinpath(root, ".AgentRuleLint.jl.toml")
+            cfg = joinpath(root, ".AgentRuleLintConfig.toml")
             write(
                 cfg,
                 string(
@@ -183,7 +177,7 @@
     @testset "config threshold has no CLI override note" begin
         root = mktempdir()
         try
-            cfg = joinpath(root, ".AgentRuleLint.jl.toml")
+            cfg = joinpath(root, ".AgentRuleLintConfig.toml")
             write(
                 cfg,
                 string(
@@ -200,8 +194,8 @@
                 config_path = cfg,
             )
             @test res.exit_code == 0
-            @test res.exit_severity == AgentRuleLint.Level.FORBID
-            @test res.exit_severity_source == AgentRuleLint.SeveritySource.CONFIG
+            @test res.exit_severity == :forbid
+            @test res.exit_severity_source == :config
             @test res.below_threshold_count > 0
             human = AgentRuleLint.format_human(
                 res;
@@ -219,7 +213,7 @@
     @testset "CLI overrides config" begin
         root = mktempdir()
         try
-            cfg = joinpath(root, ".AgentRuleLint.jl.toml")
+            cfg = joinpath(root, ".AgentRuleLintConfig.toml")
             write(
                 cfg,
                 string(

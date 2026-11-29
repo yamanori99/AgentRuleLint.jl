@@ -1,25 +1,22 @@
 module AgentRuleLint
 
-using Git
 using JuliaSyntax
 using PrecompileTools
 using StyledStrings
 using TOML
 using SHA: sha1
+
 export CheckResult, RuleSpec, Span, Violation, check
 export ConfigError, GitError, InternalError, ParseError
 
 const AGENTRULELINT_VERSION = pkgversion(@__MODULE__)
 
-include("enums.jl")
 include("types.jl")
 include("fingerprints.jl")
 include("path_glob.jl")
 include("syntax/SyntaxAdapter.jl")
-include("git.jl")
 include("config.jl")
 include("diff.jl")
-include("user_paths.jl")
 include("ratchet.jl")
 include("expect.jl")
 include("rules/common.jl")
@@ -28,7 +25,6 @@ include("rules/builtin_rules.jl")
 include("rules/registry.jl")
 include("exit_severity.jl")
 include("runner.jl")
-include("format/records.jl")
 include("format/json.jl")
 include("format/width.jl")
 include("format/common.jl")
@@ -36,26 +32,14 @@ include("format/human.jl")
 include("format/agent.jl")
 include("format/report.jl")
 
-function _normalize_check_inputs!(kwargs)
-    nt = NamedTuple(kwargs)
-    paths = get(kwargs, :paths, String[])
-    if !isempty(paths)
-        given = String[string(p) for p in paths]
-        nt = merge(nt, (; user_paths_given = given, paths = normalize_path.(given)))
-    end
+function _validate_check_keywords!(kwargs)
     allow_raw = get(kwargs, :allow_paths, nothing)
-    allow_raw === nothing && return nt
+    allow_raw === nothing && return kwargs
     diff_base = get(kwargs, :diff_base, nothing)
-    if allow_raw isa Vector{Regex}
-        validate_allow_paths_kw(allow_raw, diff_base)
-        return nt
-    elseif allow_raw isa AbstractVector
-        strings = String[string(x) for x in allow_raw]
-        regexes = compile_allow_path_globs(strings)
-        validate_allow_paths_kw(regexes, diff_base)
-        return merge(nt, (; allow_paths = regexes))
-    end
-    throw(ConfigError("allow_paths must be a vector of glob strings or compiled Regex values"))
+    allow_paths = _resolve_allow_paths_kw(allow_raw)
+    validate_allow_paths_kw(allow_paths, diff_base)
+    nt = NamedTuple(kwargs)
+    return merge(nt, (; allow_paths = allow_paths))
 end
 
 """
@@ -66,6 +50,7 @@ threads or tasks: each invocation uses its own policy resolution and built-in
 rule registry (no shared mutable linter state).
 """
 function check(root::AbstractString; kwargs...)
+    kwargs = _validate_check_keywords!(kwargs)
     try
         return run_check(root; kwargs...)
     catch err
@@ -79,13 +64,10 @@ function check(root::AbstractString; kwargs...)
 end
 
 function _parse_cli_format(raw::AbstractString)
-    try
-        return parse_enum(OutputFormat.T, raw)
-    catch err
-        err isa ConfigError || rethrow()
-        valid = join(wire_name.(instances(OutputFormat.T)), "|")
-        throw(ArgumentError("unknown --format value '$raw' (expected $valid)"))
-    end
+    sym = Symbol(lowercase(strip(raw)))
+    sym in VALID_OUTPUT_FORMATS ||
+        throw(ArgumentError("unknown --format value '$raw' (expected human|json|agent)"))
+    return sym
 end
 
 function _parse_cli_args(cmd::String, rest::Vector{String})
@@ -200,23 +182,36 @@ function _resolve_emit_format(result::CheckResult, opts)
     if fmt === nothing
         return result.default_format
     end
+    fmt in VALID_OUTPUT_FORMATS ||
+        throw(ArgumentError("unknown --format value '$fmt' (expected human|json|agent)"))
     return fmt
 end
 
-function _emit(result::CheckResult, fmt::OutputFormat.T, opts; root::AbstractString = pwd())
+function _emit(result::CheckResult, fmt::Symbol, opts; root::AbstractString = pwd())
+    fmt in VALID_OUTPUT_FORMATS ||
+        throw(ArgumentError("unknown --format value '$fmt' (expected human|json|agent)"))
     out_path = opts[:output]
     if out_path === nothing
         io = IOContext(stdout, :color => stdout isa Base.TTY)
-        text = fmt === OutputFormat.JSON ? format_json(result) :
-            fmt === OutputFormat.AGENT ? format_agent(result; root = root, io = io) :
+        text = fmt == :json ? format_json(result) :
+            fmt == :agent ? format_agent(result; root = root, io = io) :
             format_human(result; root = root, io = io)
         return print(text)
     end
     plain_io = IOContext(IOBuffer(), :color => false)
-    text = fmt === OutputFormat.JSON ? format_json(result) :
-        fmt === OutputFormat.AGENT ? format_agent(result; root = root, io = plain_io) :
+    text = fmt == :json ? format_json(result) :
+        fmt == :agent ? format_agent(result; root = root, io = plain_io) :
         format_human(result; root = root, io = plain_io)
     return write(out_path, text)
+end
+
+function _resolve_allow_paths_kw(raw)
+    raw === nothing && return nothing
+    raw isa Vector{Regex} && return raw
+    if raw isa AbstractVector
+        return compile_allow_path_globs(String[string(x) for x in raw])
+    end
+    throw(ConfigError("allow_paths must be a vector of glob strings or compiled Regex values"))
 end
 
 function _resolve_diff_kw(opts)
@@ -244,17 +239,6 @@ function _cli_check(positional::Vector{String}, opts)
     fmt = _resolve_emit_format(result, opts)
     _emit(result, fmt, opts; root = root)
     return result.exit_code
-end
-
-function _cli_init(::Vector{String}, ::Dict)
-    root = pwd()
-    reject_legacy_config_file!(root)
-    path = joinpath(root, CONFIG_FILENAME)
-    isfile(path) &&
-        throw(ConfigError("config already exists: $CONFIG_FILENAME"))
-    write(path, render_init_config())
-    println("Wrote $(abspath(path))")
-    return 0
 end
 
 function _cli_explain(positional::Vector{String}, ::Dict)
@@ -301,25 +285,23 @@ function _cli_ratchet(positional::Vector{String}, opts)
         config_from = opts[:config_from],
         diff_base = diff_base,
     )
-    return git_run_scope() do
-        policy = resolve_policy(
-            root;
-            config_path = opts[:config_path],
-            config_from = opts[:config_from],
-        )
-        scope_paths = _ratchet_scope_paths(root, diff_base, paths, policy)
-        merge_scope = diff_base !== nothing || !isempty(paths)
-        ratchet_write!(
-            root,
-            result,
-            contexts;
-            merge_scope = merge_scope,
-            scope_paths = scope_paths,
-            policy = policy,
-        )
-        println("Wrote $(abspath(joinpath(root, ".agentrulelint/ceilings.toml")))")
-        return result.exit_code
-    end
+    policy = resolve_policy(
+        root;
+        config_path = opts[:config_path],
+        config_from = opts[:config_from],
+    )
+    scope_paths = _ratchet_scope_paths(root, diff_base, paths, policy)
+    merge_scope = diff_base !== nothing || !isempty(paths)
+    ratchet_write!(
+        root,
+        result,
+        contexts;
+        merge_scope = merge_scope,
+        scope_paths = scope_paths,
+        policy = policy,
+    )
+    println("Wrote $(abspath(joinpath(root, ".agentrulelint/ceilings.toml")))")
+    return result.exit_code
 end
 
 function _print_cli_help(cmd::String)
@@ -327,14 +309,12 @@ function _print_cli_help(cmd::String)
         println(
             """
             Usage: agentrulelint check [paths...] [options]
-                   agentrulelint init
                    agentrulelint explain <rule-id>
                    agentrulelint ratchet --write [paths...] [options]
                    agentrulelint report <fingerprint>
 
             Commands:
               check    Lint Julia sources (default). Reads ceilings; does not write them.
-              init     Write a starter $CONFIG_FILENAME in the current directory.
               explain  Print rule intent and anchor semantics for <rule-id>.
               ratchet  Update .agentrulelint/ceilings.toml from current violation counts (--write required).
               report   Emit anonymized JSON for a diagnostic fingerprint.
@@ -342,7 +322,7 @@ function _print_cli_help(cmd::String)
             Options (check and ratchet --write):
               --format human|json|agent   Output format (default: config default_format; invalid values exit 2)
               --config <path>             Alternate config file path
-              --config-from <git-ref>     Load $(CONFIG_FILENAME) from a git ref
+              --config-from <git-ref>     Load .AgentRuleLintConfig.toml from a git ref
               --diff [<base-ref>]         Limit to changed files/lines vs base (default: HEAD^1)
               --allow-paths GLOB,...      Trusted allowlist for scope-paths (requires --diff; not from config)
               --output <path>             Write formatted output to <path>
@@ -379,7 +359,7 @@ function cli_main(args::AbstractVector{<:AbstractString})::Int
             return 0
         end
         rest = length(argvec) > 1 ? argvec[2:end] : String[]
-        known_cmds = ("check", "init", "explain", "ratchet", "report")
+        known_cmds = ("check", "explain", "ratchet", "report")
         cmd in known_cmds || throw(ArgumentError("unknown command: $cmd"))
         if "--help" in rest || "-h" in rest
             _print_cli_help(cmd)
@@ -388,9 +368,6 @@ function cli_main(args::AbstractVector{<:AbstractString})::Int
         positional, opts = _parse_cli_args(cmd, rest)
         return if cmd == "check"
             _cli_check(positional, opts)
-        elseif cmd == "init"
-            !isempty(positional) && throw(ArgumentError("init takes no arguments"))
-            _cli_init(positional, opts)
         elseif cmd == "explain"
             _cli_explain(positional, opts)
         elseif cmd == "ratchet"
