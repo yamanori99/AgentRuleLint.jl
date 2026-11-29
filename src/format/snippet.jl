@@ -108,11 +108,10 @@ function _human_fit_window(widths::Vector{Int}, span_lo::Int, span_hi::Int, budg
 end
 
 function _human_build_excerpt(line::AbstractString, lo_cp::Int, hi_cp::Int, left_ellipsis::Bool, right_ellipsis::Bool)
-    i0 = codepoint_col_start_index(line, lo_cp)
-    i1 = codepoint_col_end_index(line, hi_cp)
+    core = slice_line_codepoint_cols(line, lo_cp, hi_cp)
     return string(
         left_ellipsis ? HUMAN_GUTTER_ELLIPSIS : "",
-        line[i0:i1],
+        core,
         right_ellipsis ? HUMAN_GUTTER_ELLIPSIS : "",
     )
 end
