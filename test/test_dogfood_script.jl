@@ -148,12 +148,14 @@
                 diff_arg=""
                 cfg_arg=""
                 out_arg=""
+                approval_by_review=0
                 while (($#)); do
                   case "$1" in
                     --format) fmt="$2"; shift 2 ;;
                     --diff) diff_arg="$2"; shift 2 ;;
                     --config-from) cfg_arg="$2"; shift 2 ;;
                     --output) out_arg="$2"; shift 2 ;;
+                    --approval-by-review) approval_by_review=1; shift ;;
                     *) shift ;;
                   esac
                 done
@@ -183,6 +185,30 @@
                   exit 125
                 }
                 if [[ "${fmt}" == "human" ]]; then
+                  scenario="${STUB_REVIEW_SCENARIO:-}"
+                  if [[ "${scenario}" == "protected_only" ]]; then
+                    if [[ "${approval_by_review}" -eq 1 ]]; then
+                      printf 'Needs human approval (1 findings, excluded from exit):\n'
+                      printf 'Summary: 0 violations across 0 rules — PASSED (exit 0)\n'
+                      exit 0
+                    fi
+                    printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
+                    exit 1
+                  fi
+                  if [[ "${scenario}" == "protected_plus_mustfix" ]]; then
+                    if [[ "${approval_by_review}" -eq 1 ]]; then
+                      printf 'Needs human approval (1 findings, excluded from exit):\n'
+                      printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
+                      exit 1
+                    fi
+                  fi
+                  if [[ "${scenario}" == "analysis_incomplete" ]]; then
+                    if [[ "${approval_by_review}" -eq 1 ]]; then
+                      printf 'analysis-incomplete\n'
+                      printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
+                      exit 1
+                    fi
+                  fi
                   exit_code="${STUB_HUMAN_EXIT:-${STUB_EXIT:-0}}"
                   line="${STUB_HUMAN_LINE:-ok}"
                   if [[ -n "${STUB_HUMAN_STDERR:-}" ]]; then
@@ -290,6 +316,19 @@
         return bindir
     end
 
+    function _bash32_executable()
+        path = "/bin/bash"
+        isfile(path) || return nothing
+        stdout = IOBuffer()
+        proc = run(
+            ignorestatus(pipeline(Cmd([path, "--version"]); stdout)),
+            wait = true,
+        )
+        proc.exitcode == 0 || return nothing
+        ver = String(take!(stdout))
+        return occursin(r"version 3\.[0-2][0-9.]*", ver) ? path : nothing
+    end
+
     function _run_dogfood(
             repo::AbstractString,
             fake_julia_dir::AbstractString;
@@ -299,6 +338,7 @@
             assert_log = nothing,
             formats = "human,json",
             jq_fail_dir = nothing,
+            bash_executable = "bash",
         )
         repo = abspath(String(repo))
         script = joinpath(repo, "scripts", "dogfood.sh")
@@ -310,7 +350,7 @@
         else
             push!(args, formats)
         end
-        argv = String["bash"]
+        argv = String[String(bash_executable)]
         if noclobber
             push!(argv, "-o", "noclobber")
         end
@@ -333,6 +373,8 @@
             "STUB_HUMAN_STDERR" => nothing,
             "STUB_FAIL_INSTANTIATE" => nothing,
             "STUB_EXIT" => nothing,
+            "STUB_REVIEW_SCENARIO" => nothing,
+            "DOGFOOD_APPROVAL_BY_REVIEW" => nothing,
             "DOGFOOD_JULIA" => nothing,
         ]
         for (k, v) in extra_env
@@ -1007,6 +1049,172 @@
             )
             @test proc.exitcode == 2
             @test occursin("dogfood: exit=2", stdout)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    # Linux CI has no bash 3.2; macOS /bin/bash 3.2 reproduces empty-array set -u in dogfood.sh.
+    @testset "bash 3.2 set -u unset DOGFOOD_APPROVAL_BY_REVIEW" begin
+        bash32 = _bash32_executable()
+        if bash32 !== nothing
+            repo = _two_commit_repo()
+            bindir = _install_fake_julia_bin()
+            out = mktempdir()
+            try
+                proc, _stdout, _stderr, _out, _wt, _meta = _run_dogfood(
+                    repo,
+                    bindir;
+                    output_dir = out,
+                    bash_executable = bash32,
+                )
+                @test proc.exitcode == 0
+            finally
+                rm(repo; force = true, recursive = true)
+                rm(bindir; force = true, recursive = true)
+            end
+        end
+    end
+
+    @testset "DOGFOOD_APPROVAL_BY_REVIEW unset passes no approval flag" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        assert_log = joinpath(out, "assert.log")
+        try
+            proc, _stdout, _stderr, _out, _wt, meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                assert_log,
+            )
+            @test proc.exitcode == 0
+            @test meta !== nothing
+            @test meta["approval_by_review"] == false
+            log = read(assert_log, String)
+            @test !occursin("--approval-by-review", log)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "DOGFOOD_APPROVAL_BY_REVIEW 1 passes flag to every check" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        assert_log = joinpath(out, "assert.log")
+        try
+            proc, _stdout, _stderr, _out, _wt, meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                formats = "human,json,agent",
+                assert_log,
+                extra_env = ["DOGFOOD_APPROVAL_BY_REVIEW" => "1"],
+            )
+            @test proc.exitcode == 0
+            log = read(assert_log, String)
+            @test count("--approval-by-review", log) >= 3
+            @test meta !== nothing
+            @test meta["approval_by_review"] == true
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "DOGFOOD_APPROVAL_BY_REVIEW 1 protected-only exits 0 and review section" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            proc, _stdout, _stderr, _out, _wt, meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                extra_env = [
+                    "DOGFOOD_APPROVAL_BY_REVIEW" => "1",
+                    "STUB_REVIEW_SCENARIO" => "protected_only",
+                ],
+            )
+            @test proc.exitcode == 0
+            @test meta !== nothing
+            @test meta["human_exit_code"] == 0
+            human = read(joinpath(out, "human.log"), String)
+            @test occursin("Needs human approval", human)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "DOGFOOD_APPROVAL_BY_REVIEW 1 with must-fix still exits 1" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            proc, _stdout, _stderr, _out, _wt, meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                extra_env = [
+                    "DOGFOOD_APPROVAL_BY_REVIEW" => "1",
+                    "STUB_REVIEW_SCENARIO" => "protected_plus_mustfix",
+                ],
+            )
+            @test proc.exitcode == 1
+            @test meta !== nothing
+            @test meta["human_exit_code"] == 1
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "DOGFOOD_APPROVAL_BY_REVIEW 1 analysis-incomplete still fails" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        try
+            proc, _stdout, _stderr, _out, _wt, meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                extra_env = [
+                    "DOGFOOD_APPROVAL_BY_REVIEW" => "1",
+                    "STUB_REVIEW_SCENARIO" => "analysis_incomplete",
+                ],
+            )
+            @test proc.exitcode == 1
+            @test meta !== nothing
+            @test meta["human_exit_code"] == 1
+            human = read(joinpath(out, "human.log"), String)
+            @test occursin("analysis-incomplete", human)
+        finally
+            rm(repo; force = true, recursive = true)
+            rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    @testset "invalid DOGFOOD_APPROVAL_BY_REVIEW exits 2 before checks" begin
+        repo = _two_commit_repo()
+        bindir = _install_fake_julia_bin()
+        out = mktempdir()
+        assert_log = joinpath(out, "assert.log")
+        try
+            proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
+                repo,
+                bindir;
+                output_dir = out,
+                assert_log,
+                extra_env = ["DOGFOOD_APPROVAL_BY_REVIEW" => "true"],
+            )
+            @test proc.exitcode == 2
+            @test occursin("DOGFOOD_APPROVAL_BY_REVIEW", stderr)
+            log = read(assert_log, String)
+            @test !occursin("AgentRuleLint check", log)
         finally
             rm(repo; force = true, recursive = true)
             rm(bindir; force = true, recursive = true)
