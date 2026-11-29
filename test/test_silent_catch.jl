@@ -42,6 +42,7 @@
                 "silent_catch_isa_call_or_rethrow.jl",
                 "silent_catch_if_else_rethrow.jl",
                 "silent_catch_interrupt_then_throw.jl",
+                "silent_catch_var_rethrow_ok.jl",
             )
             @test !silent_hits(f; suppressed = false)
         end
@@ -99,7 +100,7 @@
         body = site.catch_body
         body !== nothing || error("expected catch body")
         stmt, sp = only(AgentRuleLint._block_statements(body, site.catch_body_pos))
-        @test AgentRuleLint._macrocall_name(stmt, sp, src) == "info"
+        @test AgentRuleLint._macrocall_name(stmt, src, sp) == "info"
         @test !AgentRuleLint._macro_is_warn(stmt, sp, src)
         @test silent_hits("silent_catch_info_not_warn.jl"; suppressed = false)
     end

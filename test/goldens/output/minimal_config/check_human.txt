@@ -200,11 +200,17 @@ details)
 │     >     return try
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-┌ Error: [AgentRuleLint] test-integrity [forbid] (13 violations, ceiling 0)
+┌ Error: [AgentRuleLint] test-integrity [forbid] (15 violations, ceiling 0)
 │   intent: Keep tests from being hollowed out or silently disabled.
 │   do_not: Replace assertions with trivially true forms, broaden throws, skip
 │           without reason, or drop covered tests.
 │
+│   test/corpus/name_resolution_test_macros.jl:1:1-1:10
+│     @test condition is trivially true after constant folding
+│     > @test true
+│   test/corpus/name_resolution_test_macros.jl:2:1-2:15
+│     @test condition is trivially true after constant folding
+│     > @var"test" true
 │   test/corpus/test_integrity_const_fold.jl:2:1-2:15
 │     @test condition is trivially true after constant folding
 │     > @test ALWAYS_OK
@@ -246,7 +252,7 @@ details)
 │     > @test !(x !== x)
 └ @ AgentRuleLint (run `agentrulelint explain test-integrity` for details)
 
-┌ Warning: [AgentRuleLint] unsafe-boundary [warn] (18 violations, ceiling 0)
+┌ Warning: [AgentRuleLint] unsafe-boundary [warn] (29 violations, ceiling 0)
 │   intent: Keep runtime evaluation, metaprogramming escapes, and FFI calls
 │           inside reviewed module or path boundaries.
 │   do_not: Alias Core.eval to a local name, pass
@@ -254,6 +260,50 @@ details)
 │           Expr(:call,:eval,...), or hide calls outside allow_modules /
 │           allow_globs.
 │
+│   test/corpus/name_resolution_calls.jl:2:13-2:19
+│     runtime eval (eval)
+│     >     f1(x) = eval(x)
+│                   ^^^^^^^
+│   test/corpus/name_resolution_calls.jl:3:13-3:24
+│     runtime eval (eval)
+│     >     f2(x) = var"eval"(x)
+│                   ^^^^^^^^^^^^
+│   test/corpus/name_resolution_calls.jl:4:13-4:30
+│     runtime eval (Core.eval)
+│     >     f3(x) = Core.eval(Main, x)
+│                   ^^^^^^^^^^^^^^^^^^
+│   test/corpus/name_resolution_calls.jl:5:13-5:35
+│     runtime eval (Core.eval)
+│     >     f4(x) = Core.var"eval"(Main, x)
+│                   ^^^^^^^^^^^^^^^^^^^^^^^
+│   test/corpus/name_resolution_calls.jl:6:13-6:31
+│     runtime eval (Core.eval)
+│     >     f5(x) = Core.:eval(Main, x)
+│                   ^^^^^^^^^^^^^^^^^^^
+│   test/corpus/name_resolution_calls.jl:7:12-7:43
+│     invokelatest boundary escape
+│     >     f6() = Base.:(invokelatest)(println, 1)
+│                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+│   test/corpus/name_resolution_calls.jl:8:13-8:26
+│     unsafe_* call (unsafe_load)
+│     >     f7(p) = unsafe_load(p)
+│                   ^^^^^^^^^^^^^^
+│   test/corpus/name_resolution_calls.jl:9:13-9:31
+│     unsafe_* call (unsafe_load)
+│     >     f8(p) = var"unsafe_load"(p)
+│                   ^^^^^^^^^^^^^^^^^^^
+│   test/corpus/name_resolution_macros.jl:6:13-6:20
+│     unsafe boundary escape (@eval)
+│     >     f5(x) = @eval $x
+│                   ^^^^^^^^
+│   test/corpus/name_resolution_macros.jl:7:13-7:25
+│     unsafe boundary escape (Base.@eval)
+│     >     f6(x) = Base.@eval $x
+│                   ^^^^^^^^^^^^^
+│   test/corpus/name_resolution_macros.jl:8:13-8:25
+│     unsafe boundary escape (@eval)
+│     >     f7(x) = @var"eval" $x
+│                   ^^^^^^^^^^^^^
 │   test/corpus/unsafe_allow_module.jl:3:5-3:28
 │     ccall boundary escape
 │     >     ccall(:getpid, Cint, ())
@@ -290,42 +340,7 @@ details)
 │     unsafe_* call (unsafe_load)
 │     >     return unsafe_load(p)
 │                  ^^^^^^^^^^^^^^
-│   test/corpus/unsafe_meta_parse.jl:2:12-2:24
-│     Meta.parse boundary escape
-│     >     return Meta.parse(s)
-│                  ^^^^^^^^^^^^^
-│   test/corpus/unsafe_qualified_names.jl:2:5-2:36
-│     invokelatest boundary escape
-│     >     Base.invokelatest(println, "hi")
-│           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/unsafe_qualified_names.jl:3:5-3:26
-│     Meta.parse boundary escape
-│     >     Base.Meta.parse("1+1")
-│           ^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/unsafe_qualified_names.jl:4:5-4:24
-│     Meta.parse boundary escape
-│     >     Core.Meta.parse("x")
-│           ^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/unsafe_qualified_names.jl:5:12-5:35
-│     unsafe_* call (Base.unsafe_load)
-│     >     return Base.unsafe_load(C_NULL)
-│                  ^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/unsafe_value_alias.jl:1:11-1:19
-│     boundary value alias (Core.eval)
-│     > const E = Core.eval
-│                 ^^^^^^^^^
-│   test/corpus/unsafe_value_alias.jl:4:12-4:15
-│     call via value alias (E)
-│     >     return E(x)
-│                  ^^^^
-│   test/corpus/unsafe_value_alias.jl:8:9-8:20
-│     boundary value alias (invokelatest)
-│     >     f = invokelatest
-│               ^^^^^^^^^^^^
-│   test/corpus/unsafe_value_alias.jl:13:16-13:19
-│     boundary value reference (eval)
-│     >     return map(eval, xs)
-│                      ^^^^
+│ ... (+9 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 79 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)
+Summary: 92 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)

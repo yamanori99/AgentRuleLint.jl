@@ -4,6 +4,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### **[CI-breaking]** Syntax name resolution for qualified macros, `var"…"`, and quoted properties ([#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125) Part B items 1–4)
+
+Rules that match macro and call names now resolve qualified `Base.@…` forms, `var"…"` callees,
+`Core.:sym` property calls, and `@var"…"` macros from the JuliaSyntax tree instead of source
+slices. Projects using these spellings to evade `unsafe-boundary`, `test-integrity`, or
+`silent-catch` will see new findings. Unresolved name shapes fail closed with `InternalError`.
+
 ### Opt-in preset `agent-instructions` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
 
 Enable with `presets = ["agent-instructions"]` to extend `protected-paths` with agent

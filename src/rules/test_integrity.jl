@@ -177,22 +177,8 @@ function _push_test_integrity!(
     return nothing
 end
 
-function _macro_name_text(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KMacroName || return ""
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_kind(c) == KIdentifier || continue
-        return _node_text_trim(c, src, cp)
-    end
-    return ""
-end
-
 function _ti_macrocall_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KMacrocall || return ""
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_kind(c) == KMacroName || continue
-        return _macro_name_text(c, src, cp)
-    end
-    return ""
+    return syntax_macrocall_name_bare(node, src, pos)
 end
 
 function _macrocall_args(node::SyntaxTree, pos::Int)

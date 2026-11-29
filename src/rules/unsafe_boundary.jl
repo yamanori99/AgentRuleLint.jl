@@ -54,7 +54,7 @@ end
 
 function _value_ref_name(node::SyntaxTree, src::AbstractString, pos::Int)
     if syntax_kind(node) == KDot
-        return _dot_callee_name(node, src, pos)
+        return syntax_dot_callee_name(node, src, pos)
     elseif syntax_kind(node) == KIdentifier
         return _identifier_name(node, src, pos)
     end
@@ -88,73 +88,6 @@ function _walk_kids(node::SyntaxTree, pos::Int)
     return _child_positions(node, pos)[1]
 end
 
-function _macro_ref_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KMacroName || return ""
-    parts = String[]
-    for (c, p) in _walk_kids(node, pos)
-        syntax_is_leaf(c) && push!(parts, _identifier_name(c, src, p))
-    end
-    if !isempty(parts)
-        return all(p -> p == "@", parts) ? "@" : (parts[1] == "@" ? "@" * join(parts[2:end]) : join(parts, ""))
-    end
-    for (c, p) in _walk_kids(node, pos)
-        if syntax_kind(c) == KDot
-            ids = String[]
-            for (cc, cpp) in _walk_kids(c, p)
-                syntax_is_leaf(cc) && push!(ids, _identifier_name(cc, src, cpp))
-            end
-            return join(ids, ".")
-        end
-    end
-    return ""
-end
-
-function _macrocall_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KMacrocall || return ""
-    mname = ""
-    for (c, p) in _walk_kids(node, pos)
-        if syntax_kind(c) == KDot
-            parts = String[]
-            macro_leaf = ""
-            for (cc, cpp) in _walk_kids(c, p)
-                if syntax_kind(cc) == KMacroName
-                    macro_leaf = _macro_ref_name(cc, src, cpp)
-                elseif syntax_is_leaf(cc)
-                    push!(parts, _identifier_name(cc, src, cpp))
-                end
-            end
-            !isempty(macro_leaf) && return join(parts, ".") * ".@" * macro_leaf
-        elseif syntax_kind(c) == KMacroName
-            mname = _macro_ref_name(c, src, p)
-        end
-    end
-    mname == "" && return ""
-    startswith(mname, "@") && return mname
-    return "@" * mname
-end
-
-function _dot_callee_parts(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KDot || return String[]
-    parts = String[]
-    for (cc, cpp) in _walk_kids(node, pos)
-        if syntax_kind(cc) == KDot
-            append!(parts, _dot_callee_parts(cc, src, cpp))
-        elseif syntax_kind(cc) == KIdentifier
-            push!(parts, _identifier_name(cc, src, cpp))
-        end
-    end
-    return parts
-end
-
-function _dot_callee_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KDot || return ""
-    parts = _dot_callee_parts(node, src, pos)
-    isempty(parts) && return ""
-    txt = join(parts, ".")
-    occursin("...", txt) && length(parts) >= 2 && return parts[1] * "." * parts[end]
-    return txt
-end
-
 function _call_expr_parts(node::SyntaxTree, src::AbstractString, pos::Int)
     syntax_kind(node) == KCall || return ("", SyntaxTree[], Int[])
     syntax_is_infix_op_call(node) && return ("", SyntaxTree[], Int[])
@@ -164,11 +97,13 @@ function _call_expr_parts(node::SyntaxTree, src::AbstractString, pos::Int)
     for (c, p) in _walk_kids(node, pos)
         syntax_is_trivia(c) && continue
         if isempty(fname)
-            if syntax_kind(c) == KDot
-                fname = _dot_callee_name(c, src, p)
+            if syntax_kind(c) == KDot || kind(c) == KVar
+                fname = syntax_expr_callee_leaf(c, src, p)
                 isempty(fname) && return ("", SyntaxTree[], Int[])
             elseif syntax_is_leaf(c) || syntax_kind(c) == KMacro
                 fname = _identifier_name(c, src, p)
+            elseif kind(c) == KIdentifier
+                fname = syntax_expr_callee_leaf(c, src, p)
             else
                 return ("", SyntaxTree[], Int[])
             end
@@ -234,7 +169,7 @@ end
 function _top_level_literal_at_eval(node::SyntaxTree, src::AbstractString, pos::Int, at_toplevel::Bool)
     at_toplevel || return false
     syntax_kind(node) != KMacrocall && return false
-    mname = _macrocall_name(node, src, pos)
+    mname = syntax_macrocall_name(node, src, pos)
     _matches_qualified_macro(mname, "eval") || return false
     args = SyntaxTree[]
     argpos = Int[]
@@ -406,7 +341,7 @@ function _walk_unsafe_boundary!(node::SyntaxTree, pos::Int, ctx::UnsafeBoundaryW
     end
 
     if syntax_kind(node) == KMacrocall
-        mname = _macrocall_name(node, ctx.source, pos)
+        mname = syntax_macrocall_name(node, ctx.source, pos)
         macro_label = _unsafe_macro_label(mname, ctx.macro_suffixes)
         if !isempty(macro_label)
             if _matches_qualified_macro(mname, "eval") &&
@@ -572,8 +507,12 @@ the `@eval`, `ccall`, `@ccall`, qualified `Base.Meta.parse` / `Core.Meta.parse`,
 const _UNSAFE_BOUNDARY_EXPLAIN_INTENT_DETAIL = """
 keep runtime `eval`, parsing, FFI, and unsafe intrinsics inside configured
 `allow_modules` or `allow_globs`. Top-level `@eval` of static literal / quote sequences only
-is excluded (no runtime interpolation or bare identifiers). Remaining gaps: `Expr` escapes
-and renames that do not match the tracked value-alias pattern.
+is excluded (no runtime interpolation or bare identifiers). Qualified `Base.@eval`,
+`var"…"` callees, `Core.:eval`, and `@var"…"` macro spellings are resolved from the syntax tree.
+Remaining gaps: items 5–7 in [#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125)
+(string-literal escapes, additional shell-safety spellings, folded interpolation in
+`forbid_literals`), plus `Expr` escapes and renames that do not match the tracked value-alias
+pattern.
 """
 
 const _UNSAFE_BOUNDARY_EXPLAIN_CONFIG = """
