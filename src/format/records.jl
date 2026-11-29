@@ -129,6 +129,7 @@ SpanRecord(s::Span) = SpanRecord(s.end_col, s.end_line, s.start_col, s.start_lin
 """One JSONL `diagnostic` object (field order matches sorted JSON key order)."""
 struct DiagnosticRecord
     anchor_line::Int
+    disposition::Union{Nothing, FindingDisposition.T}
     expect_status::ExpectStatus.T
     fingerprint::String
     level::Level.T
@@ -141,9 +142,11 @@ struct DiagnosticRecord
     type::String
 end
 
-function DiagnosticRecord(d::Violation)::DiagnosticRecord
+function DiagnosticRecord(d::Violation; approval_by_review::Bool = false)::DiagnosticRecord
+    disp = approval_by_review ? d.disposition : nothing
     return DiagnosticRecord(
         d.anchor_line,
+        disp,
         d.expect_status,
         d.fingerprint,
         d.level,
@@ -171,3 +174,23 @@ StructUtils.lower(::JSONStyle, x::Level.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::ExpectStatus.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::SeveritySource.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::SyntaxVersionSource.T) = wire_name(x)
+StructUtils.lower(::JSONStyle, x::FindingDisposition.T) = wire_name(x)
+
+function StructUtils.lower(::JSONStyle, r::DiagnosticRecord)
+    keys = (
+        :anchor_line,
+        :expect_status,
+        :fingerprint,
+        :level,
+        :message,
+        :origin,
+        :path,
+        :rule_id,
+        :span,
+        :suppressed,
+        :type,
+    )
+    nt = NamedTuple{keys}(Tuple(getfield(r, k) for k in keys))
+    r.disposition === nothing && return nt
+    return merge(nt, (disposition = wire_name(r.disposition),))
+end

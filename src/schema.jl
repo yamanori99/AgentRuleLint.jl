@@ -125,8 +125,6 @@ function output_schema()
     ver = string(AGENTRULELINT_VERSION)
     header = _record_object_schema(HeaderRecord)
     diagnostic = _record_object_schema(DiagnosticRecord)
-    disp_props = diagnostic["properties"]
-    disp_props["disposition"] = _schema_enum(FindingDisposition.T)
     summary = _record_object_schema(SummaryRecord)
     return Dict{String, Any}(
         "\$schema" => JSON_SCHEMA_DRAFT,

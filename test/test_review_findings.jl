@@ -75,14 +75,14 @@
             init_git_repo!(dir)
             cfg = protected_cfg() * """
 
-            [[project_rules]]
-            id = "lit"
-            level = "deny"
-            paths = ["**"]
-            forbid_literals = ["BADTOKEN"]
-            intent = ""
-            do_not = ""
-            """
+                [[project_rules]]
+                id = "lit"
+                level = "deny"
+                paths = ["**"]
+                forbid_literals = ["BADTOKEN"]
+                intent = ""
+                do_not = ""
+                """
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
             mkpath(joinpath(dir, "docs"))
             write(joinpath(dir, "docs", "owned.txt"), "v1\n")
