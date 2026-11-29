@@ -25,6 +25,12 @@ A comma-separated `--allow-paths` value with an empty item (doubled comma, leadi
 trailing comma, or only spaces between commas) is `ConfigError` (exit 2) naming the
 1-based position. Empty items were previously dropped silently.
 
+### **[CI-breaking]** unknown `[rules.<id>]` is `ConfigError`
+
+Each `[rules.<id>]` (including nested `[rules]` keys) must name a built-in or preset
+rule table id from `RULE_DEFS_BY_ID`. Unknown or misspelled ids fail closed (exit 2),
+with an optional `did you mean "<id>"?` hint when within edit distance 2.
+
 ### **[CI-breaking]** `agentrulelint_version` pin is `"MAJOR.MINOR"`
 
 The config pin must be `"MAJOR.MINOR"` (for example `"0.1"`), meaning any patch release
