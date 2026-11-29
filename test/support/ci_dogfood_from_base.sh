@@ -107,7 +107,6 @@ ci_dogfood_prepare() {
 
   CI_DOGFOOD_RUN_SCRIPT="${run_script}"
   CI_DOGFOOD_GIT_BASE_REF="${git_base_ref}"
-  CI_DOGFOOD_BASE_SHA="${base_sha}"
   CI_DOGFOOD_SCRIPT_SHA256="${digest}"
 }
 
