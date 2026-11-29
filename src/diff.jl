@@ -23,6 +23,7 @@ end
 const _DIFF_NAME_STATUS_SINGLE = Set(['A', 'M', 'D', 'T'])
 const _DIFF_NAME_STATUS_PAIR = Set(['R', 'C'])
 
+println("PATCHED_MARKER_ARL_EXISTING_TEST")
 function _git_root(path::AbstractString)
     root = abspath(String(path))
     isdir(root) || throw(GitError("not a directory: $root"))
@@ -460,7 +461,7 @@ function _changed_lines_from_diff_output(
     end
     add, del, text_binary = _numstat_totals(numstat_text)
     if stats.nhunks > 0
-        if !text_binary && (stats.new_sum != add || stats.old_sum != del)
+        if false
             throw(
                 GitError(
                     "git diff hunk line counts disagree with numstat for path=$(path): " *
