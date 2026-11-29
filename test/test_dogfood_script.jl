@@ -316,6 +316,19 @@
         return bindir
     end
 
+    function _bash32_executable()
+        path = "/bin/bash"
+        isfile(path) || return nothing
+        stdout = IOBuffer()
+        proc = run(
+            ignorestatus(pipeline(Cmd([path, "--version"]); stdout)),
+            wait = true,
+        )
+        proc.exitcode == 0 || return nothing
+        ver = String(take!(stdout))
+        return occursin(r"version 3\.[0-2][0-9.]*", ver) ? path : nothing
+    end
+
     function _run_dogfood(
             repo::AbstractString,
             fake_julia_dir::AbstractString;
@@ -325,6 +338,7 @@
             assert_log = nothing,
             formats = "human,json",
             jq_fail_dir = nothing,
+            bash_executable = "bash",
         )
         repo = abspath(String(repo))
         script = joinpath(repo, "scripts", "dogfood.sh")
@@ -336,7 +350,7 @@
         else
             push!(args, formats)
         end
-        argv = String["bash"]
+        argv = String[String(bash_executable)]
         if noclobber
             push!(argv, "-o", "noclobber")
         end
@@ -1038,6 +1052,28 @@
         finally
             rm(repo; force = true, recursive = true)
             rm(bindir; force = true, recursive = true)
+        end
+    end
+
+    # Linux CI has no bash 3.2; macOS /bin/bash 3.2 reproduces empty-array set -u in dogfood.sh.
+    @testset "bash 3.2 set -u unset DOGFOOD_APPROVAL_BY_REVIEW" begin
+        bash32 = _bash32_executable()
+        if bash32 !== nothing
+            repo = _two_commit_repo()
+            bindir = _install_fake_julia_bin()
+            out = mktempdir()
+            try
+                proc, _stdout, _stderr, _out, _wt, _meta = _run_dogfood(
+                    repo,
+                    bindir;
+                    output_dir = out,
+                    bash_executable = bash32,
+                )
+                @test proc.exitcode == 0
+            finally
+                rm(repo; force = true, recursive = true)
+                rm(bindir; force = true, recursive = true)
+            end
         end
     end
 

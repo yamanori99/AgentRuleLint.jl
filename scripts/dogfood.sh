@@ -243,7 +243,7 @@ run_check() {
     JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" -m AgentRuleLint check \
       --diff "${base_sha}" \
       --config-from "${BASE_REF}" \
-      "${CHECK_APPROVAL_ARGS[@]}" \
+      ${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"} \
       --format json \
       --output "${OUTPUT_DIR}/dogfood.jsonl" 2> "${OUTPUT_DIR}/json.stderr"
     return $?
@@ -252,14 +252,14 @@ run_check() {
     JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" -m AgentRuleLint check \
       --diff "${base_sha}" \
       --config-from "${BASE_REF}" \
-      "${CHECK_APPROVAL_ARGS[@]}" \
+      ${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"} \
       --format human > "${OUTPUT_DIR}/human.log" 2>&1
     return $?
   fi
   JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" -m AgentRuleLint check \
     --diff "${base_sha}" \
     --config-from "${BASE_REF}" \
-    "${CHECK_APPROVAL_ARGS[@]}" \
+    ${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"} \
     --format "${fmt}" > "${OUTPUT_DIR}/${fmt}.log" 2>&1
   return $?
 }
