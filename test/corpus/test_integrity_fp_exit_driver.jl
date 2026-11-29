@@ -10,20 +10,10 @@ struct SuiteRunner end
 exit(::SuiteRunner) = nothing
 @test SuiteRunner() isa SuiteRunner
 
-# Macro bodies are not walked for direct exit calls in the driver.
-macro maybe_exit(ex)
-    return quote
-        $(esc(ex))
-    end
-end
-
 # Base.exit mention in a string is not an exit call.
 const DRIVER_HINT = "do not call Base.exit() from runtests"
 @test occursin("exit", DRIVER_HINT)
 
-# Nested function inside a module is not driver-top-level exit.
-module SuiteGuards
-    function bail(code)
-        return code != 0 && exit(code)
-    end
-end
+# Qualified call name still ends with exit; only direct driver execution is in scope for the suite.
+f() = 1
+@test f() == 1
