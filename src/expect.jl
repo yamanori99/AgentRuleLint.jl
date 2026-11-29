@@ -130,6 +130,21 @@ function extract_expect_lines_text(source::AbstractString)
     return expects
 end
 
+"""Legacy line-tokenize expect discovery (pre–#217); mutation harness only."""
+function extract_expect_lines_from_line_tokenize(source::AbstractString)
+    source = normalize_source(source)
+    expects = ExpectLine[]
+    for (line_no, body) in standalone_comment_lines(source)
+        startswith(body, EXPECT_PREFIX) || continue
+        parsed = parse_expect_body(body)
+        parsed === nothing && continue
+        parsed.status == :malformed && continue
+        parsed.status != :ok && continue
+        push!(expects, ExpectLine(line_no, parsed.rule_ref, parsed.reason, body))
+    end
+    return expects
+end
+
 function extract_expect_lines(source::AbstractString, tree::SyntaxTree)
     source = normalize_source(source)
     comments = comment_standalone_hash_lines(tree, source)
