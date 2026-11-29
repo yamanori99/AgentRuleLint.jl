@@ -14,6 +14,10 @@ const EXPECT_AUDIT_EXAMPLE = """
 
 const EXPECT_AUDIT_SYNTAX = """
 Syntax: `# agentrulelint-expect: <rule-id> reason="..."` (ASCII, standalone line only; non-empty reason).
+Markers are discovered from JuliaSyntax comment trivia (`Comment` tokens) in parsed `.jl` files.
+String, character, command, and docstring literal contents never count. When a `.jl` file does
+not parse, expect-audit falls back to the conservative line-based text scan (same as non-Julia
+sources) so markers cannot hide behind a syntax error.
 """
 
 const EXPECT_AUDIT_SUPPRESSION = """

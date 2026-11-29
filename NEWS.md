@@ -21,6 +21,13 @@ and excludes them from the exit code. Without the flag, output and exit behaviou
 are unchanged. JSON adds optional `disposition` on diagnostics when the flag is
 set (compatible schema bump). See `docs/review-findings.md`.
 
+### expect-audit: comment-only marker scan ([#217](https://github.com/yamanori99/AgentRuleLint.jl/issues/217))
+
+`expect-audit` no longer treats `agentrulelint-expect` markers inside string, command, or
+character literals as real expects. Parsed Julia sources use JuliaSyntax `Comment` trivia only;
+unparseable `.jl` files keep the conservative text scan. Findings may disappear only where they
+were false positives (not CI-breaking).
+
 ### Dogfood `DOGFOOD_APPROVAL_BY_REVIEW` ([#70](https://github.com/yamanori99/AgentRuleLint.jl/issues/70) step 2)
 
 `scripts/dogfood.sh` honours `DOGFOOD_APPROVAL_BY_REVIEW=1` by passing
