@@ -11,6 +11,16 @@
         return filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
     end
 
+    function ti_skip_reason_hits(rel)
+        prev = AgentRuleLint._TI_SKIP_REASON_SYNTAX[]
+        try
+            AgentRuleLint._TI_SKIP_REASON_SYNTAX[] = true
+            return ti_hits(rel)
+        finally
+            AgentRuleLint._TI_SKIP_REASON_SYNTAX[] = prev
+        end
+    end
+
     rel(p) = joinpath("test", "corpus", p)
 
     @testset "syntax mode detectors" begin
@@ -966,6 +976,24 @@
         finally
             rm(dir, recursive = true, force = true)
         end
+    end
+
+    @testset "syntax: skip/broken reasons (opt-in)" begin
+        @test AgentRuleLint._TI_SKIP_REASON_SYNTAX[] == false
+        @test isempty(ti_skip_reason_hits(rel("test_integrity_valid.jl")))
+
+        hits = ti_skip_reason_hits(rel("test_integrity_skip_reason_hits.jl"))
+        @test any(d -> occursin("@test_skip requires", d.message), hits)
+        @test any(d -> occursin("@test_broken requires", d.message), hits)
+        @test any(d -> occursin("@test with skip=", d.message), hits)
+        @test any(d -> occursin("@test with broken=", d.message), hits)
+        @test any(d -> occursin("context= keyword", d.message), hits)
+
+        @test any(d -> d.span.start_line == 4 && occursin("@test_skip requires", d.message), hits)
+        @test any(d -> d.span.start_line == 8 && occursin("@test_broken", d.message), hits)
+
+        fp = ti_skip_reason_hits(rel("test_integrity_fp_skip_reason.jl"))
+        @test isempty(fp)
     end
 
 end

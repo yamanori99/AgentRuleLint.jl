@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### test-integrity: opt-in syntax for skip/broken reasons (#35 step 1)
+
+When `_TI_SKIP_REASON_SYNTAX` is enabled, `test-integrity` requires machine-checkable
+reasons on `@test_skip`, `@test_broken`, and keyword `skip=` / `broken=` `@test` forms.
+See `docs/test-integrity-skip-reasons.md`. Default-off until a later ratchet; diff
+skip/broken counts are unchanged. Out of scope: open-issue checks and removed-assertion
+commit trailers.
+
 ### JSON header: `syntax_version` and correct `parser` identity
 
 `check --format=json` and `agentrulelint report` header records include `syntax_version`

@@ -105,6 +105,174 @@ function _macrocall_args(node::SyntaxTree, pos::Int)
     return args, argpos
 end
 
+# Step 1 (#35): syntax checks for machine-checkable skip/broken reasons (opt-in).
+const _TI_SKIP_REASON_SYNTAX = Ref(false)
+
+function _ti_eol_comment_text(source::AbstractString, line_no::Int)
+    line_no < 1 && return ""
+    _, line_text, _ = line_byte_span(source, line_no)
+    idx = findfirst('#', line_text)
+    idx === nothing && return ""
+    cut = idx isa AbstractRange ? first(idx) : idx
+    return strip(line_text[(cut + 1):end])
+end
+
+function _ti_comment_text_on_or_above(source::AbstractString, line_no::Int)
+    parts = String[]
+    if line_no >= 2
+        txt = _ti_eol_comment_text(source, line_no - 1)
+        !isempty(txt) && push!(parts, txt)
+    end
+    txt = _ti_eol_comment_text(source, line_no)
+    !isempty(txt) && push!(parts, txt)
+    if line_no >= 2
+        upper = get(standalone_comment_lines(source), line_no - 1, "")
+        !isempty(upper) && push!(parts, upper)
+    end
+    return isempty(parts) ? "" : join(parts, "\n")
+end
+
+function _ti_comment_has_issue_ref(text::AbstractString)
+    isempty(text) && return false
+    occursin(r"#\d+", text) && return true
+    occursin(r"https?://github\.com/[^/\s]+/[^/\s]+/issues/\d+", text) && return true
+    return false
+end
+
+function _ti_adjacent_issue_comment(source::AbstractString, line_no::Int)
+    return _ti_comment_has_issue_ref(_ti_comment_text_on_or_above(source, line_no))
+end
+
+function _ti_kw_assignments(node::SyntaxTree, pos::Int, src::AbstractString)
+    out = Tuple{String, SyntaxTree, Int}[]
+    syntax_kind(node) == KMacrocall || return out
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_kind(c) == KParameters || continue
+        for (cc, cpp) in _child_positions(c, cp)[1]
+            syntax_kind(cc) == KAssign || continue
+            key = ""
+            val_node = nothing
+            val_pos = 0
+            for (d, dp) in _child_positions(cc, cpp)[1]
+                syntax_is_trivia(d) && continue
+                if syntax_kind(d) == KIdentifier && isempty(key)
+                    key = _node_text_trim(d, src, dp)
+                elseif val_node === nothing
+                    val_node = d
+                    val_pos = dp
+                end
+            end
+            (isempty(key) || val_node === nothing) && continue
+            push!(out, (key, val_node, val_pos))
+        end
+    end
+    return out
+end
+
+function _ti_kw_value_is_false(node::SyntaxTree, src::AbstractString, pos::Int)
+    syntax_kind(node) == KBool && return _node_text_trim(node, src, pos) == "false"
+    return false
+end
+
+function _ti_test_kw_needs_issue(key::AbstractString, val_node::SyntaxTree, src::AbstractString, val_pos::Int)
+    key == "broken" && return !_ti_kw_value_is_false(val_node, src, val_pos)
+    key == "skip" && return !_ti_kw_value_is_false(val_node, src, val_pos)
+    return false
+end
+
+function _ti_macro_has_context_kw(node::SyntaxTree, pos::Int, src::AbstractString)
+    for (key, _, _) in _ti_kw_assignments(node, pos, src)
+        key == "context" && return true
+    end
+    return false
+end
+
+function _ti_test_skip_reason_invalid(args::Vector{SyntaxTree}, argpos::Vector{Int}, src::AbstractString)
+    isempty(args) && return true
+    n1 = args[1]
+    p1 = argpos[1]
+    syntax_kind(n1) != KStringExpr && return true
+    _string_node_interpolated(n1, p1) && return true
+    lit = _fold_atom(n1, src, p1, 0, FoldBudget())
+    lit === nothing && return true
+    return isempty(strip(lit))
+end
+
+function _ti_push_skip_reason_syntax!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        path::String,
+        source::AbstractString,
+        node::SyntaxTree,
+        pos::Int,
+        mname::AbstractString,
+    )
+    _TI_SKIP_REASON_SYNTAX[] || return nothing
+    mname = String(mname)
+    byte_end = pos + syntax_span(node) - 1
+    line = line_number_at_byte(source, pos)
+    if _ti_macro_has_context_kw(node, pos, source)
+        _push_test_integrity!(
+            diags,
+            policy,
+            path,
+            source,
+            pos,
+            byte_end,
+            "skip/broken test macros must not use a context= keyword",
+        )
+    end
+    if mname == "test_skip"
+        args, argpos = _macrocall_args(node, pos)
+        _ti_test_skip_reason_invalid(args, argpos, source) && _push_test_integrity!(
+            diags,
+            policy,
+            path,
+            source,
+            pos,
+            byte_end,
+            "@test_skip requires a non-empty literal reason string as its first argument",
+        )
+    elseif mname == "test_broken"
+        _ti_adjacent_issue_comment(source, line) || _push_test_integrity!(
+            diags,
+            policy,
+            path,
+            source,
+            pos,
+            byte_end,
+            "@test_broken requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+        )
+    elseif mname == "test"
+        for (key, val_node, val_pos) in _ti_kw_assignments(node, pos, source)
+            _ti_test_kw_needs_issue(key, val_node, source, val_pos) || continue
+            _ti_adjacent_issue_comment(source, line) && continue
+            if key == "skip"
+                _push_test_integrity!(
+                    diags,
+                    policy,
+                    path,
+                    source,
+                    pos,
+                    byte_end,
+                    "@test with skip= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+                )
+            else
+                _push_test_integrity!(
+                    diags,
+                    policy,
+                    path,
+                    source,
+                    pos,
+                    byte_end,
+                    "@test with broken= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+                )
+            end
+        end
+    end
+    return nothing
+end
+
 function _qualified_ident_tail(node::SyntaxTree, src::AbstractString, pos::Int)
     if syntax_kind(node) == KIdentifier
         return _node_text_trim(node, src, pos)
@@ -316,6 +484,8 @@ function _walk_test_integrity_node!(
                     "@test_throws uses overly broad exception type ($(strip(_node_text(source, argpos[1], args[1]))))",
                 )
             end
+        elseif mname in ("test_skip", "test_broken", "test")
+            _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
         end
     elseif track_exit && syntax_kind(node) == KCall && _is_exit_call(node, source, pos)
         _push_test_integrity!(

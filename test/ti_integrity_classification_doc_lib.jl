@@ -30,6 +30,21 @@ const _TI_MSG_TO_DETECTION_ROWS = Dict(
     "isapprox/≈ tolerance loosened vs base (atol=(...) rtol=(...) -> atol=(...) rtol=(...))" => [
         "isapprox/≈ tolerance loosened vs base",
     ],
+    "@test_skip requires a non-empty literal reason string as its first argument" => [
+        "@test_skip requires a non-empty literal reason string as its first argument",
+    ],
+    "@test_broken requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above" => [
+        "@test_broken requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+    ],
+    "@test with skip= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above" => [
+        "@test with skip= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+    ],
+    "@test with broken= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above" => [
+        "@test with broken= requires an issue reference (#N or GitHub issues URL) in a comment on this line or the line above",
+    ],
+    "skip/broken test macros must not use a context= keyword" => [
+        "skip/broken test macros must not use a context= keyword",
+    ],
 )
 
 function _ti_class_call_callee(node, src::AbstractString, pos::Int)
