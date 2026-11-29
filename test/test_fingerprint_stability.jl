@@ -275,14 +275,14 @@ end
         @testset "UTF-8 end-column anchor fingerprint is stable" begin
             cfg = read(joinpath(scratch, AgentRuleLint.CONFIG_FILENAME), String) * """
 
-            [[project_rules]]
-            id = "unicode-literal-probe"
-            level = "deny"
-            paths = ["probe/**"]
-            forbid_literals = ["TE🙂"]
-            intent = "slice UTF-8 probe"
-            do_not = "n/a"
-            """
+                [[project_rules]]
+                id = "unicode-literal-probe"
+                level = "deny"
+                paths = ["probe/**"]
+                forbid_literals = ["TE🙂"]
+                intent = "slice UTF-8 probe"
+                do_not = "n/a"
+                """
             write(joinpath(scratch, AgentRuleLint.CONFIG_FILENAME), cfg)
             mkpath(joinpath(scratch, "probe"))
             write(joinpath(scratch, "probe", "hit.md"), "prefix TE🙂ST suffix\n")

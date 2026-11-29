@@ -74,14 +74,14 @@ end
     try
         cfg = read(joinpath(@__DIR__, "..", ".AgentRuleLint.jl.toml"), String) * """
 
-        [[project_rules]]
-        id = "unicode-literal-probe"
-        level = "deny"
-        paths = ["probe/**"]
-        forbid_literals = ["TE🙂"]
-        intent = "test fixture"
-        do_not = "n/a"
-        """
+            [[project_rules]]
+            id = "unicode-literal-probe"
+            level = "deny"
+            paths = ["probe/**"]
+            forbid_literals = ["TE🙂"]
+            intent = "test fixture"
+            do_not = "n/a"
+            """
         write(joinpath(root, ".AgentRuleLint.jl.toml"), cfg)
         mkpath(joinpath(root, "probe"))
         write(joinpath(root, "probe/hit.md"), "prefix TE🙂ST suffix\n")
