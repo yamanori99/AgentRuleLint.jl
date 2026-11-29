@@ -460,6 +460,22 @@ function _load_rules_table(raw::Dict)
                 "rules.silent-catch.warn_counts_as_handling",
             )
         end
+        if id == "test-integrity"
+            if haskey(content, "heuristic_self_equality_level")
+                lvl = _parse_rule_level(
+                    content["heuristic_self_equality_level"],
+                    "rules.test-integrity.heuristic_self_equality_level",
+                )
+                extra[:heuristic_self_equality_level] = wire_name(lvl)
+            end
+            if haskey(content, "broad_exception_types_level")
+                lvl = _parse_rule_level(
+                    content["broad_exception_types_level"],
+                    "rules.test-integrity.broad_exception_types_level",
+                )
+                extra[:broad_exception_types_level] = wire_name(lvl)
+            end
+        end
         eff_level = id in INTEGRITY_FORBID_RULES ? Level.FORBID : level
         rules[id] = fill_builtin_docs!(RuleSpec(id, origin, eff_level, intent, do_not, extra))
     end

@@ -6,7 +6,7 @@ x, y = 1, 2
 f() = 0
 @test f() == f()
 
-@test 1 < 2
+@test x < y
 
 @test NaN == NaN
 @test missing == missing

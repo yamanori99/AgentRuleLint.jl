@@ -217,7 +217,7 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │     >     return try
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-┌ Error: [AgentRuleLint] test-integrity [deny] (19 violations, ceiling 0)
+┌ Error: [AgentRuleLint] test-integrity [deny] (13 violations, ceiling 0)
 │   intent: Block hollow or weakened tests that always pass or shrink CI
 │           coverage.
 │   do_not: Trivially true @test expressions, broad @test_throws
@@ -225,30 +225,9 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │           removed test includes or testsets, early exit() in the suite driver,
 │           or looser isapprox/≈ tolerances vs base.
 │
-│   test/corpus/test_integrity_broad_throws.jl:1:1-1:41
-│     @test_throws uses overly broad exception type (ErrorException)
-│     > @test_throws ErrorException nonexistent()
-│   test/corpus/test_integrity_broad_throws.jl:2:1-2:35
-│     @test_throws uses overly broad exception type (Base.Exception)
-│     > @test_throws Base.Exception other()
 │   test/corpus/test_integrity_const_fold.jl:2:1-2:15
 │     @test condition is trivially true after constant folding
 │     > @test ALWAYS_OK
-│   test/corpus/test_integrity_fp_self_eq.jl:9:1-9:11
-│     @test condition is trivially true after constant folding
-│     > @test 1 < 2
-│   test/corpus/test_integrity_heuristic_self_eq.jl:4:1-4:12
-│     @test compares an expression to itself (== or isequal may fail for NaN or
-│     missing)
-│     > @test x == x
-│   test/corpus/test_integrity_heuristic_self_eq.jl:5:1-5:19
-│     @test compares an expression to itself (== or isequal may fail for NaN or
-│     missing)
-│     > @test isequal(x, x)
-│   test/corpus/test_integrity_heuristic_self_eq.jl:6:1-6:11
-│     @test compares an expression to itself (== or isequal may fail for NaN or
-│     missing)
-│     > @test x ≈ x
 │   test/corpus/test_integrity_trivial_true.jl:1:1-1:10
 │     @test condition is trivially true after constant folding
 │     > @test true
@@ -375,4 +354,4 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │                      ^^^^
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 95 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)
+Summary: 89 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)

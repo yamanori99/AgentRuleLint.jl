@@ -50,6 +50,14 @@ function _test_integrity_spec(policy::PolicyBundle)
     return rule.intent, rule.do_not
 end
 
+function _test_integrity_row_level(policy::PolicyBundle, key::Symbol)
+    rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
+    rule === nothing && return Level.ALLOW
+    raw = get(rule.extra, key, "")
+    raw == "" && return Level.ALLOW
+    return parse_enum(Level.T, raw)
+end
+
 function _under_test_tree(path::AbstractString)
     p = normalize_path(path)
     return startswith(p, "test/") || p == RUNTESTS_REL
@@ -62,9 +70,10 @@ function _push_test_integrity!(
         source::AbstractString,
         byte_start::Int,
         byte_end::Int,
-        msg::String,
+        msg::String;
+        eff_level::Union{Nothing, Level.T} = nothing,
     )
-    lvl = _test_integrity_level(policy)
+    lvl = eff_level === nothing ? _test_integrity_level(policy) : eff_level
     lvl == Level.ALLOW && return
     intent, do_not = _test_integrity_spec(policy)
     sp = span_from_byte_range(source, byte_start, byte_end)
@@ -698,30 +707,39 @@ function _walk_test_integrity_node!(
                             "@test condition is trivially true after constant folding",
                         )
                     elseif vac == TEST_COND_HEURISTIC_SELF_EQ
-                        _push_test_integrity!(
-                            diags,
-                            policy,
-                            path,
-                            source,
-                            pos,
-                            pos + syntax_span(node) - 1,
-                            "@test compares an expression to itself (== or isequal may fail for NaN or missing)",
-                        )
+                        row_lvl =
+                            _test_integrity_row_level(policy, :heuristic_self_equality_level)
+                        if row_lvl != Level.ALLOW
+                            _push_test_integrity!(
+                                diags,
+                                policy,
+                                path,
+                                source,
+                                pos,
+                                pos + syntax_span(node) - 1,
+                                TEST_INTEGRITY_MSG_SELF_EQ;
+                                eff_level = row_lvl,
+                            )
+                        end
                     end
                 end
             end
         elseif mname == "test_throws"
             args, argpos = _macrocall_args(node, pos)
             if !isempty(args) && _exception_type_too_broad(args[1], source, argpos[1])
-                _push_test_integrity!(
-                    diags,
-                    policy,
-                    path,
-                    source,
-                    pos,
-                    pos + syntax_span(node) - 1,
-                    "@test_throws uses overly broad exception type ($(strip(_node_text(source, argpos[1], args[1]))))",
-                )
+                row_lvl = _test_integrity_row_level(policy, :broad_exception_types_level)
+                if row_lvl != Level.ALLOW
+                    _push_test_integrity!(
+                        diags,
+                        policy,
+                        path,
+                        source,
+                        pos,
+                        pos + syntax_span(node) - 1,
+                        "@test_throws uses overly broad exception type ($(strip(_node_text(source, argpos[1], args[1]))))",
+                        eff_level = row_lvl,
+                    )
+                end
             end
         end
     elseif track_exit && syntax_kind(node) == KCall && _is_exit_call(node, source, pos)

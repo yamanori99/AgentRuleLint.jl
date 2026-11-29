@@ -29,6 +29,10 @@ const RULE_EXTRA_CONFIG_TABLE = Dict{String, Vector{ConfigKeyEntry}}(
         ConfigKeyEntry("project_toml_policy", ConfigValueKind.PROJECT_TOML_POLICY, false),
         ConfigKeyEntry("paths", ConfigValueKind.PROTECTED_PATHS_ARRAY, false),
     ],
+    "test-integrity" => [
+        ConfigKeyEntry("heuristic_self_equality_level", ConfigValueKind.LEVEL, false),
+        ConfigKeyEntry("broad_exception_types_level", ConfigValueKind.LEVEL, false),
+    ],
 )
 
 function rule_config_key_table(rule_id::String)::Vector{ConfigKeyEntry}

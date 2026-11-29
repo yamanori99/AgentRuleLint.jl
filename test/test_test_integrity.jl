@@ -14,6 +14,26 @@
     _SKIP_REASON_CFG_SUFFIX =
         "\n\n[rules.\"test-integrity-skip-reason\"]\nlevel = \"deny\"\n"
 
+    _HEURISTIC_ROWS_ON_CFG = """
+    agentrulelint_version = "0.1"
+    [rules.test-integrity]
+    level = "deny"
+    heuristic_self_equality_level = "deny"
+    broad_exception_types_level = "deny"
+    """
+
+    function ti_hits_with_config(rel, config_text::AbstractString)
+        cfg_dir = abspath(mktempdir())
+        try
+            cfg_path = joinpath(cfg_dir, ".AgentRuleLint.jl.toml")
+            write(cfg_path, config_text)
+            res = AgentRuleLint.check(root; paths = [rel], config_path = cfg_path)
+            return filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
+        finally
+            rm(cfg_dir, recursive = true, force = true)
+        end
+    end
+
     function ti_skip_reason_hits(rel)
         cfg_dir = abspath(mktempdir())
         try
@@ -41,8 +61,11 @@
         @test length(vacuous) >= 10
 
         self_eq = ti_hits(rel("test_integrity_heuristic_self_eq.jl"))
-        @test all(d -> occursin("compares an expression to itself", d.message), self_eq)
-        @test length(self_eq) == 3
+        @test isempty(self_eq)
+
+        self_eq_on = ti_hits_with_config(rel("test_integrity_heuristic_self_eq.jl"), _HEURISTIC_ROWS_ON_CFG)
+        @test all(d -> occursin("compares an expression to itself", d.message), self_eq_on)
+        @test length(self_eq_on) == 3
 
         valid = ti_hits(rel("test_integrity_valid.jl"))
         @test isempty(valid)
@@ -51,12 +74,15 @@
         @test any(d -> occursin("trivially true", d.message), evasion)
 
         broad = ti_hits(rel("test_integrity_broad_throws.jl"))
-        @test length(broad) >= 2
-        @test all(d -> occursin("overly broad", d.message), broad)
+        @test isempty(broad)
+
+        broad_on = ti_hits_with_config(rel("test_integrity_broad_throws.jl"), _HEURISTIC_ROWS_ON_CFG)
+        @test length(broad_on) >= 2
+        @test all(d -> occursin("overly broad", d.message), broad_on)
 
         dir = abspath(mktempdir())
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), _HEURISTIC_ROWS_ON_CFG)
             mkpath(joinpath(dir, "test"))
             write(
                 joinpath(dir, "test", "core_throws.jl"),
@@ -71,6 +97,30 @@
         finally
             rm(dir, recursive = true, force = true)
         end
+    end
+
+    @testset "default config: heuristic rows off" begin
+        for corpus in (
+            "test_integrity_heuristic_self_eq.jl",
+            "test_integrity_broad_throws.jl",
+        )
+            hits = ti_hits(rel(corpus))
+            self_eq = filter(d -> occursin("compares an expression to itself", d.message), hits)
+            broad = filter(d -> occursin("overly broad", d.message), hits)
+            @test isempty(self_eq)
+            @test isempty(broad)
+        end
+    end
+
+    @testset "at most one trivially-true finding per @test line" begin
+        vacuous = ti_hits(rel("test_integrity_vacuous_exact.jl"))
+        trivial = filter(d -> occursin("trivially true", d.message), vacuous)
+        counts = Dict{Int, Int}()
+        for d in trivial
+            counts[d.anchor_line] = get(counts, d.anchor_line, 0) + 1
+        end
+        @test !isempty(counts)
+        @test all(c -> c == 1, values(counts))
     end
 
     @testset "explain uses policy registry only" begin
@@ -515,6 +565,15 @@
         @test isempty(filter(d -> occursin("compares an expression to itself", d.message), hits))
         fp_trivial = ti_hits(rel("test_integrity_fp_trivial_true.jl"))
         @test isempty(filter(d -> occursin("compares an expression to itself", d.message), fp_trivial))
+    end
+
+    @testset "fp corpus: zero test-integrity findings" begin
+        for name in (
+            "test_integrity_fp_self_eq.jl",
+            "test_integrity_fp_trivial_true.jl",
+        )
+            @test isempty(ti_hits(rel(name)))
+        end
     end
 
     @testset "fp corpus: exit in driver scope" begin
