@@ -20,7 +20,7 @@ end
 function setup_longline_repo!(dir::AbstractString)
     mkpath(joinpath(dir, "schemas"))
     write(joinpath(dir, ".AgentRuleLint.jl.toml"), longline_protected_cfg())
-    padding = "x" ^ 820
+    padding = "x"^820
     line1 =
         "{\"description\": \"`.AgentRuleLint.jl.toml` parsed to JSON (TOML tables) for AgentRuleLint $padding\", \"type\": \"object\"}"
     write(joinpath(dir, "schemas", "config.schema.json"), line1 * "\n")

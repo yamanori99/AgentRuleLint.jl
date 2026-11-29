@@ -12,7 +12,7 @@ const textwidth = Base.Unicode.textwidth
     end
 
     @testset "span near line end" begin
-        line = "a" ^ 90 * "MARKER"
+        line = "a"^90 * "MARKER"
         win = AgentRuleLint.human_snippet_window(line, 91, 96, 30)
         @test occursin("MARKER", win.excerpt)
         @test startswith(win.excerpt, AgentRuleLint.HUMAN_GUTTER_ELLIPSIS)
