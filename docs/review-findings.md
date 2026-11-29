@@ -35,6 +35,8 @@ Malformed uses such as `--approval-by-review=false` exit **2**.
 
 ## When the option is safe to use
 
+### Required dogfood (dogfood is a required status check)
+
 Use `--approval-by-review` only when **all** of the following hold:
 
 1. **CODEOWNERS** covers protected paths (for example `.github/**`,
@@ -44,17 +46,31 @@ Use `--approval-by-review` only when **all** of the following hold:
    satisfy the required review on its own PR (same-account PRs cannot approve
    themselves).
 
-Without these, do not pass the flag. Treat every finding as `must-fix`.
+Without these, treat every finding as `must-fix`.
 
-## Intended CI shape (not implemented in step 1)
+### Single account, dogfood not required (common case)
 
-- The dogfood job runs `agentrulelint check --diff … --config-from …
-  --approval-by-review` so merge is blocked only on new `must-fix` findings.
-- A separate informational step prints the `needs human approval` section for
-  reviewers (no merge gate on that step alone).
+When agents act with the owner's account and dogfood is informational or
+optional, `--approval-by-review` changes **only how findings are presented**, not
+platform enforcement. The real gate is the owner's merge decision. Agents must not
+merge (see agent instructions); the owner reads the **needs human approval**
+section in dogfood output before merging.
 
-Authorization stays with the platform (CODEOWNERS + branch protection), not with
-files or signatures in the PR tree.
+This setup does **not** protect against agent merges of protected-path edits: with
+the option on, a PR that touches protected paths—including CI workflows,
+`scripts/dogfood.sh`, or linter config—can pass dogfood (exit 0) with those hits
+listed only under needs human approval. The owner's review is then the only check
+on that material.
+
+## Intended CI shape
+
+- The dogfood step sets `DOGFOOD_APPROVAL_BY_REVIEW: "1"` so every check receives
+  `--approval-by-review`.
+- The needs human approval section is printed in the job log and retained in the
+  uploaded `human.log`.
+
+Authorization for the strict case stays with the platform (CODEOWNERS + branch
+protection), not with files or signatures in the PR tree.
 
 ## Future candidates (not reclassified in step 1)
 

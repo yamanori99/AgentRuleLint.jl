@@ -30,6 +30,9 @@
 #   json_exit if non-zero, otherwise extra_exit if non-zero, otherwise 0.
 #
 # Optional env: PR_NUMBER, HEAD_SHA (meta); DOGFOOD_JULIA (interpreter argv only).
+# DOGFOOD_APPROVAL_BY_REVIEW: when exactly `1`, every check adds `--approval-by-review`.
+# Unset or empty leaves behaviour byte-identical to omitting it. Any other value is a
+# usage error (exit 2, message names the variable) before any check runs.
 #
 set -euo pipefail
 
@@ -219,12 +222,28 @@ linter_sha="$(git -C "${LINTER_WT}" rev-parse HEAD)"
 pkg_version="$(sed -n -E 's/^version = "([^"]+)".*/\1/p' "${LINTER_WT}/Project.toml" | head -1)"
 [[ -n "${pkg_version}" ]] || die_setup "could not read package version from linter worktree Project.toml"
 
+APPROVAL_BY_REVIEW=0
+if [[ -n "${DOGFOOD_APPROVAL_BY_REVIEW:-}" ]]; then
+  if [[ "${DOGFOOD_APPROVAL_BY_REVIEW}" == "1" ]]; then
+    APPROVAL_BY_REVIEW=1
+  else
+    echo "dogfood: DOGFOOD_APPROVAL_BY_REVIEW must be unset, empty, or exactly 1 (got: ${DOGFOOD_APPROVAL_BY_REVIEW})" >&2
+    exit 2
+  fi
+fi
+
+CHECK_APPROVAL_ARGS=()
+if [[ "${APPROVAL_BY_REVIEW}" -eq 1 ]]; then
+  CHECK_APPROVAL_ARGS=(--approval-by-review)
+fi
+
 run_check() {
   local fmt="$1"
   if [[ "${fmt}" == "json" ]]; then
     JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" -m AgentRuleLint check \
       --diff "${base_sha}" \
       --config-from "${BASE_REF}" \
+      "${CHECK_APPROVAL_ARGS[@]}" \
       --format json \
       --output "${OUTPUT_DIR}/dogfood.jsonl" 2> "${OUTPUT_DIR}/json.stderr"
     return $?
@@ -233,12 +252,14 @@ run_check() {
     JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" -m AgentRuleLint check \
       --diff "${base_sha}" \
       --config-from "${BASE_REF}" \
+      "${CHECK_APPROVAL_ARGS[@]}" \
       --format human > "${OUTPUT_DIR}/human.log" 2>&1
     return $?
   fi
   JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" -m AgentRuleLint check \
     --diff "${base_sha}" \
     --config-from "${BASE_REF}" \
+    "${CHECK_APPROVAL_ARGS[@]}" \
     --format "${fmt}" > "${OUTPUT_DIR}/${fmt}.log" 2>&1
   return $?
 }
@@ -298,6 +319,7 @@ if ! jq -n \
   --arg julia_version_raw "${julia_version_raw}" \
   --argjson human_exit_code "${human_exit}" \
   --argjson json_exit_code "${json_exit}" \
+  --argjson approval_by_review "${APPROVAL_BY_REVIEW}" \
   '{
     pr_number: (if $prn == "" then null else ($prn | tonumber) end),
     head_sha: $head_sha,
@@ -309,7 +331,8 @@ if ! jq -n \
     julia_command: $julia_command,
     julia_version_raw: $julia_version_raw,
     human_exit_code: $human_exit_code,
-    json_exit_code: $json_exit_code
+    json_exit_code: $json_exit_code,
+    approval_by_review: ($approval_by_review != 0)
   }' > "${OUTPUT_DIR}/meta.json"; then
   die_setup "failed to write meta.json"
 fi

@@ -13,6 +13,14 @@ and excludes them from the exit code. Without the flag, output and exit behaviou
 are unchanged. JSON adds optional `disposition` on diagnostics when the flag is
 set (compatible schema bump). See `docs/review-findings.md`.
 
+### Dogfood `DOGFOOD_APPROVAL_BY_REVIEW` ([#70](https://github.com/yamanori99/AgentRuleLint.jl/issues/70) step 2)
+
+`scripts/dogfood.sh` honours `DOGFOOD_APPROVAL_BY_REVIEW=1` by passing
+`--approval-by-review` to every check invocation; unset or empty leaves behaviour
+unchanged. `meta.json` records `approval_by_review`. Invalid values exit **2**
+before checks run. See `docs/review-findings.md` for single-account vs required
+dogfood deployments.
+
 ### One cause, one violation **[CI-breaking]** ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 
 `expect-audit` no longer reports both placement/anchor findings and a redundant
