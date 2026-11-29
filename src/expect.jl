@@ -430,6 +430,8 @@ const _PLACEMENT_SUBSUMES_UNUSED = (
     "expect forbidden above catch",
     "expect inside multiline call arguments",
     "expect inside runic:off region forbidden",
+    "expect not anchored to rule target syntax",
+    "forbid rule suppression",
 )
 
 function _placement_subsumes_unused(prior::Vector{Violation}, path::AbstractString, line::Int)

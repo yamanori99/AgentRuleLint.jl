@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### One cause, one violation **[CI-breaking]** ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+`expect-audit` no longer reports both placement/anchor findings and a redundant
+`unused expect` for the same expect line. Project rules dedupe nested constant-fold
+spans so one folded forbidden literal yields one diagnostic (wider span kept).
+Violation counts and fingerprints drop for affected corpora; ceiling files may need
+updating before the 0.1.0 tag.
+
 ### test-integrity-skip-reason: opt-in syntax for skip/broken reasons (#35 step 1)
 
 Built-in rule `test-integrity-skip-reason` (default `allow`) requires machine-checkable
