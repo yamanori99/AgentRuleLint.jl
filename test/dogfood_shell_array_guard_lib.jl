@@ -148,6 +148,34 @@ function _dogfood_always_non_empty_constant_names(lines::Vector{SubString{String
 end
 
 const _IF_GENERIC = Regex(raw"^\s*if\b")
+const _FUNCTION_DEF = Regex(raw"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)\s*\{")
+
+"""Per-line bash function name, or empty string at top level."""
+function _line_function_scopes(lines::Vector{SubString{String}})
+    scopes = fill("", length(lines))
+    func_stack = String[]
+    depth = 0
+    for (lineno, raw) in enumerate(lines)
+        line = String(raw)
+        if depth == 0 && (m = match(_FUNCTION_DEF, line)) !== nothing
+            push!(func_stack, String(m.captures[1]))
+            depth = 1
+            scopes[lineno] = func_stack[end]
+            continue
+        end
+        if !isempty(func_stack)
+            scopes[lineno] = func_stack[end]
+            opens = count('{', line)
+            closes = count('}', line)
+            depth += opens - closes
+            if depth <= 0
+                empty!(func_stack)
+                depth = 0
+            end
+        end
+    end
+    return scopes
+end
 
 function _find_if_fi_regions(lines::Vector{SubString{String}})
     regions = Dict{String, Vector{Tuple{Int, Int}}}()
@@ -209,10 +237,19 @@ function _in_length_guard_region(regions, var::String, lineno::Int)
     return false
 end
 
-function _length_assertion_covers(guards, lines, var::String, lineno::Int)
+function _assertion_scope_covers(guard_scope::AbstractString, exp_scope::AbstractString)
+    guard_scope == exp_scope && return true
+    # Top-level [[ ${#var[@]} -gt 0 ]] || die covers nested function bodies (e.g. run_check).
+    guard_scope == "" && exp_scope != "" && return true
+    return false
+end
+
+function _length_assertion_covers(guards, lines, scopes, var::String, lineno::Int)
+    exp_scope = scopes[lineno]
     guard_lines = get(guards, var, Set{Int}())
     for g in guard_lines
         g >= lineno && continue
+        !_assertion_scope_covers(scopes[g], exp_scope) && continue
         _var_reassigned_before(lines, var, g + 1, lineno) && continue
         return true
     end
@@ -233,6 +270,7 @@ function dogfood_shell_array_guard_audit(script_text::AbstractString)
     const_names, config_errors = _dogfood_always_non_empty_constant_names(lines)
     regions = _find_if_fi_regions(lines)
     assertions = _length_assertion_guards(lines)
+    scopes = _line_function_scopes(lines)
     records = DogfoodArrayExpansionRecord[]
     append!(records, config_errors)
     for (lineno, raw) in enumerate(lines)
@@ -246,6 +284,7 @@ function dogfood_shell_array_guard_audit(script_text::AbstractString)
                 regions,
                 assertions,
                 lines,
+                scopes,
                 lineno,
                 line,
                 String(m.captures[1]),
@@ -267,6 +306,7 @@ function dogfood_shell_array_guard_audit(script_text::AbstractString)
                 regions,
                 assertions,
                 lines,
+                scopes,
                 lineno,
                 line,
                 String(m.captures[1]),
@@ -285,6 +325,7 @@ function _push_expansion_record!(
         regions,
         assertions,
         lines,
+        scopes,
         lineno,
         line,
         var,
@@ -324,7 +365,7 @@ function _push_expansion_record!(
         )
         return
     end
-    if _length_assertion_covers(assertions, lines, var, lineno)
+    if _length_assertion_covers(assertions, lines, scopes, var, lineno)
         push!(
             records,
             DogfoodArrayExpansionRecord(

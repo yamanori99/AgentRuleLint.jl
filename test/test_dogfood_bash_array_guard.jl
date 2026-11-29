@@ -154,6 +154,67 @@ end
         hits = filter(r -> r.var == "DOGFOOD_JULIA_CMD" && r.status != :violation, records)
         @test !isempty(hits)
         @test all(h -> h.status == :length_guard, hits)
-        @test !any(h -> h.status == :always_nonempty, hits)
+        @test !any(h -> h.status == :non_empty_constant, hits)
+    end
+
+    @testset "length guard scope: assertion in other function fails with line" begin
+        script = read(_DOGFOOD_SCRIPT, String)
+        patch = """
+
+        guard_host_only() {
+          [[ \${#CROSS_FN[@]} -gt 0 ]] || die_setup "empty"
+        }
+
+        echo \"\${CROSS_FN[@]}\"
+        """
+        bad = script * patch
+        violations = _assert_audit_fails(bad; var = "CROSS_FN")
+        v = only(filter(x -> x.var == "CROSS_FN", violations))
+        @test v.line > 0
+        @test occursin("CROSS_FN", v.reason)
+    end
+
+    @testset "length guard scope: read -a after assertion fails with line" begin
+        script = read(_DOGFOOD_SCRIPT, String)
+        patch = """
+[[ \${#READ_AFTER[@]} -gt 0 ]] || die_setup "empty"
+echo x | read -ra READ_AFTER
+echo \"\${READ_AFTER[@]}\"
+"""
+        bad = script * patch
+        violations = _assert_audit_fails(bad; var = "READ_AFTER")
+        v = only(filter(x -> x.var == "READ_AFTER", violations))
+        @test v.line > 0
+    end
+
+    @testset "length guard scope: reassignment after assertion fails with line" begin
+        script = read(_DOGFOOD_SCRIPT, String)
+        patch = """
+[[ \${#REASSIGN_AFTER[@]} -gt 0 ]] || die_setup "empty"
+REASSIGN_AFTER=()
+echo \"\${REASSIGN_AFTER[@]}\"
+"""
+        bad = script * patch
+        violations = _assert_audit_fails(bad; var = "REASSIGN_AFTER")
+        v = only(filter(x -> x.var == "REASSIGN_AFTER", violations))
+        @test v.line > 0
+    end
+
+    @testset "length guard scope: expansion after if-fi block fails with line" begin
+        script = read(_DOGFOOD_SCRIPT, String)
+        patch = """
+        if ((\${#AFTER_FI[@]} > 0)); then
+          :
+        fi
+        echo \"\${AFTER_FI[@]}\"
+        """
+        bad = script * patch
+        violations = _assert_audit_fails(bad; var = "AFTER_FI")
+        v = only(filter(x -> x.var == "AFTER_FI", violations))
+        @test v.line > 0
+    end
+
+    @testset "main script still passes after scope rules" begin
+        _assert_audit_passes(read(_DOGFOOD_SCRIPT, String))
     end
 end
