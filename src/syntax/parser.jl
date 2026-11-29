@@ -34,7 +34,7 @@ function parse_source(
         err isa InterruptException && rethrow()
         if err isa JuliaSyntax.ParseError
             label = filename === nothing ? "source" : string(filename)
-            throw(ParseError("syntax error in $label: $(format_error(err))"))
+            throw(SourceError("syntax error in $label: $(format_error(err))"))
         end
         rethrow()
     end

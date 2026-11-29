@@ -9,56 +9,115 @@
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 <!-- markdownlint-enable MD013 -->
 
-**AgentRuleLint.jl** is a static linter and CI guardrail harness for Julia
-repositories worked on with AI coding agents. It enforces invariants and agent
-policy rules, and catches shortcuts such as lint evasion, silent fallbacks, and
-weakened tests. The **linter** requires Julia 1.13+ to run on **macOS or Linux** (0.1.0 does
-not support Windows; `check` and other repo-inspecting commands fail closed with
-exit 2; see [#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99)).
-A **target** package may still declare a lower `[compat] julia`. Parsing uses that compat floor from the
-repository root `Project.toml` (or the running Julia version when compat is missing),
-unless you pass `--syntax-version MAJOR.MINOR`.
+AgentRuleLint.jl is a linter for Julia projects that coding agents work on.
+It reports changes that weaken checks, such as deleted or skipped tests,
+assertions that cannot fail, edits to protected files, and silent error
+handling. When it cannot analyse something, it fails instead of passing.
 
-> [!NOTE]
-> **0.1.0-DEV** (not registered in General). Rules were first exercised in
-> [DistSSHRun.jl](https://github.com/yamanori99/DistSSHRun.jl) and are being
-> extracted into a standalone package.
+> [!WARNING]
+> AgentRuleLint.jl is experimental and not yet registered. Rules,
+> configuration, and output may change in any minor release;
+> [NEWS.md](NEWS.md) marks the changes that can break CI.
 
-## Quick start
+## Requirements
+
+The linter runs on Julia 1.13 or later, on macOS or Linux. On Windows it exits
+with status 2 ([#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99)).
+The project being checked may support older Julia versions: files are parsed
+at the lowest version allowed by `[compat] julia` in its `Project.toml`.
+
+## Install
 
 ```sh
 julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl")'
+```
 
+This installs the `agentrulelint` command into `~/.julia/bin`; add that
+directory to `PATH`.
+
+## Run
+
+```sh
 cd path/to/your/repo
 agentrulelint check
 agentrulelint check --diff origin/main
 agentrulelint explain <rule-id>
 ```
 
-Assuming `~/.julia/bin` is in your `PATH` you can invoke `agentrulelint` from
-your shell (or `pkg> app add https://github.com/yamanori99/AgentRuleLint.jl` in
-the Pkg REPL).
+`check --diff` checks only the changes since the given ref, and reads the rules
+from that ref, so a change cannot relax the rules that judge it. Coding agents
+should run `check --format agent`; [docs/for-agents.md](docs/for-agents.md)
+says how to act on the result.
 
-Exit 0 means no finding at or above the threshold (default `warn`), 1 means at
-least one, 2 a config or usage error, 3 an internal error. `exit_severity` in the config, or
-`--exit-severity` for one run, raises the threshold to `deny` or `forbid`;
-`forbid` findings always fail, and a CLI override is shown in the verdict line.
+The exit status is 0 when nothing at or above the threshold was found, 1 when
+something was, 2 for a usage or configuration error, and 3 for an internal
+error.
 
-AgentRuleLint uses the **git bundled through [Git.jl](https://github.com/JuliaIO/Git.jl)** (minimum
-**2.32**). You do not need git installed on the host. User and system git config and attributes are
-ignored (`GIT_CONFIG_NOSYSTEM`, empty global config, `GIT_ATTR_NOSYSTEM`, `core.attributesFile`).
-The resolved git path and version appear in human, agent, and JSON output headers. Plain `check` needs a
-git repository for **manifest-sync**
-(tracked `Project.toml` / `Manifest.toml` pairs). **`check --diff`** loads lint policy from the diff
-base ref by default (same ref as the file scope; use **`--worktree-config`**, **`--config`**, or
-**`--config-from`** to override). Ceiling ratchet, protected-path base comparison, and scope-paths
-also read git history. Only the repository
-root you pass is trusted via `safe.directory` (not worktrees or submodules as separate roots).
+Each finding has a level. `forbid` always fails and cannot be suppressed.
+`deny` fails unless suppressed with a stated reason. `warn` fails at the
+default threshold. `allow` turns a rule off where the rule permits it.
+`--exit-severity deny` or `--exit-severity forbid` raises the threshold for one
+run.
 
-Agents run `agentrulelint check --format agent`.
-Run `agentrulelint explain <rule-id>` for a rule's level, intent, and
-configuration.
+## Configure
 
-Read [AGENTS.md](AGENTS.md) before changing rules or silencing diagnostics.
-Further detail: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
-[LICENSE](LICENSE).
+`agentrulelint init` writes a starting `.AgentRuleLint.jl.toml`. Run
+`agentrulelint explain <rule-id>` for what a rule checks and how to configure
+it.
+
+## Design
+
+The rules follow a few principles, which also apply to rules you add for your
+own project.
+
+- Fail closed. Code that cannot be analysed is a failure, not a pass.
+- Report only what is certain. `forbid` is for changes that have no legitimate
+  use. Patterns that are only usually wrong stay off by default.
+- Target the fix, not the spelling. A rule that can be satisfied by rewriting
+  the same thing in another form does not belong here.
+- State the purpose. Every rule carries an `intent` and a `do_not`, and both
+  are printed with each finding, so the reader knows what to fix.
+- Do not repeat other tools. Type checking, formatting, and package hygiene are
+  left to JET, JETLS, Runic, Aqua, and similar tools.
+
+A project rule is declared in the configuration:
+
+```toml
+[[project_rules]]
+id = "no-internal-codename"
+level = "deny"
+paths = ["src/**"]
+forbid_literals = ["INTERNAL_CODENAME"]
+intent = "Keep internal codenames out of public package files."
+do_not = "Split or dynamically concatenate forbidden strings to bypass the check."
+```
+
+It is reported as `project/no-internal-codename`.
+
+## CI
+
+```yaml
+on: pull_request
+
+jobs:
+  agentrulelint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: "1.13"
+      - run: julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl")'
+      - run: ~/.julia/bin/agentrulelint check --diff "origin/${GITHUB_BASE_REF}"
+```
+
+The linter reports changes to protected files; who may make them is decided by
+the repository settings.
+
+## More
+
+[NEWS.md](NEWS.md) lists changes, including those that can break CI. Questions
+and bugs go to the
+[issue tracker](https://github.com/yamanori99/AgentRuleLint.jl/issues).

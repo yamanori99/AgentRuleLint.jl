@@ -3,11 +3,11 @@ using Test
 
 # ROOT comes from ParallelTestRunner init_code in test/runtests.jl.
 
-function violation_fps(res::CheckResult, pred)
+function violation_fps(res::AgentRuleLint.CheckResult, pred)
     return [d.fingerprint for d in res.violations if pred(d)]
 end
 
-function sole_fp(res::CheckResult, pred)
+function sole_fp(res::AgentRuleLint.CheckResult, pred)
     fps = violation_fps(res, pred)
     length(fps) == 1 || error("expected one fingerprint, got $(length(fps))")
     return only(fps)

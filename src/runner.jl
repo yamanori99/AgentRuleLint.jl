@@ -67,9 +67,9 @@ end
 # fail closed before any rule runs (not via incidental JuliaSyntax errors on non-.jl).
 function read_parsed_file(root::AbstractString, relpath::AbstractString)
     ap = joinpath(root, relpath)
-    !isfile(ap) && throw(ParseError("file not found: $relpath"))
+    !isfile(ap) && throw(SourceError("file not found: $relpath"))
     bytes = read(ap)
-    isvalid(String, bytes) || throw(ParseError("file is not valid UTF-8: $relpath"))
+    isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
     raw = String(bytes)
     norm = normalize_source(raw)
     return ParsedFile(String(relpath), raw, norm)
