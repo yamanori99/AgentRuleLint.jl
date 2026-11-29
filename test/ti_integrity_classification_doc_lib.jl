@@ -111,7 +111,9 @@ function _ti_class_collect_rule_diag_templates(src_path::AbstractString)
         _TI_CLASS_ARL.syntax_is_trivia(node) && return
         if _TI_CLASS_ARL.syntax_kind(node) == _TI_CLASS_ARL.KCall
             callee = _ti_class_call_callee(node, src, pos)
-            if callee == "_push_test_integrity!" || callee == "_push_deleted_test_file!"
+            if callee == "_push_test_integrity!" ||
+                    callee == "_push_test_integrity_skip_reason!" ||
+                    callee == "_push_deleted_test_file!"
                 args = _ti_class_call_positional_args(node, pos)
                 if length(args) >= 7
                     msg_node, msg_pos = args[7]
