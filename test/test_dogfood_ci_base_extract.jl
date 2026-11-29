@@ -34,7 +34,7 @@ function _extract_ci_dogfood_step_run(repo_root::AbstractString)
         push!(indents, length(l) - length(lstrip(l)))
     end
     indent = isempty(indents) ? 0 : minimum(indents)
-    content = [l[indent+1:end] for l in body]
+    content = [l[(indent + 1):end] for l in body]
     while !isempty(content) && isempty(strip(content[end]))
         pop!(content)
     end
