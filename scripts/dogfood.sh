@@ -376,4 +376,3 @@ fi
 
 echo "dogfood: exit=${human_exit} dir=${OUTPUT_DIR}"
 exit "${process_exit}"
-# probe for #230 (to be reverted)
