@@ -4,6 +4,15 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Review finding dispositions and `--approval-by-review` ([#70](https://github.com/yamanori99/AgentRuleLint.jl/issues/70) step 1)
+
+Findings carry an internal `FindingDisposition` (`must-fix`, `needs-human-approval`,
+`information`). `protected-paths` sets `needs-human-approval`; integrity findings
+stay `must-fix`. CLI-only `--approval-by-review` lists review findings separately
+and excludes them from the exit code. Without the flag, output and exit behaviour
+are unchanged. JSON adds optional `disposition` on diagnostics when the flag is
+set (compatible schema bump). See `docs/review-findings.md`.
+
 ### expect-audit: comment-only marker scan ([#217](https://github.com/yamanori99/AgentRuleLint.jl/issues/217))
 
 `expect-audit` no longer treats `agentrulelint-expect` markers inside string, command, or

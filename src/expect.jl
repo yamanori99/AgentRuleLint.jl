@@ -270,6 +270,7 @@ function apply_expect_suppression!(diags::Vector{Violation}, expects::Vector{Exp
                 d.message,
                 d.intent,
                 d.do_not,
+                d.disposition,
             )
             push!(used_expect, ex.line)
             break
