@@ -28,6 +28,14 @@ character literals as real expects. Parsed Julia sources use JuliaSyntax `Commen
 unparseable `.jl` files keep the conservative text scan. Findings may disappear only where they
 were false positives (not CI-breaking).
 
+### Dogfood `DOGFOOD_APPROVAL_BY_REVIEW` ([#70](https://github.com/yamanori99/AgentRuleLint.jl/issues/70) step 2)
+
+`scripts/dogfood.sh` honours `DOGFOOD_APPROVAL_BY_REVIEW=1` by passing
+`--approval-by-review` to every check invocation; unset or empty leaves behaviour
+unchanged. `meta.json` records `approval_by_review`. Invalid values exit **2**
+before checks run. See `docs/review-findings.md` for single-account vs required
+dogfood deployments.
+
 ### One cause, one violation **[CI-breaking]** ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 
 `expect-audit` no longer reports both placement/anchor findings and a redundant
@@ -71,6 +79,13 @@ forms; see `test_compat_julia_lower_bound_parity.jl`). Missing
 overrides. JSON headers add optional `syntax_version_source` (`compat`, `running`, or
 `cli`). Under `--diff`, compat is read from the working tree (changing `[compat] julia`
 changes the parse version). Subpackage `Project.toml` files are out of scope.
+
+### Malformed target `Project.toml` `[compat]` fails closed ([#214](https://github.com/yamanori99/AgentRuleLint.jl/issues/214))
+
+A root `Project.toml` that is not valid TOML, a `compat` entry that is not a table, or a
+`julia` compat entry that is not a string now raises `ConfigError` (exit 2) naming the file.
+Missing `Project.toml` and a `[compat]` table without `julia` still fall back to the
+running Julia version (`syntax_version_source` = `running`).
 
 ### Preset `moved-definition` (opt-in, `--diff`)
 

@@ -30,9 +30,11 @@ end
     @testset "multiline call drops redundant not-anchored on same expect" begin
         fixture = mktempdir()
         rel = "multiline_mismatch.jl"
-        hdr = "# " * "agentrulelint-expect: silent-catch"
         try
-            write(joinpath(fixture, rel), "foo(\n    $hdr reason=\"in call\"\n    1,\n)\n")
+            write(
+                joinpath(fixture, rel),
+                "foo(\n    # agentrulelint-expect: silent-catch reason=\"in call\"\n    1,\n)\n",
+            )
             res = AgentRuleLint.check(fixture; paths = [rel])
             ea = filter(d -> d.rule_id == "expect-audit", res.violations)
             @test length(ea) == 1
@@ -48,11 +50,17 @@ end
     @testset "multiline and anchor mismatch on different lines stay two findings" begin
         fixture = mktempdir()
         rel = "mixed_lines.jl"
-        hdr = "# " * "agentrulelint-expect: silent-catch"
         try
             write(
                 joinpath(fixture, rel),
-                "foo(\n    $hdr reason=\"in call\"\n    1,\n)\n$hdr reason=\"plain\"\nx = 1\n",
+                """
+                foo(
+                    # agentrulelint-expect: silent-catch reason="in call"
+                    1,
+                )
+                # agentrulelint-expect: silent-catch reason="plain"
+                x = 1
+                """,
             )
             res = AgentRuleLint.check(fixture; paths = [rel])
             ea = filter(d -> d.rule_id == "expect-audit", res.violations)
@@ -70,11 +78,15 @@ end
     @testset "two misplaced expects stay two findings" begin
         fixture = mktempdir()
         rel = "two_expects.jl"
-        hdr = "# " * "agentrulelint-expect: silent-catch"
         try
             write(
                 joinpath(fixture, rel),
-                hdr * " reason=\"a\"\nx = 1\n" * hdr * " reason=\"b\"\ny = 2\n",
+                """
+                # agentrulelint-expect: silent-catch reason="a"
+                x = 1
+                # agentrulelint-expect: silent-catch reason="b"
+                y = 2
+                """,
             )
             res = AgentRuleLint.check(fixture; paths = [rel])
             ea = filter(d -> d.rule_id == "expect-audit", res.violations)
