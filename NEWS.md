@@ -13,6 +13,18 @@ overrides. JSON headers add optional `syntax_version_source` (`compat`, `running
 `cli`). Under `--diff`, compat is read from the working tree (changing `[compat] julia`
 changes the parse version). Subpackage `Project.toml` files are out of scope.
 
+### test-integrity: head-reachable diff matching for driver refactors
+
+Diff mode no longer reports `removed from test/runtests.jl` when head still
+reaches the same tests via a git rename, a covered file split, a literal
+`include` moved inside a `@testset`, or a driver `@testset` moved into an
+included file. Driver reachability counts only top-level and `@testset`-nested
+literal `include` paths (not dead code). Split and rename covers require head
+files to retain every base `@testset` title and per-macro Test assertion counts
+at least as high as base. Deleting a test file **and** removing its driver
+`include` in the same diff still reports an **intended** `deleted test file …
+(include removed in same diff)` finding so reviewers see deliberate shrink.
+
 ### Schema contract SemVer gate (test-only)
 
 `Pkg.test` compares `schemas/` and fingerprint generation at the last `v*` release
