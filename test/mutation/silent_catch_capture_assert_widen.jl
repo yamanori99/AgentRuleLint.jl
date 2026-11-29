@@ -3,14 +3,14 @@ include("mutation_lib.jl")
 run_source_mutation(;
     name = "silent-catch captured-exception exemption widen",
     rel_path = "src/syntax/try_catch_analysis.jl",
-    needle = """        _stmt_uses_test_assert_on_var(st, sp, src, vname) && return true
+    needle = """    _identifier_is_field_name(node, pos, parent, ppos) && return false
     """,
-    replacement = """        _tree_references_identifier(st, sp, src, vname) && return true
+    replacement = """    false && _identifier_is_field_name(node, pos, parent, ppos) && return false
     """,
     verify = root -> begin
         cmd = _julia_project_cmd(
             root,
-            "test/mutation_verify_silent_catch_capture_assert.jl",
+            "test/mutation_verify_silent_catch_capture_field_widen.jl",
         )
         return mutation_verify_detected(cmd; dir = root)
     end,

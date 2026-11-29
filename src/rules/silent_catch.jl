@@ -80,10 +80,14 @@ unconditional `rethrow()` / `throw(...)`, and `err isa InterruptException && ret
 followed by a typed `throw`.
 
 Under `test/` only: a catch body that does nothing but bind the caught exception to a variable
-(or return it as the value of the `try` expression) is not reported when, in the same scope and
-after the `try`, that variable appears in at least one `@test` assertion macro (not `@test_throws`,
-not `@testset`-level checks) before the variable is reassigned or the scope ends. Macro-generated
-or unparseable data flow stays reported.
+(or return it as the value of the `try` expression) is not reported when, in the same block scope
+and after the `try` statement, that variable appears in at least one direct `@test` assertion
+(statement position or `return @test ...`) before any reassignment, opaque macro/quote/`@eval`
+statement, or unreachable code. Only value references to the captured binding count (not field
+names after `.`, not keyword argument names, not shadowing `let` bindings). Production code keeps
+the default fail-closed rule because exception capture without propagation outside tests is unsafe.
+`@test_throws`, `@testset`-level checks, asserts inside `@eval`/`quote`/other macros, and
+macro-generated or unparseable data flow stay reported.
 
 Configure whether `@warn ... exception=...` alone counts as handling via
 `[rules.silent-catch]` `warn_counts_as_handling` (default: false).

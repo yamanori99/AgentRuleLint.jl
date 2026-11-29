@@ -512,35 +512,252 @@ function _macro_is_test_assert(node::GreenNode, pos::Int, src::AbstractString)
     return _macrocall_name(node, pos, src) == "test"
 end
 
-function _tree_references_identifier(node::GreenNode, pos::Int, src::AbstractString, vname::String)
-    kind(node) == KIdentifier && _identifier_name(node, src, pos) == vname && return true
-    for (c, p) in _child_positions(node, pos)[1]
-        _tree_references_identifier(c, p, src, vname) && return true
+function _lhs_binds_var(lhs::GreenNode, lpos::Int, src::AbstractString, var::Symbol)
+    lk = kind(lhs)
+    if lk == KIdentifier
+        return Symbol(_identifier_name(lhs, src, lpos)) == var
+    elseif lk == KColonColon
+        for (c, p) in _child_positions(lhs, lpos)[1]
+            kind(c) == KIdentifier && return Symbol(_identifier_name(c, src, p)) == var
+        end
+        return false
+    elseif lk == KTuple
+        for (c, p) in _child_positions(lhs, lpos)[1]
+            kind(c) == KIdentifier && Symbol(_identifier_name(c, src, p)) == var && return true
+        end
     end
     return false
 end
 
-function _stmt_reassigns_var(stmt::GreenNode, sp::Int, src::AbstractString, var::Symbol)
-    kind(stmt) != KAssign && return false
-    sym, _, _ = _assign_identifier_lhs_rhs(stmt, sp, src)
-    return sym === var
+function _assign_node_binds_var(node::GreenNode, pos::Int, src::AbstractString, var::Symbol)
+    kind(node) == KAssign || return false
+    lhs = nothing
+    lp = 0
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        lhs === nothing || break
+        lhs = c
+        lp = cp
+    end
+    lhs === nothing && return false
+    return _lhs_binds_var(lhs, lp, src, var)
 end
 
-function _stmt_guarded_or_callable(stmt::GreenNode)
-    k = kind(stmt)
-    return k in (KIf, KFunction, KMacro) || string(k) in ("for", "while")
+function _local_node_binds_var(node::GreenNode, pos::Int, src::AbstractString, var::Symbol)
+    kind(node) != KLocal && return false
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        kind(c) == KAssign && return _assign_node_binds_var(c, cp, src, var)
+    end
+    return false
 end
 
-function _stmt_uses_test_assert_on_var(stmt::GreenNode, sp::Int, src::AbstractString, vname::String)
-    if _macro_is_test_assert(stmt, sp, src)
-        return _tree_references_identifier(stmt, sp, src, vname)
+function _stmt_tree_may_rebind_var(
+        node::GreenNode,
+        pos::Int,
+        src::AbstractString,
+        var::Symbol;
+        skip_function_bodies::Bool = true,
+    )
+    if _assign_node_binds_var(node, pos, src, var) ||
+            _local_node_binds_var(node, pos, src, var)
+        return true
+    end
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        skip_function_bodies && kind(c) == KFunction && continue
+        kind(c) == KQuote && continue
+        kind(c) == KMacrocall && _macrocall_name(c, cp, src) != "test" && continue
+        _stmt_tree_may_rebind_var(
+            c,
+            cp,
+            src,
+            var;
+            skip_function_bodies = false,
+        ) && return true
+    end
+    return false
+end
+
+function _identifier_is_field_name(node::GreenNode, pos::Int, parent::GreenNode, ppos::Int)
+    kind(parent) != KDot && return false
+    first_child = true
+    for (c, cp) in _child_positions(parent, ppos)[1]
+        syntax_is_trivia(c) && continue
+        if first_child
+            first_child = false
+            continue
+        end
+        return c === node && cp == pos
+    end
+    return false
+end
+
+function _identifier_is_kwarg_name(node::GreenNode, pos::Int, parent::GreenNode, ppos::Int)
+    kind(parent) != KParameters && return false
+    for (c, cp) in _child_positions(parent, ppos)[1]
+        kind(c) != KAssign && continue
+        first_id = true
+        for (cc, ccp) in _child_positions(c, cp)[1]
+            syntax_is_trivia(cc) && continue
+            if first_id && cc === node && ccp == pos
+                return true
+            end
+            first_id = false
+        end
+    end
+    return false
+end
+
+function _identifier_is_binding_lhs(
+        node::GreenNode,
+        pos::Int,
+        src::AbstractString,
+        parent::GreenNode,
+        ppos::Int,
+    )
+    k = kind(parent)
+    if k == KAssign
+        first_part = true
+        for (c, cp) in _child_positions(parent, ppos)[1]
+            syntax_is_trivia(c) && continue
+            if first_part
+                first_part = false
+                if c === node && cp == pos
+                    return true
+                end
+                if kind(c) == KColonColon
+                    return _lhs_binds_var(c, cp, src, Symbol(_identifier_name(node, src, pos)))
+                end
+                break
+            end
+        end
+        return _assign_node_binds_var(parent, ppos, src, Symbol(_identifier_name(node, src, pos)))
+    elseif k == KColonColon
+        first_child = true
+        for (c, cp) in _child_positions(parent, ppos)[1]
+            syntax_is_trivia(c) && continue
+            first_child || break
+            first_child = false
+            return c === node && cp == pos
+        end
+    end
+    return false
+end
+
+function _expr_has_value_reference_to_var(
+        node::GreenNode,
+        pos::Int,
+        src::AbstractString,
+        vname::String,
+        parent::Union{GreenNode, Nothing},
+        ppos::Int,
+        shadowed::Bool,
+    )
+    shadowed && return false
+    if kind(node) == KIdentifier
+        _identifier_name(node, src, pos) == vname || return false
+        parent === nothing && return true
+        _identifier_is_field_name(node, pos, parent, ppos) && return false
+        _identifier_is_kwarg_name(node, pos, parent, ppos) && return false
+        _identifier_is_binding_lhs(node, pos, src, parent, ppos) && return false
+        return true
+    end
+    inner_shadow = false
+    if kind(node) == KLet
+        bind_block, bind_pos = nothing, 0
+        body_blocks = Tuple{GreenNode, Int}[]
+        for (c, cp) in _child_positions(node, pos)[1]
+            if kind(c) == KBlock
+                if bind_block === nothing
+                    bind_block, bind_pos = c, cp
+                else
+                    push!(body_blocks, (c, cp))
+                end
+            end
+        end
+        if bind_block !== nothing
+            for (st, sp) in _block_statements(bind_block, bind_pos)
+                if _stmt_tree_may_rebind_var(st, sp, src, Symbol(vname); skip_function_bodies = true)
+                    inner_shadow = true
+                    break
+                end
+            end
+        end
+        for (b, bp) in body_blocks
+            for (c, cp) in _child_positions(b, bp)[1]
+                syntax_is_trivia(c) && continue
+                _expr_has_value_reference_to_var(
+                    c,
+                    cp,
+                    src,
+                    vname,
+                    b,
+                    bp,
+                    inner_shadow,
+                ) && return true
+            end
+        end
+        return false
+    end
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        kind(c) == KQuote && continue
+        _expr_has_value_reference_to_var(c, cp, src, vname, node, pos, shadowed) && return true
+    end
+    return false
+end
+
+function _macro_test_args(node::GreenNode, pos::Int)
+    saw_name = false
+    out = Tuple{GreenNode, Int}[]
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        if !saw_name && kind(c) == KMacroName
+            saw_name = true
+            continue
+        end
+        saw_name && push!(out, (c, cp))
+    end
+    return out
+end
+
+function _test_macro_valid_for_var(node::GreenNode, pos::Int, src::AbstractString, var::Symbol)
+    _macro_is_test_assert(node, pos, src) || return false
+    vname = String(var)
+    _stmt_tree_may_rebind_var(node, pos, src, var; skip_function_bodies = false) && return false
+    for (arg, ap) in _macro_test_args(node, pos)
+        _expr_has_value_reference_to_var(arg, ap, src, vname, nothing, 0, false) && return true
+    end
+    return false
+end
+
+function _stmt_exhausts_linear_reachability(stmt::GreenNode, sp::Int, src::AbstractString)
+    kind(stmt) == KReturn && return true
+    if kind(stmt) == KCall
+        nm = _callee_name(stmt, sp, src)
+        return nm == "throw" || nm == "error"
+    end
+    return false
+end
+
+function _stmt_opaque_before_assert(stmt::GreenNode, sp::Int, src::AbstractString)
+    kind(stmt) == KQuote && return true
+    if kind(stmt) == KMacrocall
+        nm = _macrocall_name(stmt, sp, src)
+        return nm != "test"
+    end
+    return false
+end
+
+function _stmt_is_direct_test_assert_on_var(stmt::GreenNode, sp::Int, src::AbstractString, var::Symbol)
+    if _test_macro_valid_for_var(stmt, sp, src, var)
+        return true
     end
     kind(stmt) != KReturn && return false
     for (c, p) in _child_positions(stmt, sp)[1]
         syntax_is_trivia(c) && continue
-        _macro_is_test_assert(c, p, src) &&
-            _tree_references_identifier(c, p, src, vname) &&
-            return true
+        return _test_macro_valid_for_var(c, p, src, var)
     end
     return false
 end
@@ -552,13 +769,15 @@ function _later_linear_test_asserts_var(
         after_idx::Int,
         var::Symbol,
     )
-    vname = String(var)
+    reachable = true
     stmts = _block_statements(block, block_pos)
     for j in (after_idx + 1):length(stmts)
         st, sp = stmts[j]
-        _stmt_reassigns_var(st, sp, src, var) && return false
-        _stmt_guarded_or_callable(st) && continue
-        _stmt_uses_test_assert_on_var(st, sp, src, vname) && return true
+        reachable || return false
+        _stmt_tree_may_rebind_var(st, sp, src, var; skip_function_bodies = true) && return false
+        _stmt_opaque_before_assert(st, sp, src) && return false
+        _stmt_exhausts_linear_reachability(st, sp, src) && (reachable = false)
+        _stmt_is_direct_test_assert_on_var(st, sp, src, var) && return true
     end
     return false
 end

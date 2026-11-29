@@ -37,6 +37,18 @@
                 "silent_catch_capture_wrong_var.jl",
                 "silent_catch_capture_nested_fn.jl",
                 "silent_catch_capture_cross_testset.jl",
+                "silent_catch_capture_assert_field_name.jl",
+                "silent_catch_capture_assert_kwarg_name.jl",
+                "silent_catch_capture_assert_shadowed_let.jl",
+                "silent_catch_capture_reassign_local.jl",
+                "silent_catch_capture_reassign_typed.jl",
+                "silent_catch_capture_reassign_destructure.jl",
+                "silent_catch_capture_reassign_begin.jl",
+                "silent_catch_capture_reassign_if_stmt.jl",
+                "silent_catch_capture_reassign_in_test_macro.jl",
+                "silent_catch_capture_assert_in_eval.jl",
+                "silent_catch_capture_assert_in_quote.jl",
+                "silent_catch_capture_assert_after_return.jl",
             )
             @test silent_hits(f; suppressed = false)
         end
@@ -51,6 +63,7 @@
                 "silent_catch_interrupt_then_throw.jl",
                 "silent_catch_fp_capture_assert_block.jl",
                 "silent_catch_fp_capture_try_value.jl",
+                "silent_catch_fp_capture_plain_test.jl",
             )
             @test !silent_hits(f; suppressed = false)
         end
