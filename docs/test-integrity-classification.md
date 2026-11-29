@@ -21,8 +21,8 @@ blind spot or a missing detection.
 **Mode:** *syntax* is a single-file parse walk; *diff* needs `--diff` and the
 base ref.
 
-**Candidate default** is the proposed level when `test-integrity` becomes
-default-on. It follows the design rule that weakening with a stated reason is
+**Default** is the built-in level for each detection row when `test-integrity` is
+enabled. It follows the design rule that weakening with a stated reason is
 allowed and stays visible (#58):
 
 - `forbid`: the change has no legitimate use, so it cannot be suppressed;
@@ -36,9 +36,26 @@ allowed and stays visible (#58):
 must not flag. Today the only shared one is `test/corpus/test_integrity_valid.jl`.
 Every row marked "none" needs its own corpus before its default changes.
 
+**Configured rule level** (`[rules.test-integrity] level`) adjusts only **deny**
+rows (skip/broken counts, `runtests` removals, deleted-file refs). **Forbid**
+rows (trivial `@test`, `exit` in the driver, deleted `test/runtests.jl`) stay
+`forbid` for every rule level, including `allow`, and when the rule table is
+absent from the effective-level logic. **Heuristic** rows stay off at every rule
+level; there is no config opt-in before 0.1.0.
+
+| Rule level | Forbid rows | Deny rows | Heuristic rows |
+| --- | --- | --- | --- |
+| `allow` | `forbid` | `off` (not emitted) | `off` |
+| `warn` | `forbid` | `warn` | `off` |
+| `deny` | `forbid` | `deny` | `off` |
+| `forbid` | `forbid` | `forbid` | `off` |
+| absent | `forbid` | `deny` (builtin) | `off` |
+
+Run `agentrulelint explain test-integrity` for the same table in prose.
+
 ## Detections
 
-| Detection (message) | Class | Mode | Candidate default | Reason | Tests and mutation harness | Known limits | False-positive corpus |
+| Detection (message) | Class | Mode | Default | Reason | Tests and mutation harness | Known limits | False-positive corpus |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `@test condition is trivially true after constant folding` | exact | syntax | `forbid` | An assertion that folds to `true` cannot fail; there is no legitimate reason to commit one. | `test/corpus/test_integrity_trivial_true.jl`, `test/corpus/test_integrity_const_fold.jl` via `test/test_test_integrity.jl`; mutation `test/mutation/test_integrity_trivial_fold.jl` | Folds only literal `true` / `false` and `==` chains over literals or top-level `const` names. Not detected: `!false`, `1 < 2`, `x == x`, `===`, `isa(x, Any)` (see #37). | `test/corpus/test_integrity_fp_trivial_true.jl` via `test/test_test_integrity.jl` testset `fp corpus: trivial @test` |
 | Constant-fold budget exceeded while checking `@test` (rule `analysis-incomplete`) | exact | syntax | `forbid` (already) | Fail-closed when folding cannot finish. | `test/corpus/test_integrity_fold_budget.jl`, `test/corpus/test_integrity_fold_budget_const.jl` via `test/test_test_integrity.jl` and `test/test_analysis_incomplete.jl` | — | none |
@@ -128,9 +145,9 @@ driver, or non-literal includes) leaves the removal or deletion **reported**.
 
 ## Conditions before any default changes
 
-1. Row-specific false-positive corpora are in place for every default-on row
-   except intended findings that must stay visible (`deleted test file …
-   include removed in same diff`). **Done:** all other default-on rows.
+1. **Done:** row-specific false-positive corpora are in place for every
+   default-on row except intended findings that must stay visible (`deleted test
+   file … include removed in same diff`).
 2. Done: `@test_skip` count — `test/mutation/test_integrity_test_skip_count.jl`.
 3. Done: `test/test_test_integrity.jl` testsets `diff: @testset removed from test/runtests.jl is flagged` and `diff: swap @test_skip for @test_broken in the same file is reported as a @test_broken increase` (and `diff: moving only @test_skip to another file is flagged`).
 4. Done: `test/test_integrity_classification_doc.jl` and `test/ti_integrity_classification_doc_lib.jl`.
