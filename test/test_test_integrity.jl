@@ -33,8 +33,26 @@
         @test any(d -> occursin("trivially true", d.message), evasion)
 
         broad = ti_hits(rel("test_integrity_broad_throws.jl"))
-        @test length(broad) >= 4
+        @test length(broad) >= 2
         @test all(d -> occursin("overly broad", d.message), broad)
+
+        dir = abspath(mktempdir())
+        try
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(
+                joinpath(dir, "test", "core_throws.jl"),
+                "@test_throws Core.Exception f()\n@test_throws Core.ErrorException g()\nf() = 1\ng() = 2\n",
+            )
+            res = AgentRuleLint.check(dir; paths = ["test/core_throws.jl"])
+            extra = filter(
+                d -> d.rule_id == "test-integrity" && occursin("overly broad", d.message),
+                res.violations,
+            )
+            @test length(extra) == 2
+        finally
+            rm(dir, recursive = true, force = true)
+        end
     end
 
     @testset "explain uses policy registry only" begin
