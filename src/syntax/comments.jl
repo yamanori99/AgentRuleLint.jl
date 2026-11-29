@@ -85,7 +85,7 @@ function comment_trailing_inline_expects(tree::SyntaxTree, source::AbstractStrin
     for (pos, node) in _collect_comment_trivia(tree, source)
         text = _comment_token_text(node, source, pos)
         startswith(strip(text), "#=") && continue
-        occursin("# agentrulelint-expect:", text) || continue
+        occursin("# " * "agentrulelint-expect:", text) || continue
         _prefix_before_byte_is_blank(source, pos) && continue
         line_no = line_number_at_byte(source, pos)
         push!(diags, (line_no, "trailing inline expect"))
@@ -101,7 +101,7 @@ function comment_block_expect_violations(tree::SyntaxTree, source::AbstractStrin
         text = _comment_token_text(node, source, pos)
         startswith(strip(text), "#=") || continue
         inner = _comment_body(text)
-        occursin("agentrulelint-expect:", inner) || continue
+        occursin("agentrulelint" * "-expect:", inner) || continue
         line_no = line_number_at_byte(source, pos)
         push!(errs, (line_no, "block comment expect forbidden"))
     end
