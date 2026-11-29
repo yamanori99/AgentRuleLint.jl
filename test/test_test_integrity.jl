@@ -16,7 +16,7 @@
     @testset "syntax mode detectors" begin
         trivial = ti_hits(rel("test_integrity_trivial_true.jl"))
         @test any(d -> occursin("trivially true", d.message), trivial)
-        @test length(trivial) >= 1
+        @test length(trivial) >= 2
 
         vacuous = ti_hits(rel("test_integrity_vacuous_exact.jl"))
         @test all(d -> occursin("trivially true", d.message), vacuous)

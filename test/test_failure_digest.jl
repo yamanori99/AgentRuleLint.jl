@@ -83,7 +83,11 @@ end
         try
             _FAILURE_DIGEST_FORMAT_HOOK[] = () -> error("digest-probe-boom")
             ts = _digest_probe_testset("probe-mask") do
-                @test occursin("probe", "probe-mask")
+                cur = Test.get_testset()
+                Test.record(
+                    cur,
+                    Test.Pass(:test, :probe, nothing, nothing, LineNumberNode(@__LINE__, @__FILE__)),
+                )
             end
             outcome = try
                 try
