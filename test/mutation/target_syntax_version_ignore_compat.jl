@@ -24,7 +24,7 @@ run_source_mutation(;
             AgentRuleLint.check(d; paths = ["bad.jl"])
             exit($_DETECT)
         catch e
-            e isa AgentRuleLint.ParseError && exit(0)
+            e isa AgentRuleLint.SourceError && exit(0)
             rethrow()
         end
         """

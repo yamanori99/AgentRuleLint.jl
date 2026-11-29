@@ -8,7 +8,7 @@ include(joinpath(@__DIR__, "..", "mutation_lib.jl"))
 _strip_ansi(s::AbstractString) = replace(s, r"\e\[[0-9;]*m" => "")
 
 function _log_has_load_or_syntax_error(log::AbstractString)
-    occursin("ParseError during", log) && return true
+    occursin("SourceError during", log) && return true
     occursin("syntax: error", log) && return true
     if occursin("ERROR: LoadError", log) && !occursin("Some tests did not pass", log)
         return true
