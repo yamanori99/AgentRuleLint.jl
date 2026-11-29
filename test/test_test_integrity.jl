@@ -2,6 +2,11 @@
     root = ROOT
     cfg = read(joinpath(root, ".AgentRuleLint.jl.toml"), String)
 
+    ti_cfg_forbid_heuristics(c) = replace(
+        c,
+        r"\[rules\.test-integrity\]\nlevel = \"deny\"" => "[rules.test-integrity]\nlevel = \"forbid\"",
+    )
+
     function check_rel(rel)
         return AgentRuleLint.check(root; paths = [rel])
     end
@@ -98,10 +103,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(
-                joinpath(dir, ".AgentRuleLint.jl.toml"),
-                replace(cfg, r"\[rules\.test-integrity\]\s*\nlevel = \"deny\"" => "[rules.test-integrity]\nlevel = \"forbid\""),
-            )
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), ti_cfg_forbid_heuristics(cfg))
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "approx.jl"), "isapprox(1.0, 2.0; atol=1e-12)\n")
             git_commit_all!(dir, "base")
@@ -329,7 +331,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), ti_cfg_forbid_heuristics(cfg))
             mkpath(joinpath(dir, "test"))
             write(
                 joinpath(dir, "test", "pair.jl"),
@@ -1257,7 +1259,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), ti_cfg_forbid_heuristics(cfg))
             mkpath(joinpath(dir, "test"))
             write(
                 joinpath(dir, "test", "pair.jl"),
