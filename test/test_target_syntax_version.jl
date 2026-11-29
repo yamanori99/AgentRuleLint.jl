@@ -54,6 +54,99 @@ end
         end
     end
 
+    @testset "malformed target Project.toml fail closed (#214)" begin
+        function _project_path(dir::AbstractString)
+            return joinpath(abspath(String(dir)), "Project.toml")
+        end
+        function _assert_config_error!(dir::AbstractString, proj::AbstractString)
+            write(joinpath(dir, "Project.toml"), proj)
+            write(joinpath(dir, "src.jl"), _DOTTED_AND)
+            project_path = _project_path(dir)
+            err = @test_throws AgentRuleLint.ConfigError AgentRuleLint.resolve_target_syntax_version(dir)
+            @test occursin(project_path, err.value.msg)
+            cd(dir) do
+                @test AgentRuleLint.cli_main(["check", "src.jl"]) == 2
+            end
+            return err.value.msg
+        end
+        mktempdir() do dir
+            body = """
+            name = "TmpPkg"
+            version = "0.0.1"
+            compat = "x"
+            """
+            msg = _assert_config_error!(dir, body)
+            @test occursin("malformed [compat]", msg)
+        end
+        mktempdir() do dir
+            body = """
+            name = "TmpPkg"
+            version = "0.0.1"
+            compat = 1
+            """
+            msg = _assert_config_error!(dir, body)
+            @test occursin("malformed [compat]", msg)
+        end
+        mktempdir() do dir
+            body = """
+            name = "TmpPkg"
+            version = "0.0.1"
+            compat = ["1.10"]
+            """
+            msg = _assert_config_error!(dir, body)
+            @test occursin("malformed [compat]", msg)
+        end
+        mktempdir() do dir
+            body = """
+            name = "TmpPkg"
+            version = "0.0.1"
+            [compat]
+            julia = 1
+            """
+            msg = _assert_config_error!(dir, body)
+            @test occursin("expected string for [compat] julia", msg)
+        end
+        mktempdir() do dir
+            body = """
+            name = "TmpPkg"
+            version = "0.0.1"
+            [compat
+            julia = "1.10"
+            """
+            msg = _assert_config_error!(dir, body)
+            @test occursin("TOML parse error", msg)
+        end
+    end
+
+    @testset "missing or julia-less [compat] still uses running Julia (#57)" begin
+        mktempdir() do dir
+            write(joinpath(dir, "src.jl"), _DOTTED_AND)
+            v, src = AgentRuleLint.resolve_target_syntax_version(dir)
+            @test v == VersionNumber(VERSION.major, VERSION.minor, 0)
+            @test src == AgentRuleLint.SyntaxVersionSource.RUNNING
+        end
+        mktempdir() do dir
+            write(
+                joinpath(dir, "Project.toml"),
+                """
+                name = "TmpPkg"
+                version = "0.0.1"
+                [compat]
+                """,
+            )
+            write(joinpath(dir, "src.jl"), _DOTTED_AND)
+            v, src = AgentRuleLint.resolve_target_syntax_version(dir)
+            @test v == VersionNumber(VERSION.major, VERSION.minor, 0)
+            @test src == AgentRuleLint.SyntaxVersionSource.RUNNING
+        end
+        mktempdir() do dir
+            _write_min_pkg!(dir, nothing)
+            v, src = AgentRuleLint.resolve_target_syntax_version(dir)
+            @test v == VersionNumber(VERSION.major, VERSION.minor, 0)
+            @test src == AgentRuleLint.SyntaxVersionSource.RUNNING
+        end
+    end
+
     @testset "CLI --syntax-version override and validation" begin
         @test AgentRuleLint.parse_syntax_version_cli("1.11") == v"1.11"
         @test_throws AgentRuleLint.ConfigError AgentRuleLint.parse_syntax_version_cli("1")
