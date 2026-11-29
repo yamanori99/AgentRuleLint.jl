@@ -42,6 +42,31 @@ function _is_eq_op(node::GreenNode, src::AbstractString, pos::Int)
     return kind(node) == KIdentifier && _node_text_trim(node, src, pos) == "=="
 end
 
+function _infix_op_text(node::GreenNode, src::AbstractString, pos::Int)
+    return kind(node) == KIdentifier ? _node_text_trim(node, src, pos) : ""
+end
+
+function _fold_literal_relation(op::AbstractString, l::FoldedTestValue, r::FoldedTestValue)
+    op == "==" && return l == r
+    op == "!=" && return l != r
+    op == "===" && return l == r
+    op == "!==" && return l != r
+    if op == "<"
+        l isa Int && r isa Int && return l < r
+        l isa String && r isa String && return l < r
+    elseif op == "<="
+        l isa Int && r isa Int && return l <= r
+        l isa String && r isa String && return l <= r
+    elseif op == ">"
+        l isa Int && r isa Int && return l > r
+        l isa String && r isa String && return l > r
+    elseif op == ">="
+        l isa Int && r isa Int && return l >= r
+        l isa String && r isa String && return l >= r
+    end
+    return nothing
+end
+
 function _try_fold_test_value(
         node::GreenNode,
         src::AbstractString,
@@ -78,23 +103,31 @@ function _try_fold_test_value(
             syntax_is_trivia(c) && continue
             push!(args, (c, cp))
         end
+        if length(args) == 2
+            (cal, cpos), (arg, apos) = args
+            if kind(cal) == KIdentifier && _node_text_trim(cal, src, cpos) == "!"
+                v = _try_fold_test_value(arg, src, apos, depth + 1, budget, consts)
+                return v isa Bool ? !v : nothing
+            end
+        end
         length(args) == 3 || return nothing
         (left, lp), (op, oppos), (right, rp) = args
-        _is_eq_op(op, src, oppos) || return nothing
+        opname = _infix_op_text(op, src, oppos)
+        isempty(opname) && return nothing
         l = _try_fold_test_value(left, src, lp, depth + 1, budget, consts)
         r = _try_fold_test_value(right, src, rp, depth + 1, budget, consts)
-        l === nothing && r === nothing && return nothing
-        l === r && return true
-        if l isa String && r isa String
-            return l == r
-        elseif l isa Int && r isa Int
-            return l == r
-        elseif l isa Float64 && r isa Float64
-            return l == r
-        elseif l isa Bool && r isa Bool
-            return l == r
+        if opname == "=="
+            l === nothing && r === nothing && return nothing
+            l === r && return true
+            (l === nothing || r === nothing) && return nothing
+            rel = _fold_literal_relation("==", l, r)
+            return rel
+        elseif opname != ""
+            (l === nothing || r === nothing) && return nothing
+            rel = _fold_literal_relation(opname, l, r)
+            return rel
         end
-        return false
+        return nothing
     end
 
     if kind(node) == KComparison
@@ -115,13 +148,17 @@ function _try_fold_test_value(
         end
         for i in 1:(nvals - 1)
             op, oppos = parts[2 * i]
-            _is_eq_op(op, src, oppos) || return nothing
+            opname = _infix_op_text(op, src, oppos)
+            opname in ("==", "<", "<=", ">", ">=", "!=", "===", "!==") || return nothing
         end
-        acc = vals[1]
-        for i in 2:nvals
-            acc = acc == vals[i]
+        for i in 1:(nvals - 1)
+            op, oppos = parts[2 * i]
+            opname = _infix_op_text(op, src, oppos)
+            rel = _fold_literal_relation(opname, vals[i], vals[i + 1])
+            rel === nothing && return nothing
+            rel || return false
         end
-        return acc
+        return true
     end
 
     if syntax_is_infix_op_call(node)

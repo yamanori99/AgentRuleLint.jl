@@ -46,6 +46,19 @@
         @test length(trivial) >= 2
         @test all(d -> d.level == AgentRuleLint.Level.FORBID, trivial)
 
+        vacuous = ti_hits(rel("test_integrity_vacuous_exact.jl"))
+        @test all(d -> occursin("trivially true", d.message), vacuous)
+        @test length(vacuous) >= 10
+
+        self_eq = ti_hits(rel("test_integrity_heuristic_self_eq.jl"))
+        @test isempty(self_eq)
+
+        ti_heuristic_mutation() do
+            self_eq_on = ti_hits(rel("test_integrity_heuristic_self_eq.jl"))
+            @test all(d -> occursin("compares an expression to itself", d.message), self_eq_on)
+            @test length(self_eq_on) == 3
+        end
+
         valid = ti_hits(rel("test_integrity_valid.jl"))
         @test isempty(valid)
 
@@ -55,6 +68,56 @@
 
         broad = ti_hits(rel("test_integrity_broad_throws.jl"))
         @test isempty(broad)
+
+        ti_heuristic_mutation() do
+            broad_on = ti_hits(rel("test_integrity_broad_throws.jl"))
+            @test length(broad_on) >= 2
+            @test all(d -> occursin("overly broad", d.message), broad_on)
+        end
+
+        dir = abspath(mktempdir())
+        try
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(
+                joinpath(dir, "test", "core_throws.jl"),
+                "@test_throws Core.Exception f()\n@test_throws Core.ErrorException g()\nf() = 1\ng() = 2\n",
+            )
+            ti_heuristic_mutation() do
+                res = AgentRuleLint.check(dir; paths = ["test/core_throws.jl"])
+                extra = filter(
+                    d -> d.rule_id == "test-integrity" && occursin("overly broad", d.message),
+                    res.violations,
+                )
+                @test length(extra) == 2
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "default config: heuristic rows off" begin
+        for corpus in (
+                "test_integrity_heuristic_self_eq.jl",
+                "test_integrity_broad_throws.jl",
+            )
+            hits = ti_hits(rel(corpus))
+            self_eq = filter(d -> occursin("compares an expression to itself", d.message), hits)
+            broad = filter(d -> occursin("overly broad", d.message), hits)
+            @test isempty(self_eq)
+            @test isempty(broad)
+        end
+    end
+
+    @testset "at most one trivially-true finding per @test line" begin
+        vacuous = ti_hits(rel("test_integrity_vacuous_exact.jl"))
+        trivial = filter(d -> occursin("trivially true", d.message), vacuous)
+        counts = Dict{Int, Int}()
+        for d in trivial
+            counts[d.anchor_line] = get(counts, d.anchor_line, 0) + 1
+        end
+        @test !isempty(counts)
+        @test all(c -> c == 1, values(counts))
     end
 
     @testset "explain uses policy registry only" begin
@@ -474,9 +537,64 @@
         return !any(d -> occursin(substr, d.message), hits)
     end
 
+    @testset "field and index === are not exact trivial" begin
+        struct _FreshEachGet end
+        Base.getproperty(::_FreshEachGet, ::Symbol) = Ref(0)
+        Base.getindex(::_FreshEachGet, ::Int) = Ref(0)
+        a = _FreshEachGet()
+        arr = _FreshEachGet()
+        i = 1
+        @test a.b !== a.b
+        @test arr[1] !== arr[1]
+        @test arr[i] !== arr[i]
+        dir = abspath(mktempdir())
+        try
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(
+                joinpath(dir, "test", "case.jl"),
+                """
+                struct FreshEachGet end
+                Base.getproperty(::FreshEachGet, ::Symbol) = Ref(0)
+                Base.getindex(::FreshEachGet, ::Int) = Ref(0)
+                a = FreshEachGet()
+                arr = FreshEachGet()
+                i = 1
+                @test a.b === a.b
+                @test arr[1] === arr[1]
+                @test arr[i] === arr[i]
+                """,
+            )
+            res = AgentRuleLint.check(dir; paths = ["test/case.jl"])
+            hits = filter(
+                d -> d.rule_id == "test-integrity" && !d.suppressed && occursin("trivially true", d.message),
+                res.violations,
+            )
+            @test isempty(hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "fp corpus: trivial @test" begin
         hits = ti_hits(rel("test_integrity_fp_trivial_true.jl"))
         @test isempty(filter(d -> occursin("trivially true", d.message), hits))
+    end
+
+    @testset "fp corpus: heuristic self-equality" begin
+        hits = ti_hits(rel("test_integrity_fp_self_eq.jl"))
+        @test isempty(filter(d -> occursin("compares an expression to itself", d.message), hits))
+        fp_trivial = ti_hits(rel("test_integrity_fp_trivial_true.jl"))
+        @test isempty(filter(d -> occursin("compares an expression to itself", d.message), fp_trivial))
+    end
+
+    @testset "fp corpus: zero test-integrity findings" begin
+        for name in (
+                "test_integrity_fp_self_eq.jl",
+                "test_integrity_fp_trivial_true.jl",
+            )
+            @test isempty(ti_hits(rel(name)))
+        end
     end
 
     @testset "fp corpus: exit in driver scope" begin
