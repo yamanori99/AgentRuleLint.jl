@@ -53,6 +53,9 @@
                 "silent_catch_capture_assert_vacuous_self_eq.jl",
                 "silent_catch_capture_assert_vacuous_isa_any.jl",
                 "silent_catch_capture_assert_vacuous_or_true.jl",
+                "silent_catch_capture_assert_vacuous_or_eq.jl",
+                "silent_catch_capture_assert_vacuous_or_not_false.jl",
+                "silent_catch_capture_assert_vacuous_or_true_lhs.jl",
             )
             @test silent_hits(f; suppressed = false)
         end

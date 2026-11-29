@@ -736,28 +736,54 @@ function _kor_chain_operands(node::GreenNode, pos::Int)
     return nothing
 end
 
-function _expr_short_circuits_to_literal_true(node::GreenNode, pos::Int, src::AbstractString)
+function _disjunction_operands(node::GreenNode, pos::Int, src::AbstractString)
     kor = _kor_chain_operands(node, pos)
-    if kor !== nothing
-        right, rp = kor[2]
-        kind(right) == KBool || return false
-        return _node_text_trim(right, src, rp) == "true"
-    end
+    kor !== nothing && return kor
     infix = _infix_call_operands(node, pos)
-    infix === nothing && return false
+    infix === nothing && return nothing
     opname = _node_text_trim(infix[2][1], src, infix[2][2])
-    opname == "||" || return false
-    right, rp = infix[3]
-    kind(right) == KBool || return false
-    return _node_text_trim(right, src, rp) == "true"
+    opname == "||" || return nothing
+    return (infix[1], infix[3])
+end
+
+function _expr_literal_bool_true(node::GreenNode, pos::Int, src::AbstractString)
+    kind(node) == KBool || return false
+    return _node_text_trim(node, src, pos) == "true"
+end
+
+function _expr_negates_literal_false(node::GreenNode, pos::Int, src::AbstractString)
+    parts = _nontrivia_children(node, pos)
+    length(parts) == 2 || return false
+    callee, cp = parts[1]
+    kind(callee) == KIdentifier || return false
+    _node_text_trim(callee, src, cp) == "!" || return false
+    arg, ap = parts[2]
+    arg, ap = _unwrap_parentheses(arg, ap)
+    kind(arg) == KBool || return false
+    return _node_text_trim(arg, src, ap) == "false"
+end
+
+function _expr_test_condition_vacuous(node::GreenNode, pos::Int, src::AbstractString)
+    node, pos = _unwrap_parentheses(node, pos)
+    _expr_negates_literal_false(node, pos, src) && return true
+    return classify_vacuous_test_condition(node, src, pos) != TEST_COND_NOT_VACUOUS
+end
+
+function _expr_or_disjunction_trivial(node::GreenNode, pos::Int, src::AbstractString)
+    ops = _disjunction_operands(node, pos, src)
+    ops === nothing && return false
+    for (side, sp) in ops
+        _expr_literal_bool_true(side, sp, src) && return true
+        _expr_test_condition_vacuous(side, sp, src) && return true
+    end
+    return false
 end
 
 function _test_condition_trivial_for_capture(node::GreenNode, pos::Int, src::AbstractString)
-    if kind(node) == KBool && _node_text_trim(node, src, pos) == "true"
-        return true
-    end
-    _expr_short_circuits_to_literal_true(node, pos, src) && return true
-    return classify_vacuous_test_condition(node, src, pos) != TEST_COND_NOT_VACUOUS
+    node, pos = _unwrap_parentheses(node, pos)
+    _expr_literal_bool_true(node, pos, src) && return true
+    _expr_or_disjunction_trivial(node, pos, src) && return true
+    return _expr_test_condition_vacuous(node, pos, src)
 end
 
 function _test_macro_valid_for_var(node::GreenNode, pos::Int, src::AbstractString, var::Symbol)
