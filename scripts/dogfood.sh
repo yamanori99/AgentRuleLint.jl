@@ -30,6 +30,9 @@
 #   json_exit if non-zero, otherwise extra_exit if non-zero, otherwise 0.
 #
 # Optional env: PR_NUMBER, HEAD_SHA (meta); DOGFOOD_JULIA (interpreter argv only).
+# DOGFOOD_ROOT: when set, repository root to check (and source for git worktree add);
+# must be an absolute path to an existing git work tree. Unset leaves root derived from
+# `dirname "$0")/..`. Linter worktrees and OUTPUT_DIR stay outside the root (see below).
 # DOGFOOD_APPROVAL_BY_REVIEW: when exactly `1`, every check adds `--approval-by-review`.
 # Unset or empty leaves behaviour byte-identical to omitting it. Any other value is a
 # usage error (exit 2, message names the variable) before any check runs.
@@ -52,6 +55,24 @@ ALLOWED_FORMATS=(human json agent)
 die_setup() {
   echo "dogfood: setup: $*" >&2
   exit "${SETUP_EXIT}"
+}
+
+fail_usage() {
+  echo "dogfood: $*" >&2
+  exit 2
+}
+
+resolve_repository_root() {
+  if [[ -n "${DOGFOOD_ROOT:-}" ]]; then
+    local candidate="${DOGFOOD_ROOT}"
+    [[ "${candidate}" == /* ]] || fail_usage "DOGFOOD_ROOT must be an absolute path (got: ${candidate})"
+    [[ -d "${candidate}" ]] || fail_usage "DOGFOOD_ROOT is not an existing directory (got: ${candidate})"
+    git -C "${candidate}" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+      || fail_usage "DOGFOOD_ROOT is not a git work tree (got: ${candidate})"
+    cd "${candidate}" && pwd
+    return
+  fi
+  cd "$(dirname "$0")/.." && pwd
 }
 
 validate_formats_csv() {
@@ -92,10 +113,15 @@ validate_formats_csv() {
   [[ "${found}" -eq 1 ]] || die_setup "FORMATS must include at least one allowed format"
 }
 
-root="$(
-  cd "$(dirname "$0")/.." && pwd
-)"
-cd "$root"
+root="$(resolve_repository_root)"
+cd "${root}" || die_setup "cd to repository root failed: ${root}"
+if [[ -n "${DOGFOOD_ROOT:-}" ]]; then
+  echo "dogfood: root=${root}" >&2
+fi
+
+# Checked tree: only git read commands and `worktree add` metadata under .git; no tracked-file writes.
+# WORKTREE_PARENT: fresh mktemp -d for the base-ref linter worktree (removed on EXIT).
+# OUTPUT_DIR: caller path or mktemp -d for human.log, meta.json, and other artifacts.
 
 WORKTREE_PARENT=""
 LINTER_WT=""
@@ -307,6 +333,11 @@ fi
 
 base_ref_name="${BASE_REF#origin/}"
 
+meta_root=""
+if [[ -n "${DOGFOOD_ROOT:-}" ]]; then
+  meta_root="${root}"
+fi
+
 if ! jq -n \
   --arg prn "${pr_number}" \
   --arg head_sha "${head_sha}" \
@@ -317,6 +348,7 @@ if ! jq -n \
   --arg julia_version "${julia_version}" \
   --arg julia_command "${julia_command}" \
   --arg julia_version_raw "${julia_version_raw}" \
+  --arg root "${meta_root}" \
   --argjson human_exit_code "${human_exit}" \
   --argjson json_exit_code "${json_exit}" \
   --argjson approval_by_review "${APPROVAL_BY_REVIEW}" \
@@ -333,7 +365,8 @@ if ! jq -n \
     human_exit_code: $human_exit_code,
     json_exit_code: $json_exit_code,
     approval_by_review: ($approval_by_review != 0)
-  }' > "${OUTPUT_DIR}/meta.json"; then
+  }
+  | if $root == "" then . else . + {root: $root} end' > "${OUTPUT_DIR}/meta.json"; then
   die_setup "failed to write meta.json"
 fi
 

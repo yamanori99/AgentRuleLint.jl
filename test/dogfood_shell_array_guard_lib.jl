@@ -14,17 +14,17 @@ end
 """Known-safe (line, var) pairs with reasons (non-empty on every path, or length-guarded block)."""
 function _dogfood_array_expansion_exceptions()::Vector{NTuple{3, Any}}
     return [
-        (68, "ALLOWED_FORMATS", "ALLOWED_FORMATS=(human json agent) is always non-empty"),
-        (73, "tokens", "only when ((\${#tokens[@]} > 0)) on line 72"),
-        (78, "ALLOWED_FORMATS", "ALLOWED_FORMATS=(human json agent) is always non-empty"),
-        (159, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 155 before use"),
-        (176, "OUTPUT_ARTIFACTS", "OUTPUT_ARTIFACTS=(...) is always non-empty"),
-        (184, "_guard_fmts", "only when ((\${#_guard_fmts[@]} > 0)) on line 183"),
-        (215, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 155 before use"),
-        (243, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 155 before use"),
-        (252, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 155 before use"),
-        (259, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 155 before use"),
-        (276, "_all_fmts", "only when ((\${#_all_fmts[@]} > 0)) on line 275"),
+        (89, "ALLOWED_FORMATS", "ALLOWED_FORMATS=(human json agent) is always non-empty"),
+        (94, "tokens", "only when ((\${#tokens[@]} > 0)) on line 93"),
+        (99, "ALLOWED_FORMATS", "ALLOWED_FORMATS=(human json agent) is always non-empty"),
+        (185, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 181 before use"),
+        (202, "OUTPUT_ARTIFACTS", "OUTPUT_ARTIFACTS=(...) is always non-empty"),
+        (210, "_guard_fmts", "only when ((\${#_guard_fmts[@]} > 0)) on line 209"),
+        (241, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 181 before use"),
+        (269, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 181 before use"),
+        (278, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 181 before use"),
+        (285, "DOGFOOD_JULIA_CMD", "[[ \${#DOGFOOD_JULIA_CMD[@]} -gt 0 ]] on line 181 before use"),
+        (302, "_all_fmts", "only when ((\${#_all_fmts[@]} > 0)) on line 301"),
     ]
 end
 
