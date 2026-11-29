@@ -68,6 +68,17 @@ function _push_malformed!(diags::Vector{Tuple{Int, String}}, seen::Set{Tuple{Int
     return
 end
 
+function detect_malformed_agentrulelint(source::AbstractString)
+    src = normalize_source(source)
+    tree = try
+        parse_source(src)
+    catch err
+        err isa ParseError || rethrow()
+        return detect_malformed_agentrulelint_text(src)
+    end
+    return detect_malformed_agentrulelint(src, tree)
+end
+
 function detect_malformed_agentrulelint(source::AbstractString, tree::SyntaxTree)
     src = normalize_source(source)
     diags = Vector{Tuple{Int, String}}()

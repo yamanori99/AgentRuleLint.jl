@@ -16,7 +16,9 @@ end
 function _prefix_before_byte_is_blank(source::AbstractString, byte_pos::Int)
     byte_pos <= 1 && return true
     line_start = _line_start_byte(source, line_number_at_byte(source, byte_pos))
-    prefix = source[line_start:prevind(source, min(byte_pos, ncodeunits(source)))]
+    end_byte = min(byte_pos - 1, ncodeunits(source))
+    end_byte < line_start && return true
+    prefix = slice_source(source, line_start, end_byte)
     return all(c -> whitespace_kind_for_char(c), prefix)
 end
 
@@ -24,32 +26,31 @@ function whitespace_kind_for_char(c::Char)
     return c == ' ' || c == '\t' || c == '\r' || c == '\n'
 end
 
-function _comment_token_text(_node, source::AbstractString, pos::Int)
-    byte_len = syntax_span(_node)
+function _comment_token_text(node, source::AbstractString, pos::Int)
+    byte_len = syntax_span(node)
     hi = min(pos + byte_len - 1, ncodeunits(source))
     lo = max(1, pos)
-    return String(@view source[lo:hi])
+    return slice_source(source, lo, hi)
+end
+
+function _walk_collect_comment_trivia!(out::Vector{Tuple{Int, SyntaxTree}}, node::SyntaxTree, pos::Int)
+    ch = syntax_children(node)
+    ch === nothing && return pos + syntax_span(node)
+    cpos = pos
+    for c in ch
+        if syntax_is_trivia(c)
+            kind(c) == COMMENT_KIND && push!(out, (cpos, c))
+            cpos += syntax_span(c)
+            continue
+        end
+        cpos = _walk_collect_comment_trivia!(out, c, cpos)
+    end
+    return cpos
 end
 
 function _collect_comment_trivia(tree::SyntaxTree, _source::AbstractString)
     out = Tuple{Int, SyntaxTree}[]
-    function walk(node::SyntaxTree, pos::Int)
-        ch = syntax_children(node)
-        ch === nothing && return pos + syntax_span(node)
-        cpos = pos
-        for c in ch
-            if syntax_is_trivia(c)
-                if kind(c) == COMMENT_KIND
-                    push!(out, (cpos, c))
-                end
-                cpos += syntax_span(c)
-                continue
-            end
-            cpos = walk(c, cpos)
-        end
-        return cpos
-    end
-    walk(tree, 1)
+    _walk_collect_comment_trivia!(out, tree, 1)
     return out
 end
 
