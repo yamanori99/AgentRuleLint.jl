@@ -17,6 +17,7 @@ function _push_builtin_violation!(
         msg::String,
         intent::String,
         do_not::String,
+        fix::String = "",
     )
     sp = span_from_byte_range(source, byte_start, byte_end)
     push!(
@@ -33,7 +34,8 @@ function _push_builtin_violation!(
             false,
             msg,
             intent,
-            do_not,
+            do_not;
+            fix = fix,
         ),
     )
     return nothing

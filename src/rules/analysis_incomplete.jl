@@ -131,6 +131,7 @@ const ANALYSIS_INCOMPLETE_RULE_DEF = RuleDef(
     Level.FORBID,
     "Fail closed when static analysis cannot finish (constant-fold budget).",
     "Pad files with enough folds to exhaust the budget and hide later findings, or suppress the incomplete diagnostic.",
+    "Split the expression or file so analysis can finish.",
     Dict{Symbol, String}(),
     "analysis_incomplete.jl",
     "test_analysis_incomplete.jl",
