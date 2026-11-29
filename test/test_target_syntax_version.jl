@@ -92,10 +92,10 @@ end
             "",
         )
         for (sv, src) in (
-            ("1.10", AgentRuleLint.SyntaxVersionSource.COMPAT),
-            ("$(VERSION.major).$(VERSION.minor)", AgentRuleLint.SyntaxVersionSource.RUNNING),
-            ("1.11", AgentRuleLint.SyntaxVersionSource.CLI),
-        )
+                ("1.10", AgentRuleLint.SyntaxVersionSource.COMPAT),
+                ("$(VERSION.major).$(VERSION.minor)", AgentRuleLint.SyntaxVersionSource.RUNNING),
+                ("1.11", AgentRuleLint.SyntaxVersionSource.CLI),
+            )
             res = AgentRuleLint.CheckResult(
                 [v],
                 true,
