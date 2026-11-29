@@ -23,9 +23,9 @@ function _skip_reason_skip_hits(root::AbstractString)
         res = AgentRuleLint.check(root; paths = [_CORPUS_REL], config_path = cfg_path)
         return filter(
             d ->
-                d.rule_id == "test-integrity-skip-reason" &&
-                    occursin("@test_skip requires", d.message) &&
-                    !d.suppressed,
+            d.rule_id == "test-integrity-skip-reason" &&
+                occursin("@test_skip requires", d.message) &&
+                !d.suppressed,
             res.violations,
         )
     finally

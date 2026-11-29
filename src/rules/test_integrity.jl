@@ -528,34 +528,34 @@ function _walk_test_integrity_node!(
             if skip_reason_only
                 _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
             else
-            args, argpos = _macrocall_args(node, pos)
-            if !isempty(args)
-                cond = args[1]
-                cp = argpos[1]
-                fold_res = test_condition_fold_result(cond, source, cp, consts)
-                if fold_res == TEST_FOLD_TRIVIAL
-                    _push_test_integrity!(
-                        diags,
-                        policy,
-                        path,
-                        source,
-                        pos,
-                        pos + syntax_span(node) - 1,
-                        "@test condition is trivially true after constant folding",
-                    )
-                elseif fold_res == TEST_FOLD_BUDGET
-                    push_analysis_incomplete!(
-                        diags,
-                        policy,
-                        path,
-                        source,
-                        pos,
-                        pos + syntax_span(node) - 1,
-                        TEST_INTEGRITY_RULE,
-                    )
+                args, argpos = _macrocall_args(node, pos)
+                if !isempty(args)
+                    cond = args[1]
+                    cp = argpos[1]
+                    fold_res = test_condition_fold_result(cond, source, cp, consts)
+                    if fold_res == TEST_FOLD_TRIVIAL
+                        _push_test_integrity!(
+                            diags,
+                            policy,
+                            path,
+                            source,
+                            pos,
+                            pos + syntax_span(node) - 1,
+                            "@test condition is trivially true after constant folding",
+                        )
+                    elseif fold_res == TEST_FOLD_BUDGET
+                        push_analysis_incomplete!(
+                            diags,
+                            policy,
+                            path,
+                            source,
+                            pos,
+                            pos + syntax_span(node) - 1,
+                            TEST_INTEGRITY_RULE,
+                        )
+                    end
                 end
-            end
-            _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
+                _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
             end
         elseif mname == "test_throws" && !skip_reason_only
             args, argpos = _macrocall_args(node, pos)
@@ -588,16 +588,16 @@ function _walk_test_integrity_node!(
     for (c, cp) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) ||
             _walk_test_integrity_node!(
-                diags,
-                policy,
-                path,
-                source,
-                consts,
-                c,
-                cp,
-                child_track;
-                skip_reason_only = skip_reason_only,
-            )
+            diags,
+            policy,
+            path,
+            source,
+            consts,
+            c,
+            cp,
+            child_track;
+            skip_reason_only = skip_reason_only,
+        )
     end
     return nothing
 end

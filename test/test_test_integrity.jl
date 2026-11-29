@@ -11,11 +11,8 @@
         return filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
     end
 
-    const _SKIP_REASON_CFG_SUFFIX = """
-
-[rules."test-integrity-skip-reason"]
-level = "deny"
-"""
+    const _SKIP_REASON_CFG_SUFFIX =
+        "\n\n[rules.\"test-integrity-skip-reason\"]\nlevel = \"deny\"\n"
 
     function ti_skip_reason_hits(rel)
         cfg_dir = abspath(mktempdir())
