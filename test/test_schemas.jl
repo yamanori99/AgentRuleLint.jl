@@ -159,6 +159,7 @@ function _apply_config_schema_site!(raw::Dict{String, Any}, site::_ConfigSchemaK
     rt = get!(rules, rid, Dict{String, Any}())
     rid == "shell-safety/process-pattern" && (raw["presets"] = ["shell-safety"])
     rid == "unsafe-boundary/strict" && (raw["presets"] = ["unsafe-boundary/strict"])
+    rid == "moved-definition" && (raw["presets"] = ["moved-definition"])
     rid in _INTEGRITY_RULE_IDS && (rt["level"] = "forbid")
     if !(rid in _INTEGRITY_RULE_IDS) &&
             !haskey(rt, "level") &&

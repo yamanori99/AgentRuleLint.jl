@@ -61,6 +61,7 @@ const TOP_LEVEL_CONFIG_TABLE = [
 ]
 
 const PRESET_RULE_TABLE_IDS = Dict{String, String}(
+    "moved-definition" => "moved-definition",
     "shell-safety" => "shell-safety/process-pattern",
     "unsafe-boundary/strict" => "unsafe-boundary/strict",
 )

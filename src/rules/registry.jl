@@ -20,6 +20,7 @@ function builtin_explain_extras(id::AbstractString)
     id == SHELL_SAFETY_PRESET_ID && return shell_safety_explain_extra()
     id == SILENT_CATCH_ID && return silent_catch_explain_extra()
     id == MANIFEST_SYNC_RULE && return manifest_sync_explain_extra()
+    id == MOVED_DEFINITION_RULE && return moved_definition_explain_extra()
     id == SCOPE_PATHS_RULE && return scope_paths_explain_extra()
     id == PROTECTED_PATHS_RULE && return protected_paths_explain_extra()
     return Dict{Symbol, String}()
@@ -63,6 +64,10 @@ function build_builtin_registry(policy::PolicyBundle)
             UNSAFE_BOUNDARY_STRICT_PRESET_ID,
             rule_def_to_spec(UNSAFE_BOUNDARY_STRICT_RULE_DEF),
         )
+        _register_builtin!(rules, spec)
+    end
+    if policy.moved_definition.active
+        spec = get(policy.rules, MOVED_DEFINITION_RULE, rule_def_to_spec(MOVED_DEFINITION_RULE_DEF))
         _register_builtin!(rules, spec)
     end
     if get(policy.rules, EXPECT_AUDIT_ID, nothing) === nothing
