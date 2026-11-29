@@ -1268,19 +1268,20 @@
     end
 
     @testset "DOGFOOD_ROOT" begin
-        @testset "DOGFOOD_ROOT reports protected-paths on scripts/dogfood.sh from external script" begin
+        @testset "protected-paths on scripts/dogfood.sh: #206 layout vs DOGFOOD_ROOT (#230)" begin
             repo, base_script = _repo_with_dogfood_pr_edit()
             bindir = _install_fake_julia_bin()
-            out = mktempdir()
+            out_old = mktempdir()
             ext_parent = mktempdir()
             external = joinpath(ext_parent, "dogfood-base.sh")
+            out_new = mktempdir()
             try
                 write(external, base_script)
                 chmod(external, 0o755)
-                proc, _stdout, stderr, _out, wt, meta = _run_dogfood(
+                proc_new, _stdout_new, stderr_new, _out_new, wt_new, meta_new = _run_dogfood(
                     repo,
                     bindir;
-                    output_dir = out,
+                    output_dir = out_new,
                     script_path = external,
                     run_dir = ext_parent,
                     extra_env = [
@@ -1288,41 +1289,31 @@
                         "STUB_REVIEW_SCENARIO" => "protected_dogfood_worktree",
                     ],
                 )
-                @test proc.exitcode == 1
-                human = read(joinpath(out, "human.log"), String)
-                @test occursin("scripts/dogfood.sh", human)
-                @test meta !== nothing
-                @test meta["root"] == repo
-                @test occursin("dogfood: root=$(repo)", stderr)
+                human_new = read(joinpath(out_new, "human.log"), String)
+                @test proc_new.exitcode == 1
+                @test occursin("scripts/dogfood.sh", human_new)
+                @test meta_new !== nothing
+                @test meta_new["root"] == repo
+                @test occursin("dogfood: root=$(repo)", stderr_new)
                 status = strip(git_read(repo, "status", "--porcelain"))
                 @test isempty(status)
-                @test wt == 1
+                @test wt_new == 1
+
+                write(joinpath(repo, "scripts", "dogfood.sh"), base_script)
+                chmod(joinpath(repo, "scripts", "dogfood.sh"), 0o755)
+                proc_old, _stdout_old, _stderr_old, _out_old, _wt_old, _meta_old = _run_dogfood(
+                    repo,
+                    bindir;
+                    output_dir = out_old,
+                    extra_env = ["STUB_REVIEW_SCENARIO" => "protected_dogfood_worktree"],
+                )
+                human_old = read(joinpath(out_old, "human.log"), String)
+                @test proc_old.exitcode == 0
+                @test !occursin("scripts/dogfood.sh", human_old)
             finally
                 rm(repo; force = true, recursive = true)
                 rm(bindir; force = true, recursive = true)
                 rm(ext_parent; force = true, recursive = true)
-            end
-        end
-
-        @testset "CI layout without DOGFOOD_ROOT hides scripts/dogfood.sh from protected-paths" begin
-            repo, base_script = _repo_with_dogfood_pr_edit()
-            bindir = _install_fake_julia_bin()
-            out = mktempdir()
-            try
-                write(joinpath(repo, "scripts", "dogfood.sh"), base_script)
-                chmod(joinpath(repo, "scripts", "dogfood.sh"), 0o755)
-                proc, _stdout, _stderr, _out, _wt, _meta = _run_dogfood(
-                    repo,
-                    bindir;
-                    output_dir = out,
-                    extra_env = ["STUB_REVIEW_SCENARIO" => "protected_dogfood_worktree"],
-                )
-                human = read(joinpath(out, "human.log"), String)
-                @test_broken occursin("scripts/dogfood.sh", human)
-                @test proc.exitcode == 0
-            finally
-                rm(repo; force = true, recursive = true)
-                rm(bindir; force = true, recursive = true)
             end
         end
 

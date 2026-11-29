@@ -333,68 +333,41 @@ fi
 
 base_ref_name="${BASE_REF#origin/}"
 
+meta_root=""
 if [[ -n "${DOGFOOD_ROOT:-}" ]]; then
-  if ! jq -n \
-    --arg prn "${pr_number}" \
-    --arg head_sha "${head_sha}" \
-    --arg merge_base_sha "${base_sha}" \
-    --arg base_ref "${base_ref_name}" \
-    --arg linter_commit_sha "${linter_sha}" \
-    --arg package_version "${pkg_version}" \
-    --arg julia_version "${julia_version}" \
-    --arg julia_command "${julia_command}" \
-    --arg julia_version_raw "${julia_version_raw}" \
-    --arg root "${root}" \
-    --argjson human_exit_code "${human_exit}" \
-    --argjson json_exit_code "${json_exit}" \
-    --argjson approval_by_review "${APPROVAL_BY_REVIEW}" \
-    '{
-      pr_number: (if $prn == "" then null else ($prn | tonumber) end),
-      head_sha: $head_sha,
-      merge_base_sha: $merge_base_sha,
-      base_ref: $base_ref,
-      linter_commit_sha: $linter_commit_sha,
-      package_version: $package_version,
-      julia_version: $julia_version,
-      julia_command: $julia_command,
-      julia_version_raw: $julia_version_raw,
-      root: $root,
-      human_exit_code: $human_exit_code,
-      json_exit_code: $json_exit_code,
-      approval_by_review: ($approval_by_review != 0)
-    }' > "${OUTPUT_DIR}/meta.json"; then
-    die_setup "failed to write meta.json"
-  fi
-else
-  if ! jq -n \
-    --arg prn "${pr_number}" \
-    --arg head_sha "${head_sha}" \
-    --arg merge_base_sha "${base_sha}" \
-    --arg base_ref "${base_ref_name}" \
-    --arg linter_commit_sha "${linter_sha}" \
-    --arg package_version "${pkg_version}" \
-    --arg julia_version "${julia_version}" \
-    --arg julia_command "${julia_command}" \
-    --arg julia_version_raw "${julia_version_raw}" \
-    --argjson human_exit_code "${human_exit}" \
-    --argjson json_exit_code "${json_exit}" \
-    --argjson approval_by_review "${APPROVAL_BY_REVIEW}" \
-    '{
-      pr_number: (if $prn == "" then null else ($prn | tonumber) end),
-      head_sha: $head_sha,
-      merge_base_sha: $merge_base_sha,
-      base_ref: $base_ref,
-      linter_commit_sha: $linter_commit_sha,
-      package_version: $package_version,
-      julia_version: $julia_version,
-      julia_command: $julia_command,
-      julia_version_raw: $julia_version_raw,
-      human_exit_code: $human_exit_code,
-      json_exit_code: $json_exit_code,
-      approval_by_review: ($approval_by_review != 0)
-    }' > "${OUTPUT_DIR}/meta.json"; then
-    die_setup "failed to write meta.json"
-  fi
+  meta_root="${root}"
+fi
+
+if ! jq -n \
+  --arg prn "${pr_number}" \
+  --arg head_sha "${head_sha}" \
+  --arg merge_base_sha "${base_sha}" \
+  --arg base_ref "${base_ref_name}" \
+  --arg linter_commit_sha "${linter_sha}" \
+  --arg package_version "${pkg_version}" \
+  --arg julia_version "${julia_version}" \
+  --arg julia_command "${julia_command}" \
+  --arg julia_version_raw "${julia_version_raw}" \
+  --arg root "${meta_root}" \
+  --argjson human_exit_code "${human_exit}" \
+  --argjson json_exit_code "${json_exit}" \
+  --argjson approval_by_review "${APPROVAL_BY_REVIEW}" \
+  '{
+    pr_number: (if $prn == "" then null else ($prn | tonumber) end),
+    head_sha: $head_sha,
+    merge_base_sha: $merge_base_sha,
+    base_ref: $base_ref,
+    linter_commit_sha: $linter_commit_sha,
+    package_version: $package_version,
+    julia_version: $julia_version,
+    julia_command: $julia_command,
+    julia_version_raw: $julia_version_raw,
+    human_exit_code: $human_exit_code,
+    json_exit_code: $json_exit_code,
+    approval_by_review: ($approval_by_review != 0)
+  }
+  | if $root == "" then . else . + {root: $root} end' > "${OUTPUT_DIR}/meta.json"; then
+  die_setup "failed to write meta.json"
 fi
 
 if [[ -f "${OUTPUT_DIR}/human.log" ]]; then
