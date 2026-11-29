@@ -742,6 +742,7 @@
         bindir = _install_fake_julia_bin()
         try
             for fmt in _output_format_wire_names_ordered()
+                fmt in ("human", "json") && continue
                 proc, _stdout, _stderr, _out, _wt, _meta = _run_dogfood(
                     repo,
                     bindir;

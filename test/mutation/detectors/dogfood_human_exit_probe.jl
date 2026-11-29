@@ -68,17 +68,16 @@ function main()
         out = mktempdir()
         script = joinpath(repo, "scripts", "dogfood.sh")
         cmd = `bash $script base-tip $out human,json`
-        env = Dict{String, String}()
-        for (k, v) in ENV
-            env[k] = v
-        end
-        delete!(env, "HOME")
-        delete!(env, "GIT_CONFIG_GLOBAL")
-        delete!(env, "GIT_CONFIG_NOSYSTEM")
-        env["PATH"] = "$(bindir):$(get(ENV, "PATH", ""))"
-        env["STUB_HUMAN_EXIT"] = "1"
-
-        proc = run(ignorestatus(setenv(cmd; dir = repo, env)))
+        proc = run(
+            ignorestatus(
+                setenv(
+                    cmd,
+                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "STUB_HUMAN_EXIT" => "1";
+                    dir = repo,
+                ),
+            ),
+        )
         code = proc.exitcode
         if code == 1
             exit(0)
