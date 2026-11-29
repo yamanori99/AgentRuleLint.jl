@@ -177,10 +177,10 @@ end
     @testset "length guard scope: read -a after assertion fails with line" begin
         script = read(_DOGFOOD_SCRIPT, String)
         patch = """
-[[ \${#READ_AFTER[@]} -gt 0 ]] || die_setup "empty"
-echo x | read -ra READ_AFTER
-echo \"\${READ_AFTER[@]}\"
-"""
+        [[ \${#READ_AFTER[@]} -gt 0 ]] || die_setup "empty"
+        echo x | read -ra READ_AFTER
+        echo \"\${READ_AFTER[@]}\"
+        """
         bad = script * patch
         violations = _assert_audit_fails(bad; var = "READ_AFTER")
         v = only(filter(x -> x.var == "READ_AFTER", violations))
@@ -190,10 +190,10 @@ echo \"\${READ_AFTER[@]}\"
     @testset "length guard scope: reassignment after assertion fails with line" begin
         script = read(_DOGFOOD_SCRIPT, String)
         patch = """
-[[ \${#REASSIGN_AFTER[@]} -gt 0 ]] || die_setup "empty"
-REASSIGN_AFTER=()
-echo \"\${REASSIGN_AFTER[@]}\"
-"""
+        [[ \${#REASSIGN_AFTER[@]} -gt 0 ]] || die_setup "empty"
+        REASSIGN_AFTER=()
+        echo \"\${REASSIGN_AFTER[@]}\"
+        """
         bad = script * patch
         violations = _assert_audit_fails(bad; var = "REASSIGN_AFTER")
         v = only(filter(x -> x.var == "REASSIGN_AFTER", violations))
