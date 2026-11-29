@@ -20,6 +20,7 @@ On Windows, `check`, `init`, `ratchet --write`, and `report` now exit **2** with
 an explicit unsupported-platform error instead of silently matching nothing on
 backslash paths. `explain`, `--help`, and `--version` still work. Full Windows
 support is tracked in [#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99).
+The host signal is `Sys.iswindows()` only (no task-local or other runtime override).
 
 ### test-integrity-skip-reason: opt-in syntax for skip/broken reasons (#35 step 1)
 

@@ -1,7 +1,7 @@
 include("mutation_lib.jl")
-using AgentRuleLint
 
 const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
+
 run_source_mutation(;
     name = "platform guard removed from check",
     rel_path = "src/AgentRuleLint.jl",
@@ -9,15 +9,10 @@ run_source_mutation(;
     replacement = "    try",
     verify = root -> begin
         script = """
-        using AgentRuleLint
-        task_local_storage()[AgentRuleLint._TLS_PLATFORM_WINDOWS_OVERRIDE] = true
-        try
-            AgentRuleLint.check($(repr(root)))
-            exit($_DETECT)
-        catch err
-            err isa AgentRuleLint.ConfigError || rethrow()
-            exit(0)
-        end
+        const ROOT = $(repr(root))
+        include(joinpath(ROOT, "test", "platform_wiring_lib.jl"))
+        v = platform_guard_wiring_violations(ROOT)
+        isempty(v) ? exit(0) : exit($_DETECT)
         """
         return mutation_verify_script(root, script; dir = root)
     end,
