@@ -51,6 +51,8 @@ type changes, property removal, and unrecognized keys.
 | Required property removed | Compatible | Breaking |
 | Property removed | Breaking | Breaking |
 | Enum value added | Compatible | Compatible |
+
+Adding `agent-instructions` to the config `presets` enum is **compatible** (input schema).
 | Enum value removed | Breaking | Breaking |
 | `description`, `title`, or `$comment` only | No bump | No bump |
 

@@ -32,6 +32,9 @@ function render_init_config()::String
         """
         agentrulelint_version = \"$pin\"
 
+        # Opt-in: protect agent instruction files (AGENTS.md, .cursor/**, etc.) from silent edits.
+        presets = [\"$AGENT_INSTRUCTIONS_PRESET\"]
+
         [rules.protected-paths]
         level = \"forbid\"
         """,
@@ -52,7 +55,9 @@ const INTEGRITY_FORBID_RULES = Set(
     ]
 )
 const DEFAULT_PROJECT_TOML_POLICY = "semantic"
-const KNOWN_PRESET_NAMES = Set(keys(PRESET_RULE_TABLE_IDS))
+const KNOWN_PRESET_NAMES = Set(
+    vcat(collect(String, keys(PRESET_RULE_TABLE_IDS)), collect(String, POLICY_ONLY_PRESET_NAMES)),
+)
 const MOVED_DEFINITION_RULE = "moved-definition"
 const SHELL_SAFETY_PRESET_ID = preset_rule_table_id("shell-safety")
 const UNSAFE_BOUNDARY_STRICT_PRESET_ID = preset_rule_table_id("unsafe-boundary/strict")
@@ -611,6 +616,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     unsafe_strict = _load_unsafe_boundary_strict_config(presets, rules)
     moved_def = _load_moved_definition_config(presets, rules)
     ptp, pglobs = _protected_paths_config(raw, rules)
+    pglobs = merge_agent_instructions_preset_globs(pglobs, raw, rules, presets)
     return PolicyBundle(
         ver,
         fmt,

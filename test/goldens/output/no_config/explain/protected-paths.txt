@@ -29,6 +29,12 @@ restricts which change types each entry reports (`added`, `modified`, `deleted`,
 Copy events differ from renames: a copy leaves the source in place, so only-destination match
 is `added`, both match is `copied` on the destination only, and only-source match is silent.
 
+Opt-in preset `agent-instructions` (`presets = ["agent-instructions"]`) adds globs for
+agent instruction files at any depth (`**/AGENTS.md`, `**/.agents/**`, `**/.cursor/**`,
+`**/.cursorrules`, and related patterns; `.github/copilot-instructions.md` is repo-root
+only). It does not remove auto-protected or configured paths; a path listed in both
+configured `paths` and the preset is reported once.
+
 Missing or unparsable TOML on either side of a compared change fails closed (exit 2).
 
 Integrity level: `protected-paths`, `ceiling-ratchet`, and `scope-paths` must always use

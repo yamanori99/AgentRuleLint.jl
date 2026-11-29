@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Opt-in preset `agent-instructions` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
+
+Enable with `presets = ["agent-instructions"]` to extend `protected-paths` with agent
+instruction files at any depth (`**/AGENTS.md`, `**/.agents/**`, `**/.cursor/**`, and
+related globs; `.github/copilot-instructions.md` remains repo-root only). Not
+auto-protected; `agentrulelint init` includes the preset in its template.
+Compatible config-schema bump (new preset enum value).
+
 ### test-integrity: more trivially true `@test` conditions ([#37](https://github.com/yamanori99/AgentRuleLint.jl/issues/37))
 
 The forbid-level trivial-true row now covers `isa` / `<:` to `Any`, folded `!false` /
@@ -34,6 +42,15 @@ set (compatible schema bump). See `docs/review-findings.md`.
 character literals as real expects. Parsed Julia sources use JuliaSyntax `Comment` trivia only;
 unparseable `.jl` files keep the conservative text scan. Findings may disappear only where they
 were false positives (not CI-breaking).
+
+### Dogfood `DOGFOOD_ROOT` ([#230](https://github.com/yamanori99/AgentRuleLint.jl/issues/230) part 1)
+
+`scripts/dogfood.sh` honours `DOGFOOD_ROOT` as the repository root to check (and the
+git worktree source) when set to an absolute path to an existing git work tree; unset
+leaves behaviour and output byte-identical to before. Invalid values exit **2** before
+checks. `meta.json` and stderr record the resolved root when `DOGFOOD_ROOT` is set.
+Linter worktrees and artifact output stay outside the checked tree (`mktemp -d` or
+caller-supplied paths).
 
 ### Dogfood `DOGFOOD_APPROVAL_BY_REVIEW` ([#70](https://github.com/yamanori99/AgentRuleLint.jl/issues/70) step 2)
 

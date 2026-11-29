@@ -46,7 +46,12 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
             AgentRuleLint.preset_rule_table_id("shell-safety")
         @test AgentRuleLint.UNSAFE_BOUNDARY_STRICT_PRESET_ID ==
             AgentRuleLint.preset_rule_table_id("unsafe-boundary/strict")
-        @test AgentRuleLint.KNOWN_PRESET_NAMES == Set(keys(AgentRuleLint.PRESET_RULE_TABLE_IDS))
+        @test AgentRuleLint.KNOWN_PRESET_NAMES == Set(
+            vcat(
+                collect(keys(AgentRuleLint.PRESET_RULE_TABLE_IDS)),
+                collect(String, AgentRuleLint.POLICY_ONLY_PRESET_NAMES),
+            ),
+        )
         for (name, rid) in AgentRuleLint.PRESET_RULE_TABLE_IDS
             @test rid == AgentRuleLint.preset_rule_table_id(name)
         end
