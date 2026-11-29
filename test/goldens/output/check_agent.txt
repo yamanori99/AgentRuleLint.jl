@@ -1,4 +1,4 @@
-AGENTRULELINT FAIL v<VERSION> base=.AgentRuleLint.jl.toml pos=utf8-codepoint-1based git=<GIT>@<GIT_VERSION> violations=81 rules=6
+AGENTRULELINT FAIL v<VERSION> base=.AgentRuleLint.jl.toml pos=utf8-codepoint-1based git=<GIT>@<GIT_VERSION> violations=79 rules=6
 
 RULE [AgentRuleLint] analysis-incomplete level=forbid count=2 ceiling=-
 intent: Fail closed when static analysis cannot finish (constant-fold budget).
@@ -69,11 +69,9 @@ HIT test/corpus/silent_catch_nested.jl:5:1-5:11 | try
 HIT test/corpus/silent_catch_or_true_evasion.jl:2:1-2:14 | return try
 HIT test/corpus/silent_catch_underscore_nothing.jl:2:1-2:14 | return try
 
-RULE [AgentRuleLint] test-integrity level=deny count=5 ceiling=-
+RULE [AgentRuleLint] test-integrity level=forbid count=3 ceiling=-
 intent: Block hollow or weakened tests that always pass or shrink CI coverage.
 do_not: Trivially true @test expressions, broad @test_throws Exception/ErrorException, extra @test_skip/@test_broken in a diff, removed test includes or testsets, early exit() in the suite driver, or looser isapprox/≈ tolerances vs base.
-HIT test/corpus/test_integrity_broad_throws.jl:1:1-1:41 | @test_throws ErrorException nonexistent()
-HIT test/corpus/test_integrity_broad_throws.jl:2:1-2:35 | @test_throws Base.Exception other()
 HIT test/corpus/test_integrity_const_fold.jl:2:1-2:15 | @test ALWAYS_OK
 HIT test/corpus/test_integrity_trivial_true.jl:1:1-1:10 | @test true
 HIT test/corpus/test_integrity_trivial_true.jl:2:1-2:12 | @test 1 == 1

@@ -1102,7 +1102,9 @@
     # Static audit in test_dogfood_bash_array_guard.jl covers Linux CI; runtime check on macOS bash 3.2.
     @testset "bash 3.2 set -u unset DOGFOOD_APPROVAL_BY_REVIEW" begin
         bash32 = _bash32_executable()
-        if bash32 !== nothing
+        if bash32 === nothing
+            @test_skip "bash 3.2 at /bin/bash not on this host (e.g. Linux CI); see test_dogfood_bash_array_guard.jl"
+        else
             repo = _two_commit_repo()
             bindir = _install_fake_julia_bin()
             out = mktempdir()
