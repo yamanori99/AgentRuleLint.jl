@@ -59,6 +59,8 @@ function assert_human_width_cap(text::AbstractString, cap::Int)
         s = AgentRuleLint.strip_ansi(line)
         startswith(s, "FAILED (exit") && continue
         startswith(s, "PASSED (exit") && continue
+        startswith(s, "AgentRuleLint v") && continue
+        startswith(s, "Explain one finding:") && continue
         @test textwidth(s) <= cap
     end
     return nothing

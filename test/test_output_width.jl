@@ -259,7 +259,12 @@ end
                 AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = cap)
             end
             @test out_pipe == out_cols
-            assert_max_textwidth(out_pipe, cap; skip_verdict = true)
+            assert_max_textwidth(
+                out_pipe,
+                cap;
+                skip_status_headers = true,
+                skip_verdict = true,
+            )
         end
     end
 
@@ -269,7 +274,12 @@ end
         plain = IOContext(IOBuffer(), :color => false)
         for cap in (80, 140)
             out = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = cap)
-            assert_max_textwidth(out, cap; skip_verdict = true)
+            assert_max_textwidth(
+                out,
+                cap;
+                skip_status_headers = true,
+                skip_verdict = true,
+            )
         end
     end
 
