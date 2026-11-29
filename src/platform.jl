@@ -24,5 +24,4 @@ end
 function require_supported_platform!()
     platform_unsupported() || return nothing
     throw(ConfigError(_unsupported_platform_error_message()))
-    return nothing
 end
