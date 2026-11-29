@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Public API: no exports; `SourceError` replaces `ParseError` ([#52](https://github.com/yamanori99/AgentRuleLint.jl/issues/52))
+
+**[CI-breaking]** Library callers must qualify supported names (`AgentRuleLint.check`, …);
+`using AgentRuleLint` no longer brings API symbols into scope. Exports are removed; the
+supported surface is marked with Julia `public` instead. `ParseError` is renamed to
+`SourceError` (no alias) to reflect non-parse failures and avoid clashing with
+`JuliaSyntax.ParseError`. CLI exit codes and user-facing messages are unchanged.
+
 ### test-integrity-skip-reason: opt-in syntax for skip/broken reasons (#35 step 1)
 
 Built-in rule `test-integrity-skip-reason` (default `allow`) requires machine-checkable

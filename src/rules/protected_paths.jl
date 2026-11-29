@@ -282,16 +282,16 @@ end
 
 function _read_working_text(root::AbstractString, relpath::AbstractString)
     ap = joinpath(root, relpath)
-    isfile(ap) || throw(ParseError("file not found: $relpath"))
+    isfile(ap) || throw(SourceError("file not found: $relpath"))
     bytes = read(ap)
-    isvalid(String, bytes) || throw(ParseError("file is not valid UTF-8: $relpath"))
+    isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
     return String(bytes)
 end
 
 function _read_base_text(root::AbstractString, base::AbstractString, relpath::AbstractString)
     sha = git_resolve_commit_sha(root, base)
     git_tree_path_exists(root, sha, relpath) ||
-        throw(ParseError("missing file at diff base: $relpath"))
+        throw(SourceError("missing file at diff base: $relpath"))
     return git_show_blob_at_commit(root, sha, relpath)
 end
 
@@ -379,7 +379,7 @@ function _project_toml_semantic_ok(
     head = _parse_toml_policy!(_read_working_text(root, relpath), relpath)
     sha = git_resolve_commit_sha(root, base)
     if !git_tree_path_exists(root, sha, relpath)
-        st == 'A' || throw(ParseError("missing Project.toml at diff base: $relpath"))
+        st == 'A' || throw(SourceError("missing Project.toml at diff base: $relpath"))
         return isempty(project_toml_semantic_violations(Dict(), head))
     end
     base_text = git_show_blob_at_commit(root, sha, relpath)

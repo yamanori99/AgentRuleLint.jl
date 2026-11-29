@@ -86,7 +86,7 @@ end
 
 Return `(present, CeilingEntry)` for `.agentrulelint/ceilings.toml` at `ref`.
 Resolves `ref` to a commit, probes the tree with `git ls-tree`, then reads the blob.
-Git or TOML errors are fail-closed (`GitError` / `ConfigError` / `ParseError`).
+Git or TOML errors are fail-closed (`GitError` / `ConfigError` / `SourceError`).
 """
 function load_ceilings_at_git_ref(root::AbstractString, ref::AbstractString, policy::PolicyBundle)
     root = abspath(String(root))

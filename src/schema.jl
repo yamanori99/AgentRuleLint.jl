@@ -282,3 +282,4 @@ function write_schemas()
     write(joinpath(SCHEMAS_DIR, "config.schema.json"), schema_json_text(config_schema()))
     return nothing
 end
+public config_schema, output_schema, write_schemas

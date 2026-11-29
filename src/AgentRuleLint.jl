@@ -6,10 +6,6 @@ using PrecompileTools
 using StyledStrings
 using TOML
 using SHA
-export CheckResult, RuleSpec, Span, Violation, check
-export ConfigError, GitError, InternalError, ParseError
-export lowest_compat_julia_version, parse_syntax_version_cli, resolve_target_syntax_version
-
 const AGENTRULELINT_VERSION = pkgversion(@__MODULE__)
 const JULIASYNTAX_LOADED_VERSION_STRING = string(pkgversion(JuliaSyntax))
 
@@ -40,7 +36,6 @@ include("format/human.jl")
 include("format/agent.jl")
 include("format/report.jl")
 include("schema.jl")
-export config_schema, output_schema, write_schemas
 
 function _normalize_check_inputs!(kwargs)
     validate_policy_source_kwargs(;
@@ -88,6 +83,7 @@ function check(root::AbstractString; kwargs...)
         throw(InternalError(format_error(err), bt))
     end
 end
+public check
 
 function _parse_diagnostic_width_cli(raw::AbstractString)
     s = strip(String(raw))
