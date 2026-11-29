@@ -1,6 +1,5 @@
 using AgentRuleLint
 using JSON
-using TOML
 using Test
 
 const _DOTTED_AND = "x .&& y\n"

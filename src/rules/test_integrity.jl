@@ -647,16 +647,31 @@ function _head_runtests_normalized(contexts::Vector{FileContext}, root::Abstract
     return normalize_source(read(ap, String))
 end
 
-function _base_runtests_include_set(root::AbstractString, sha::AbstractString)
+function _base_runtests_include_set(
+        root::AbstractString,
+        sha::AbstractString,
+        syntax_version::VersionNumber,
+    )
     git_tree_path_exists(root, sha, RUNTESTS_REL) || return Set{String}()
     base_src = git_show_blob_at_commit(root, sha, RUNTESTS_REL)
-    return Set(_normalize_test_include_path(p) for p in literal_include_graph(base_src) if p != RUNTESTS_REL)
+    return Set(
+        _normalize_test_include_path(p) for p in
+        literal_include_graph(base_src; syntax_version = syntax_version) if p != RUNTESTS_REL
+    )
 end
 
-function _head_runtests_include_set(head_src::AbstractString; tree = nothing)
+function _head_runtests_include_set(
+        head_src::AbstractString;
+        tree = nothing,
+        syntax_version::VersionNumber,
+    )
     isempty(head_src) && return Set{String}()
     return Set(
-        _normalize_test_include_path(p) for p in literal_include_graph(head_src; tree = tree) if p != RUNTESTS_REL
+        _normalize_test_include_path(p) for p in literal_include_graph(
+            head_src;
+            tree = tree,
+            syntax_version = syntax_version,
+        ) if p != RUNTESTS_REL
     )
 end
 
@@ -765,6 +780,7 @@ function _diff_deleted_test_files!(
         diff_scope::DiffScope,
         contexts::Vector{FileContext},
         path_events::Vector{DiffPathEvent},
+        syntax_version::VersionNumber,
     )
     diags = Violation[]
     sha = git_resolve_commit_sha(root, diff_base)
@@ -777,8 +793,12 @@ function _diff_deleted_test_files!(
             break
         end
     end
-    head_includes = _head_runtests_include_set(head_rt; tree = runtests_tree)
-    base_includes = _base_runtests_include_set(root, sha)
+    head_includes = _head_runtests_include_set(
+        head_rt;
+        tree = runtests_tree,
+        syntax_version = syntax_version,
+    )
+    base_includes = _base_runtests_include_set(root, sha, syntax_version)
 
     for f in diff_scope.files
         if f.path == RUNTESTS_REL && f.status == 'D'
@@ -880,7 +900,18 @@ function run_test_integrity(
     sha = git_resolve_commit_sha(root, diff_base)
     if diff_scope !== nothing
         path_events = git_diff_path_events(root, diff_base)
-        append!(diags, _diff_deleted_test_files!(policy, root, diff_base, diff_scope, contexts, path_events))
+        append!(
+            diags,
+            _diff_deleted_test_files!(
+                policy,
+                root,
+                diff_base,
+                diff_scope,
+                contexts,
+                path_events,
+                syntax_version,
+            ),
+        )
     end
     for fc in contexts
         path = fc.parsed.path
