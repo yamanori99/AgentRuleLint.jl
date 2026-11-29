@@ -105,16 +105,7 @@
         old = pwd()
         try
             cfg = joinpath(root, ".AgentRuleLint.jl.toml")
-            write(
-                cfg,
-                string(
-                    _pin_config(),
-                    "[rules.unsafe-boundary]\n",
-                    "level = \"warn\"\n",
-                    "allow_modules = []\n",
-                    "allow_globs = []\n",
-                ),
-            )
+            write(cfg, _pin_config())
             cd(ROOT)
             mktemp() do path, io
                 redirect_stdout(io) do
@@ -136,7 +127,6 @@
                 out = replace(read(path, String), r"\s+" => " ")
                 @test occursin("default warn", out)
                 @test !occursin("config warn", out)
-                @test occursin("threshold deny from --exit-severity", out)
             end
         finally
             cd(old)

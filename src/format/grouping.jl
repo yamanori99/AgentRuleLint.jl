@@ -87,7 +87,7 @@ function _human_rule_breakdown(pairs::Vector{Pair{String, Int}})
     return join(["$(rid) $n" for (rid, n) in pairs], ", ")
 end
 
-function _human_verdict_counts(violations::Vector{Violation})
+function _human_verdict_counts(result::CheckResult, violations::Vector{Violation})
     fix_vs = Violation[]
     ask_vs = Violation[]
     info_vs = Violation[]
@@ -96,6 +96,10 @@ function _human_verdict_counts(violations::Vector{Violation})
         d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL && push!(ask_vs, d)
         d.disposition == FindingDisposition.INFORMATION && push!(info_vs, d)
     end
+    if result.approval_by_review
+        ask_all = needs_approval_active_violations(result.violations)
+        ask_vs = ask_all
+    end
     parts = String[]
     !isempty(fix_vs) &&
         push!(parts, "fix $(length(fix_vs)) ($(_human_rule_breakdown(_human_rule_counts(fix_vs))))")
@@ -103,17 +107,24 @@ function _human_verdict_counts(violations::Vector{Violation})
         push!(parts, "ask $(length(ask_vs)) ($(_human_rule_breakdown(_human_rule_counts(ask_vs))))")
     !isempty(info_vs) &&
         push!(parts, "info $(length(info_vs)) ($(_human_rule_breakdown(_human_rule_counts(info_vs))))")
-    return join(parts, ", ")
+    return isempty(parts) ? "no findings" : join(parts, ", ")
 end
 
 function human_verdict_line(result::CheckResult, violations::Vector{Violation})
     status = result.exit_code == 0 ? "PASSED" : "FAILED"
-    if isempty(violations)
+    ask_vs = result.approval_by_review ?
+        needs_approval_active_violations(result.violations) :
+        Violation[
+            d for d in violations if d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL
+        ]
+    cli_threshold = result.exit_severity_source == SeveritySource.CLI &&
+        result.exit_severity != result.baseline_exit_severity
+    if isempty(violations) && isempty(ask_vs) && result.below_threshold_count == 0 && !cli_threshold
         return "$status (exit $(result.exit_code)): no findings"
     end
-    counts = _human_verdict_counts(violations)
+    counts = _human_verdict_counts(result, violations)
     line = "$status (exit $(result.exit_code)): $counts."
-    any(d -> d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL, violations) &&
+    !isempty(ask_vs) &&
         (line = line * " Do not edit protected files to clear them.")
     if result.exit_severity_source == SeveritySource.CLI &&
             result.exit_severity != result.baseline_exit_severity

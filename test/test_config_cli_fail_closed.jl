@@ -233,7 +233,9 @@
                 @test AgentRuleLint.cli_main(["check", "sample.jl", "--format", "human", "--output", out]) == 0
                 body = read(out, String)
                 @test !occursin("\"type\":\"header\"", replace(body, " " => ""))
-                @test occursin(r"PASSED|FAILED", body)
+                lines = split(strip(body), '\n'; keepempty = false)
+                verdict = lines[end]
+                @test verdict == "PASSED (exit 0): no findings"
             end
         finally
             rm(root, recursive = true, force = true)

@@ -66,6 +66,11 @@ function format_human(
     buf = IOBuffer()
     violations = active_violations(result.violations)
     if isempty(violations)
+        ver = something(_agentrulelint_version, string(AGENTRULELINT_VERSION))
+        banner = human_policy_banner(result, ver)
+        notice = format_config_notice_line(result.config_notice)
+        println(buf, banner)
+        !isempty(notice) && _human_print_line!(buf, width, notice)
         println(buf, human_verdict_line(result, violations))
         return String(take!(buf))
     end
@@ -97,8 +102,20 @@ function format_human(
                 if show_diff
                     _human_print_line!(buf, width, _human_protected_loc_line(d))
                     _human_print_protected_diff!(buf, d.diff_preview, width)
+                    if d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL
+                        snip = snippet_for_violation(root, d)
+                        if !isempty(snip)
+                            line = HUMAN_FINDING_INDENT * "`" * snip * "`"
+                            _human_print_line!(buf, width, line)
+                        end
+                    end
                 elseif is_prot
-                    _human_print_line!(buf, width, _human_protected_loc_line(d))
+                    line = if d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL
+                        _human_finding_line(root, d, i <= HUMAN_EXCERPT_CAP, width)
+                    else
+                        _human_protected_loc_line(d)
+                    end
+                    _human_print_line!(buf, width, line)
                 else
                     line = _human_finding_line(root, d, i <= HUMAN_EXCERPT_CAP, width)
                     _human_print_line!(buf, width, line)

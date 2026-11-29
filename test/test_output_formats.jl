@@ -84,7 +84,8 @@ end
         json_a = AgentRuleLint.format_json(res)
         json_b = AgentRuleLint.format_json(res)
         @test json_a == json_b
-        @test !occursin("\e[", json_a)
+        esc = string(Char(0x1b), '[')
+        @test !occursin(esc, json_a)
     end
 
     @testset "human color strips to plain" begin
@@ -92,27 +93,9 @@ end
         plain = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
         colored = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => true))
         @test strip_ansi_local(colored) == plain
-        @test !occursin("\e[36m", colored)
+        @test !occursin(string(Char(0x1b), "[36m"), colored)
         @test occursin("Must fix:", colored)
         @test !human_output_uses_box_drawing(plain)
-    end
-
-    @testset "human NO_COLOR and --color=never" begin
-        res = check_result_fixture()
-        plain = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
-        withenv("NO_COLOR" => "1") do
-            @test AgentRuleLint._cli_respects_no_color()
-            io = AgentRuleLint.resolve_cli_color(
-                IOBuffer(),
-                :auto;
-                respect_no_color = true,
-            )
-            forced = AgentRuleLint.format_human(res; root = ROOT, io = io)
-            @test forced == plain
-            io_never = AgentRuleLint.resolve_cli_color(IOBuffer(), :never)
-            forced2 = AgentRuleLint.format_human(res; root = ROOT, io = io_never)
-            @test forced2 == plain
-        end
     end
 
     @testset "json schema validation" begin

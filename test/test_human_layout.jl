@@ -73,7 +73,8 @@ end
         res = _layout_result(AgentRuleLint.Violation[]; exit_code = 0)
         out = AgentRuleLint.format_human(res; root = ROOT, io = io)
         _assert_layout_golden("no_findings.txt", out)
-        @test out == "PASSED (exit 0): no findings\n"
+        @test endswith(strip(out), "PASSED (exit 0): no findings")
+        @test occursin("AgentRuleLint v", out)
     end
 
     @testset "one finding" begin
@@ -167,6 +168,30 @@ end
         @test length(loc_lines) == 4
         with_ticks = count(l -> occursin('`', l), loc_lines)
         @test with_ticks == 3
+    end
+
+    @testset "approval by review only" begin
+        preview = "@@ -1 +1 @@\n-old\n+new"
+        d = _layout_violation(
+            rule_id = "protected-paths",
+            message = "protected path changed; changed lines 1 (+1 -0)",
+            disposition = AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL,
+            fix = "",
+            path = "docs/owned.txt",
+            diff_preview = preview,
+        )
+        res = _layout_result([d]; exit_code = 0, approval_by_review = true)
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        _assert_layout_golden("approval_review_only.txt", out)
+        @test occursin("-old", out)
+        lines = split(strip(out), '\n'; keepempty = false)
+        verdict = lines[end]
+        @test startswith(verdict, "PASSED (exit 0):")
+        @test occursin("ask 1 (protected-paths 1)", verdict)
+        @test occursin("Do not edit protected files", verdict)
+        tail = join(lines[max(1, end - 2):end], '\n')
+        @test occursin("Explain one finding:", tail)
+        @test !occursin("()", verdict)
     end
 
     @testset "protected diff preview" begin
