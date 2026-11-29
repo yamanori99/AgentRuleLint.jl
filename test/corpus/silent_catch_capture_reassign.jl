@@ -6,5 +6,5 @@ function capture_reassign_before_assert()
         err = e
     end
     err = nothing
-    @test err === nothing
+    return @test err === nothing
 end

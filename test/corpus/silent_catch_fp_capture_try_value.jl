@@ -5,7 +5,7 @@ function capture_try_value_isa()
     catch e
         e
     end
-    @test err isa ErrorException
+    return @test err isa ErrorException
 end
 
 function capture_try_value_not_nothing()
@@ -15,7 +15,7 @@ function capture_try_value_not_nothing()
     catch e
         e
     end
-    @test err !== nothing
+    return @test err !== nothing
 end
 
 function capture_try_value_showerror()
@@ -25,5 +25,5 @@ function capture_try_value_showerror()
     catch e
         e
     end
-    @test occursin("message", sprint(showerror, err))
+    return @test occursin("message", sprint(showerror, err))
 end

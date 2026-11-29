@@ -5,5 +5,5 @@ function capture_then_log()
     catch e
         err = e
     end
-    @info "captured" exception = err
+    return @info "captured" exception = err
 end

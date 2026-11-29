@@ -5,7 +5,7 @@ function capture_assert_inside_if()
     catch e
         err = e
     end
-    if err !== nothing
+    return if err !== nothing
         @test err isa ErrorException
     end
 end

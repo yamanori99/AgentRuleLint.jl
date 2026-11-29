@@ -6,5 +6,5 @@ function capture_assert_on_other_var()
     catch e
         err = e
     end
-    @test other isa ErrorException
+    return @test other isa ErrorException
 end

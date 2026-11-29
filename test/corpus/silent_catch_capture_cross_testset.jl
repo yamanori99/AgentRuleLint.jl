@@ -7,7 +7,7 @@ function capture_cross_testset()
             err = e
         end
     end
-    @testset "assert" begin
+    return @testset "assert" begin
         @test err isa ErrorException
     end
 end

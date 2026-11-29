@@ -55,7 +55,7 @@ function run_silent_catch(fc::FileContext, policy::PolicyBundle)
         )
         swallows || continue
         if startswith(path, "test/") &&
-           captured_exception_test_asserted(tree, source, site)
+                captured_exception_test_asserted(tree, source, site)
             continue
         end
         dodge = catch_var_dodge_name(site.catch_var)

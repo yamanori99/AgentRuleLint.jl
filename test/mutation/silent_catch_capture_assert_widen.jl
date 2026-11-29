@@ -6,10 +6,10 @@ run_source_mutation(;
     needle = """        _macro_is_test_assert(st, sp, src) &&
             _tree_references_identifier(st, sp, src, vname) &&
             return true
-""",
+    """,
     replacement = """        _tree_references_identifier(st, sp, src, vname) &&
             return true
-""",
+    """,
     verify = root -> begin
         cmd = _julia_project_cmd(
             root,

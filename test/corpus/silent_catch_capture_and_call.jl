@@ -6,5 +6,5 @@ function capture_catch_also_calls()
         err = e
         println(e)
     end
-    @test err isa ErrorException
+    return @test err isa ErrorException
 end
