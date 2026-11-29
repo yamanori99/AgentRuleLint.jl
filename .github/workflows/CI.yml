@@ -402,16 +402,17 @@ jobs:
         with:
           cache-scratchspaces: false
 
-      - name: Run dogfood script (PR tree until base branch ships scripts/dogfood.sh)
+      - name: Run dogfood script from base ref (not PR tree)
         shell: bash
         env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
           DOGFOOD_DIR: ${{ runner.temp }}/dogfood
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           : "${GITHUB_BASE_REF:?GITHUB_BASE_REF unset (pull_request only)}"
-          ./scripts/dogfood.sh "origin/${GITHUB_BASE_REF}" "${DOGFOOD_DIR}" "human,json"
+          bash test/support/ci_dogfood_from_base.sh run
 
       - name: Upload dogfood findings
         if: always()
