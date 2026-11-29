@@ -191,7 +191,7 @@ function _config_value_kind_schema(kind::ConfigValueKind.T)
             "pattern" => CONFIG_SCHEMA_VERSION_PIN_PATTERN,
         )
     elseif kind == ConfigValueKind.PRESET_LIST
-        names = sort(collect(String, keys(PRESET_RULE_TABLE_IDS)))
+        names = sort(collect(String, KNOWN_PRESET_NAMES))
         return Dict{String, Any}(
             "type" => "array",
             "items" => Dict{String, Any}("type" => "string", "enum" => names),
