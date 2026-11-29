@@ -7,5 +7,6 @@ Needs owner approval:
           -line2
           +changed
 
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
 Explain one finding: agentrulelint explain protected-paths
 FAILED (exit 1): ask 1 (protected-paths 1). Do not edit protected files to clear them.

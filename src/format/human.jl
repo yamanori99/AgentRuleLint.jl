@@ -110,12 +110,12 @@ function format_human(
             println(buf, "... ($omitted finding locations omitted; display cap $(HUMAN_LOCATION_CAP_TOTAL))")
     end
 
-    println(buf, human_explain_line(sections))
-    println(buf, human_verdict_line(result, violations))
-    return String(take!(buf))
-end
-
-"""True when `text` uses Julia logging box-drawing (disallowed in human check output)."""
-function human_output_uses_box_drawing(text::AbstractString)
-  return occursin('┌', text) || occursin('│', text) || occursin('└', text)
+    ver = something(_agentrulelint_version, string(AGENTRULELINT_VERSION))
+    banner = human_policy_banner(result, ver)
+    notice = format_config_notice_line(result.config_notice)
+    _human_print_line!(buf, width, banner)
+    !isempty(notice) && _human_print_line!(buf, width, notice)
+  println(buf, human_explain_line(sections))
+  println(buf, human_verdict_line(result, violations))
+  return String(take!(buf))
 end

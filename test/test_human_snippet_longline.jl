@@ -78,7 +78,7 @@ end
                 for w in (80, 140)
                     human = AgentRuleLint.format_human(res; root = dir, io = io, output_width = w)
                     assert_human_width_cap(human, w)
-                    @test !AgentRuleLint.human_output_uses_box_drawing(human)
+                    @test !human_output_uses_box_drawing(human)
                     section = protected_paths_section(human)
                     want_after = read(joinpath(LONGLINE_GOLDEN_DIR, "after_w$(w)_gutter.txt"), String)
                     @test section == chomp(want_after)

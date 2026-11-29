@@ -35,6 +35,11 @@ function _golden_normalize_text(
 end
 
 """Drop the JSONL header object (`"type":"header"`)."""
+# True when human check output still uses Julia logging box-drawing.
+function human_output_uses_box_drawing(text::AbstractString)
+    return occursin('┌', text) || occursin('│', text) || occursin('└', text)
+end
+
 function _golden_json_without_header(text::AbstractString)
     lines = split(text, '\n'; keepempty = true)
     kept = String[]

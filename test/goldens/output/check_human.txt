@@ -165,5 +165,6 @@ Must fix:
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_qualified_names.jl:5:12 `Base.unsafe_load(C_NULL)`
 
+AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8…
 Explain one finding: agentrulelint explain test-integrity
 FAILED (exit 1): fix 89 (analysis-incomplete 2, expect-audit 24, project/no-internal-codename 16, silent-catch 14, test-integrity 13, unsafe-boundary 20).

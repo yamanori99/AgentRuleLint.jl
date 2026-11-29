@@ -126,7 +126,7 @@ end
     @testset "non-TTY human output is identical across COLUMNS" begin
         outs = [corpus_human_text(c) for c in (nothing, 40, 200)]
         @test all(o -> o == outs[1], outs)
-        @test !AgentRuleLint.human_output_uses_box_drawing(outs[1])
+        @test !human_output_uses_box_drawing(outs[1])
     end
 
     @testset "agent output is identical across COLUMNS" begin
@@ -170,7 +170,7 @@ end
                 skip_code_gutter = true,
                 gutter_underline_vs_excerpt = true,
             )
-            @test !AgentRuleLint.human_output_uses_box_drawing(out_pin)
+            @test !human_output_uses_box_drawing(out_pin)
         end
     end
 

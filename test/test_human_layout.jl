@@ -62,8 +62,8 @@ end
     @testset "no box drawing or logging frame" begin
         res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus", "split_string.jl")])
         out = AgentRuleLint.format_human(res; root = ROOT, io = io)
-        @test !AgentRuleLint.human_output_uses_box_drawing(out)
-        @test !occursin("AgentRuleLint v", out)
+        @test !human_output_uses_box_drawing(out)
+        @test occursin("AgentRuleLint v", out)
         @test !occursin("intent:", out)
         @test !occursin("do_not:", out)
         @test !startswith(out, "Summary:")
@@ -124,10 +124,11 @@ end
         _assert_layout_golden("many_findings.txt", out)
         lines = split(strip(out), '\n')
         @test length(lines) >= 3
+        @test occursin("display cap 200", out)
         tail = join(lines[max(1, end - 2):end], '\n')
+        @test occursin("Explain one finding:", tail)
         @test occursin("FAILED (exit", tail)
         @test occursin("test-integrity", tail)
-        @test occursin("display cap 200", out)
     end
 
     @testset "mixed dispositions" begin
@@ -150,6 +151,22 @@ end
         tail = join(split(strip(out), '\n')[max(1, end - 2):end], '\n')
         @test occursin("FAILED (exit", tail)
         @test occursin("protected-paths", tail)
+    end
+
+    @testset "excerpt cap three per rule group" begin
+        paths = (
+            joinpath("test", "corpus", "split_string.jl"),
+            joinpath("test", "corpus", "block_expect.jl"),
+            joinpath("test", "corpus", "expect_blank_line.jl"),
+            joinpath("test", "corpus", "expect_anchor_mismatch.jl"),
+        )
+        vs = [_layout_violation(path = p, line = 1, message = "same") for p in paths]
+        res = _layout_result(vs)
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        loc_lines = filter(l -> startswith(l, "        test/corpus/"), split(out, '\n'; keepempty = false))
+        @test length(loc_lines) == 4
+        with_ticks = count(l -> occursin('`', l), loc_lines)
+        @test with_ticks == 3
     end
 
     @testset "protected diff preview" begin

@@ -94,7 +94,20 @@ end
         @test strip_ansi_local(colored) == plain
         @test !occursin("\e[36m", colored)
         @test occursin("Must fix:", colored)
-        @test !AgentRuleLint.human_output_uses_box_drawing(plain)
+        @test !human_output_uses_box_drawing(plain)
+    end
+
+    @testset "human NO_COLOR and --color=never" begin
+        res = check_result_fixture()
+        plain = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
+        withenv("NO_COLOR" => "1") do
+            io = AgentRuleLint.resolve_cli_color(IOBuffer(), :auto)
+            forced = AgentRuleLint.format_human(res; root = ROOT, io = io)
+            @test forced == plain
+            io_never = AgentRuleLint.resolve_cli_color(IOBuffer(), :never)
+            forced2 = AgentRuleLint.format_human(res; root = ROOT, io = io_never)
+            @test forced2 == plain
+        end
     end
 
     @testset "json schema validation" begin

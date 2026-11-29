@@ -8,5 +8,6 @@ Must fix:
   fix: Catch only the expected exception type; rethrow() otherwise.
         src/a.jl:1:1
 
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
 Explain one finding: agentrulelint explain expect-audit
 FAILED (exit 1): fix 2 (expect-audit 1, silent-catch 1).

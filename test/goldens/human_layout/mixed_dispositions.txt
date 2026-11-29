@@ -11,5 +11,6 @@ Needs owner approval:
   protected-paths (1): protected path changed; changed lines 1 (+1 -0)
         .JETLSConfig.toml:1:1 (+1 -0)
 
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
 Explain one finding: agentrulelint explain test-integrity
 FAILED (exit 1): fix 1 (test-integrity 1), ask 1 (protected-paths 1). Do not edit protected files to clear them.

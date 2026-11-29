@@ -72,5 +72,6 @@ Must fix:
   fix: it.
         test/corpus/trailing_expect.jl:1:1 `x = 1 # agentrulelint-expect: expec…
 
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git:…
 Explain one finding: agentrulelint explain silent-catch
 FAILED (exit 1): fix 34 (expect-audit 20, silent-catch 14).
