@@ -243,7 +243,7 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │ ... (+1 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-┌ Error: [AgentRuleLint] test-integrity [deny] (5 violations, ceiling 0)
+┌ Error: [AgentRuleLint] test-integrity [forbid] (3 violations, ceiling 0)
 │   intent: Block hollow or weakened tests that always pass or shrink CI
 │           coverage.
 │   do_not: Trivially true @test expressions, broad @test_throws
@@ -251,12 +251,6 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │           removed test includes or testsets, early exit() in the suite driver,
 │           or looser isapprox/≈ tolerances vs base.
 │
-│   test/corpus/test_integrity_broad_throws.jl:1:1-1:41
-│     @test_throws uses overly broad exception type (ErrorException)
-│     > @test_throws ErrorException nonexistent()
-│   test/corpus/test_integrity_broad_throws.jl:2:1-2:35
-│     @test_throws uses overly broad exception type (Base.Exception)
-│     > @test_throws Base.Exception other()
 │   test/corpus/test_integrity_const_fold.jl:2:1-2:15
 │     @test condition is trivially true after constant folding
 │     > @test ALWAYS_OK
@@ -356,4 +350,4 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │                      ^^^^
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 88 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)
+Summary: 86 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)

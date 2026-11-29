@@ -226,17 +226,11 @@ details)
 │ ... (+1 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-┌ Error: [AgentRuleLint] test-integrity [deny] (5 violations, ceiling 0)
+┌ Error: [AgentRuleLint] test-integrity [forbid] (3 violations, ceiling 0)
 │   intent: Keep tests from being hollowed out or silently disabled.
 │   do_not: Replace assertions with trivially true forms, broaden throws, skip
 │           without reason, or drop covered tests.
 │
-│   test/corpus/test_integrity_broad_throws.jl:1:1-1:41
-│     @test_throws uses overly broad exception type (ErrorException)
-│     > @test_throws ErrorException nonexistent()
-│   test/corpus/test_integrity_broad_throws.jl:2:1-2:35
-│     @test_throws uses overly broad exception type (Base.Exception)
-│     > @test_throws Base.Exception other()
 │   test/corpus/test_integrity_const_fold.jl:2:1-2:15
 │     @test condition is trivially true after constant folding
 │     > @test ALWAYS_OK
@@ -330,4 +324,4 @@ details)
 │                      ^^^^
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 78 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)
+Summary: 76 violations across 6 rules (5 [AgentRuleLint], 1 [Preset]) — FAILED (exit 1)
