@@ -177,14 +177,15 @@ StructUtils.lower(::JSONStyle, x::SyntaxVersionSource.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::FindingDisposition.T) = wire_name(x)
 
 function StructUtils.lower(::JSONStyle, r::DiagnosticRecord)
-    parts = Pair{String, Any}[]
+    keys = Symbol[]
+    vals = Any[]
     for name in fieldnames(DiagnosticRecord)
         sym = name
-        key = String(sym)
-        key == "disposition" && r.disposition === nothing && continue
+        sym === :disposition && r.disposition === nothing && continue
         val = getfield(r, sym)
         val isa FindingDisposition.T && (val = wire_name(val))
-        push!(parts, key => val)
+        push!(keys, sym)
+        push!(vals, val)
     end
-    return NamedTuple(parts)
+    return NamedTuple{Tuple(keys)}(Tuple(vals))
 end
