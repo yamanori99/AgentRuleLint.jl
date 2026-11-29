@@ -531,6 +531,20 @@ function _stmt_guarded_or_callable(stmt::GreenNode)
     return k in (KIf, KFunction, KMacro) || string(k) in ("for", "while")
 end
 
+function _stmt_uses_test_assert_on_var(stmt::GreenNode, sp::Int, src::AbstractString, vname::String)
+    if _macro_is_test_assert(stmt, sp, src)
+        return _tree_references_identifier(stmt, sp, src, vname)
+    end
+    kind(stmt) != KReturn && return false
+    for (c, p) in _child_positions(stmt, sp)[1]
+        syntax_is_trivia(c) && continue
+        _macro_is_test_assert(c, p, src) &&
+            _tree_references_identifier(c, p, src, vname) &&
+            return true
+    end
+    return false
+end
+
 function _later_linear_test_asserts_var(
         block::GreenNode,
         block_pos::Int,
@@ -544,9 +558,7 @@ function _later_linear_test_asserts_var(
         st, sp = stmts[j]
         _stmt_reassigns_var(st, sp, src, var) && return false
         _stmt_guarded_or_callable(st) && continue
-        _macro_is_test_assert(st, sp, src) &&
-            _tree_references_identifier(st, sp, src, vname) &&
-            return true
+        _stmt_uses_test_assert_on_var(st, sp, src, vname) && return true
     end
     return false
 end
