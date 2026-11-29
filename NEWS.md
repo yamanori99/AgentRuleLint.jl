@@ -16,6 +16,14 @@ at least as high as base. Deleting a test file **and** removing its driver
 `include` in the same diff still reports an **intended** `deleted test file …
 (include removed in same diff)` finding so reviewers see deliberate shrink.
 
+### Schema contract SemVer gate (test-only)
+
+`Pkg.test` compares `schemas/` and fingerprint generation at the last `v*` release
+tag with `HEAD` and fails when `Project.toml` is not bumped enough for compatible
+or breaking schema diffs ([#111](https://github.com/yamanori99/AgentRuleLint.jl/issues/111)).
+Before the first release tag, the check prints `skipped: no release tag`. Contract
+details: `docs/schema-contract.md`.
+
 ### JSON header: `syntax_version` and correct `parser` identity
 
 `check --format=json` and `agentrulelint report` header records include `syntax_version`
