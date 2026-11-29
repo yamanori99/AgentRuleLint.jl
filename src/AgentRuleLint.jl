@@ -8,7 +8,7 @@ using TOML
 using SHA
 export CheckResult, RuleSpec, Span, Violation, check
 export ConfigError, GitError, InternalError, ParseError
-export lowest_compat_julia_version, resolve_target_syntax_version, parse_syntax_version_cli
+export lowest_compat_julia_version, parse_syntax_version_cli, resolve_target_syntax_version
 
 const AGENTRULELINT_VERSION = pkgversion(@__MODULE__)
 const JULIASYNTAX_LOADED_VERSION_STRING = string(pkgversion(JuliaSyntax))

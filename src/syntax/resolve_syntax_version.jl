@@ -13,19 +13,22 @@ struct _CompatClauseResult
     upper_bound_only::Bool
 end
 
-function _compat_parse_significant(captures::Vector{Union{Nothing, SubString{String}}})
-    nsign = 0
-    major = parse(Int, captures[1])
+function _compat_parse_significant(
+        c1::Union{Nothing, SubString{String}},
+        c2::Union{Nothing, SubString{String}},
+        c3::Union{Nothing, SubString{String}},
+    )
+    c1 === nothing && throw(ArgumentError("invalid version specifier"))
+    major = parse(Int, String(c1))
     minor = 0
     patch = 0
-    if captures[2] !== nothing
-        minor = parse(Int, captures[2])
+    nsign = 1
+    if c2 !== nothing
+        minor = parse(Int, String(c2))
         nsign = 2
-    else
-        nsign = 1
     end
-    if captures[3] !== nothing
-        patch = parse(Int, captures[3])
+    if c3 !== nothing
+        patch = parse(Int, String(c3))
         nsign = 3
     end
     nsign == 3 && major == 0 && minor == 0 && patch == 0 &&
@@ -38,17 +41,15 @@ function _compat_vn_floor(major::Int, minor::Int)::VersionNumber
 end
 
 function _compat_semver_clause(m::RegexMatch)
-    typ = m.captures[1]
-    typ = typ === nothing ? "" : String(typ)
-    major, minor, patch, nsign = _compat_parse_significant(collect(@view m.captures[2:end]))
-    vertyp = (typ == "" || typ == "^") ? :caret : :tilde
-    vertyp === :caret || vertyp === :tilde
+    major, minor, patch, nsign = _compat_parse_significant(m.captures[2], m.captures[3], m.captures[4])
     return _CompatClauseResult(_compat_vn_floor(major, minor), false)
 end
 
 function _compat_inequality_clause(m::RegexMatch)
-    typ = String(m.captures[1])
-    major, minor, patch, nsign = _compat_parse_significant(collect(@view m.captures[2:end]))
+    typ_cap = m.captures[1]
+    typ_cap === nothing && throw(ArgumentError("invalid version specifier"))
+    typ = String(typ_cap)
+    major, minor, patch, nsign = _compat_parse_significant(m.captures[2], m.captures[3], m.captures[4])
     if occursin(r"^<\s*$", typ)
         return _CompatClauseResult(VersionNumber(0, 0, 0), true)
     elseif occursin(r"^=\s*$", typ)
@@ -61,8 +62,10 @@ function _compat_inequality_clause(m::RegexMatch)
 end
 
 function _compat_hyphen_clause(m::RegexMatch)
-    lo_maj = parse(Int, m.captures[1])
-    lo_min = m.captures[2] === nothing ? 0 : parse(Int, m.captures[2])
+    c1 = m.captures[1]
+    c1 === nothing && throw(ArgumentError("invalid version specifier"))
+    lo_maj = parse(Int, String(c1))
+    lo_min = m.captures[2] === nothing ? 0 : parse(Int, String(m.captures[2]))
     return _CompatClauseResult(_compat_vn_floor(lo_maj, lo_min), false)
 end
 
