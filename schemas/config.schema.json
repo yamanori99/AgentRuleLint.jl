@@ -30,6 +30,7 @@
     "presets": {
       "items": {
         "enum": [
+          "agent-instructions",
           "moved-definition",
           "shell-safety",
           "unsafe-boundary/strict"

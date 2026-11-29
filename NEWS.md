@@ -9,6 +9,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 Findings no longer fire for the test-only pattern that captures an exception and
 asserts on the bound variable with `@test` in the same scope before reassignment.
 
+### Opt-in preset `agent-instructions` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
+
+Enable with `presets = ["agent-instructions"]` to extend `protected-paths` with agent
+instruction files at any depth (`**/AGENTS.md`, `**/.agents/**`, `**/.cursor/**`, and
+related globs; `.github/copilot-instructions.md` remains repo-root only). Not
+auto-protected; `agentrulelint init` includes the preset in its template.
+Compatible config-schema bump (new preset enum value).
+
 ### test-integrity: more trivially true `@test` conditions ([#37](https://github.com/yamanori99/AgentRuleLint.jl/issues/37))
 
 The forbid-level trivial-true row now covers `isa` / `<:` to `Any`, folded `!false` /
