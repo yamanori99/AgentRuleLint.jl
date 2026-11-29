@@ -16,8 +16,8 @@
 
     @testset "unguarded copy fails static guard audit" begin
         orig = read(_DOGFOOD_SCRIPT, String)
-        needle = '${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"}'
-        replacement = '"${CHECK_APPROVAL_ARGS[@]}"'
+        needle = "\${CHECK_APPROVAL_ARGS[@]+\"\${CHECK_APPROVAL_ARGS[@]}\"}"
+        replacement = "\"\${CHECK_APPROVAL_ARGS[@]}\""
         occursin(needle, orig) || error("mutation needle missing in scripts/dogfood.sh")
         bad = replace(orig, needle => replacement; count = 1)
         bad == orig && error("guard removal left script unchanged")

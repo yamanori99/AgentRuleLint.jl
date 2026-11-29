@@ -12,7 +12,7 @@ struct DogfoodArrayExpansionRecord
 end
 
 """Known-safe (line, var) pairs with reasons (non-empty on every path, or length-guarded block)."""
-function _dogfood_array_expansion_exceptions()::Vector{NTuple{3,Any}}
+function _dogfood_array_expansion_exceptions()::Vector{NTuple{3, Any}}
     return [
         (68, "ALLOWED_FORMATS", "ALLOWED_FORMATS=(human json agent) is always non-empty"),
         (73, "tokens", "only when ((\${#tokens[@]} > 0)) on line 72"),
@@ -28,8 +28,8 @@ function _dogfood_array_expansion_exceptions()::Vector{NTuple{3,Any}}
     ]
 end
 
-function _exception_lookup()::Dict{Tuple{Int,String},String}
-    d = Dict{Tuple{Int,String},String}()
+function _exception_lookup()::Dict{Tuple{Int, String}, String}
+    d = Dict{Tuple{Int, String}, String}()
     for (ln, v, reason) in _dogfood_array_expansion_exceptions()
         d[(ln, v)] = String(reason)
     end
