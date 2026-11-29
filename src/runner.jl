@@ -328,6 +328,7 @@ function run_check(root::AbstractString; kwargs...)
 end
 
 function run_check_pipeline(root::AbstractString; kwargs...)
+    require_supported_platform!()
     kwargs = _normalize_check_inputs!(kwargs)
     return git_run_scope() do
         _run_check_pipeline(root; kwargs...)

@@ -21,6 +21,13 @@ folded forbidden literal yields one diagnostic (wider span kept).
 Violation counts and fingerprints drop for affected corpora; ceiling files may need
 updating before the 0.1.0 tag.
 
+### Windows: fail closed for repository inspection (**[CI-breaking]**)
+
+On Windows, `check`, `init`, `ratchet --write`, and `report` now exit **2** with
+an explicit unsupported-platform error instead of silently matching nothing on
+backslash paths. `explain`, `--help`, and `--version` still work. Full Windows
+support is tracked in [#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99).
+
 ### test-integrity-skip-reason: opt-in syntax for skip/broken reasons (#35 step 1)
 
 Built-in rule `test-integrity-skip-reason` (default `allow`) requires machine-checkable
