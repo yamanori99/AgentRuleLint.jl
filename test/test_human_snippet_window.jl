@@ -32,6 +32,13 @@ const textwidth = Base.Unicode.textwidth
         @test widths[1] == AgentRuleLint.HUMAN_TAB_WIDTH
     end
 
+    @testset "utf8 excerpt slice" begin
+        line = "日本語"^6
+        win = AgentRuleLint.human_snippet_window(line, 3, 4, 8)
+        @test occursin('^', win.underline)
+        @test !isempty(win.excerpt)
+    end
+
     @testset "diagnostic-width CLI" begin
         @test AgentRuleLint._parse_diagnostic_width_cli("80") == 80
         @test_throws ArgumentError AgentRuleLint._parse_diagnostic_width_cli("0")

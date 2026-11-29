@@ -11,11 +11,10 @@ run_source_mutation(;
         script = """
         using AgentRuleLint
         root = normpath(joinpath(dirname(pathof(AgentRuleLint)), ".."))
-        line = "日本語" ^ 6
-        win = AgentRuleLint.human_snippet_window(line, 3, 4, 8)
-        tw_ex = Base.Unicode.textwidth(win.excerpt)
-        tw_ul = Base.Unicode.textwidth(win.underline)
-        tw_ul > tw_ex ? exit($_DETECT) : exit(0)
+        line = "\\tmark"
+        win = AgentRuleLint.human_snippet_window(line, 1, 1, 12)
+        n = count(c -> c == '^', win.underline)
+        n == 4 ? exit(0) : exit($_DETECT)
         """
         return mutation_verify_script(root, script; dir = root)
     end,
