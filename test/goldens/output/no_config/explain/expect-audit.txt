@@ -9,6 +9,10 @@ do_not:
 Use inline or block comment expects to hide violations.
 syntax:
 Syntax: `# agentrulelint-expect: <rule-id> reason="..."` (ASCII, standalone line only; non-empty reason).
+Markers are discovered from JuliaSyntax comment trivia (`Comment` tokens) in parsed `.jl` files.
+String, character, command, and docstring literal contents never count. When a `.jl` file does
+not parse, expect-audit falls back to the conservative line-based text scan (same as non-Julia
+sources) so markers cannot hide behind a syntax error.
 suppression:
 Suppresses only violations whose anchor_line matches that line.
 Expects are forbidden above `catch`, inside `# runic: off` regions, inside multiline

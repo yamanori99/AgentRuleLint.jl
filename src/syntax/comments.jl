@@ -24,13 +24,11 @@ function whitespace_kind_for_char(c::Char)
     return c == ' ' || c == '\t' || c == '\r' || c == '\n'
 end
 
-function _comment_token_text(node, source::AbstractString, pos::Int)
-    byte_len = syntax_span(node)
+function _comment_token_text(_node, source::AbstractString, pos::Int)
+    byte_len = syntax_span(_node)
     hi = min(pos + byte_len - 1, ncodeunits(source))
     lo = max(1, pos)
-    slice = source[lo:hi]
-    raw = JuliaSyntax.untokenize(node, slice)
-    return raw isa AbstractString ? String(raw) : String(Vector{UInt8}(raw))
+    return String(@view source[lo:hi])
 end
 
 function _collect_comment_trivia(tree::SyntaxTree, source::AbstractString)
