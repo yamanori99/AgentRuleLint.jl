@@ -5,9 +5,12 @@ const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 run_source_mutation(;
     name = "name_resolution ignores KVar callee names",
     rel_path = "src/syntax/name_resolution.jl",
-    needle = "elseif kind(c) == KVar\n            push!(parts, _syntax_var_string_leaf(c, src, cp))",
-    replacement = "elseif false",
-    extra_patches = [("elseif kind(c) == KVar\n        return _syntax_var_string_leaf(c, src, cp)" => "elseif false")],
+    needle = "        elseif kind(c) == KVar",
+    replacement = "        elseif false && kind(c) == KVar",
+    replace_count = 2,
+    extra_patches = [
+        "    elseif kind(node) == KVar" => "    elseif false && kind(node) == KVar",
+    ],
     verify = root -> begin
         script = """
         using AgentRuleLint
@@ -15,14 +18,7 @@ run_source_mutation(;
         path = joinpath("test", "corpus", "name_resolution_calls.jl")
         dir = mktempdir()
         try
-            ver = string(AgentRuleLint.AGENTRULELINT_VERSION)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), \"\"\"
-            agentrulelint_version = \"\\$(ver)\"
-            [rules.unsafe-boundary]
-            level = \"deny\"
-            allow_modules = []
-            allow_globs = []
-            \"\"\")
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), read(joinpath(root, ".AgentRuleLint.jl.toml"), String))
             mkpath(joinpath(dir, "test", "corpus"))
             cp(joinpath(root, path), joinpath(dir, path); force = true)
             res = AgentRuleLint.check(dir; paths = [path])

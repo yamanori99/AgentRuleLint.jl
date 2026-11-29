@@ -5,8 +5,8 @@ const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 run_source_mutation(;
     name = "name_resolution ignores quoted property callees",
     rel_path = "src/syntax/name_resolution.jl",
-    needle = "elseif kind(c) == KQuote",
-    replacement = "elseif false && kind(c) == KQuote",
+    needle = "        elseif kind(c) == KQuote\n            push!(parts, _syntax_quote_symbol_leaf(c, src, cp))",
+    replacement = "        elseif false && kind(c) == KQuote\n            push!(parts, _syntax_quote_symbol_leaf(c, src, cp))",
     verify = root -> begin
         script = """
         using AgentRuleLint
@@ -14,22 +14,13 @@ run_source_mutation(;
         path = joinpath("test", "corpus", "name_resolution_calls.jl")
         dir = mktempdir()
         try
-            ver = string(AgentRuleLint.AGENTRULELINT_VERSION)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), \"\"\"
-            agentrulelint_version = \"\\$(ver)\"
-            [rules.unsafe-boundary]
-            level = \"deny\"
-            allow_modules = []
-            allow_globs = []
-            \"\"\")
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), read(joinpath(root, ".AgentRuleLint.jl.toml"), String))
             mkpath(joinpath(dir, "test", "corpus"))
             cp(joinpath(root, path), joinpath(dir, path); force = true)
             res = AgentRuleLint.check(dir; paths = [path])
-            eval_hits = filter(
-                d -> d.rule_id == "unsafe-boundary" && occursin("Core.eval", d.message),
-                res.violations,
-            )
-            length(eval_hits) < 2 ? exit($_DETECT) : exit(0)
+            hits = filter(d -> d.rule_id == "unsafe-boundary" && !d.suppressed, res.violations)
+            inv = count(d -> occursin("invokelatest", d.message), hits)
+            inv < 1 ? exit($_DETECT) : exit(0)
         finally
             rm(dir, recursive = true, force = true)
         end
