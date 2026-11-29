@@ -108,7 +108,7 @@ function _syntax_trees_structurally_equal(
     return true
 end
 
-function _expr_plain_identifier(node::GreenNode, src::AbstractString, pos::Int)
+function _expr_plain_identifier(node::GreenNode)
     return kind(node) == KIdentifier
 end
 
@@ -118,8 +118,8 @@ function _same_expr_triple_identity(opname::AbstractString, node::GreenNode, pos
     opname == _node_text_trim(infix[2][1], src, infix[2][2]) || return false
     left, lp = infix[1]
     right, rp = infix[3]
-    _expr_plain_identifier(left, src, lp) || return false
-    _expr_plain_identifier(right, src, rp) || return false
+    _expr_plain_identifier(left) || return false
+    _expr_plain_identifier(right) || return false
     return _syntax_trees_structurally_equal(left, lp, right, rp, src)
 end
 
