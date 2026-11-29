@@ -138,7 +138,7 @@ end
 function _expr_is_nan_or_missing(node::GreenNode, src::AbstractString, pos::Int)
     return (
         kind(node) == KIdentifier &&
-        _node_text_trim(node, src, pos) in ("NaN", "missing")
+            _node_text_trim(node, src, pos) in ("NaN", "missing")
     )
 end
 
