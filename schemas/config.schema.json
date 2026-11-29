@@ -30,6 +30,7 @@
     "presets": {
       "items": {
         "enum": [
+          "moved-definition",
           "shell-safety",
           "unsafe-boundary/strict"
         ],
@@ -160,6 +161,28 @@
           "type": "object"
         },
         "manifest-sync": {
+          "additionalProperties": false,
+          "properties": {
+            "do_not": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "moved-definition": {
           "additionalProperties": false,
           "properties": {
             "do_not": {
