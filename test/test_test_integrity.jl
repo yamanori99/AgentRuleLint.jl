@@ -1098,6 +1098,87 @@
         end
     end
 
+    @testset "diff adversarial: skipped @testset forms do not cover include removal" begin
+        wrappers = [
+            ("title then skip", "@testset \"dead\" skip=true begin\ninclude(\"a.jl\")\nend"),
+            ("title then broken", "@testset \"dead\" broken=true begin\ninclude(\"a.jl\")\nend"),
+            ("skip then title", "@testset skip=true \"dead\" begin\ninclude(\"a.jl\")\nend"),
+            (
+                "nested skip",
+                """
+                @testset \"outer\" begin
+                    @testset skip=true \"inner\" begin
+                        include(\"a.jl\")
+                    end
+                end
+                """,
+            ),
+        ]
+        for (_, wrapper) in wrappers
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                mkpath(joinpath(dir, "test"))
+                write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
+                git_commit_all!(dir, "base")
+                write(joinpath(dir, "test", "runtests.jl"), wrapper * "\n")
+                git_commit_all!(dir, "skipped testset")
+                hits = ti_diff_hits(dir)
+                @test any(d -> occursin("removed from test/runtests.jl: include(a.jl)", d.message), hits)
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff adversarial: unfoldable skip/broken treats testset body unreachable" begin
+        wrappers = [
+            ("skip variable", "cond = true\n@testset skip=cond \"dead\" begin\ninclude(\"a.jl\")\nend"),
+            ("broken call", "@testset broken=error(\"x\") \"dead\" begin\ninclude(\"a.jl\")\nend"),
+            ("skip version", "@testset \"dead\" skip=(VERSION < v\"1.14\") begin\ninclude(\"a.jl\")\nend"),
+        ]
+        for (_, wrapper) in wrappers
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                mkpath(joinpath(dir, "test"))
+                write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
+                git_commit_all!(dir, "base")
+                write(joinpath(dir, "test", "runtests.jl"), wrapper * "\n")
+                git_commit_all!(dir, "unfoldable skip")
+                hits = ti_diff_hits(dir)
+                @test any(d -> occursin("removed from test/runtests.jl: include(a.jl)", d.message), hits)
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff fp: @testset skip=false still reaches nested include" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+            write(joinpath(dir, "test", "a.jl"), "n = length([1])\n@test n == 1\n")
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "test", "runtests.jl"),
+                "@testset \"live\" skip=false begin\ninclude(\"a.jl\")\nend\n",
+            )
+            git_commit_all!(dir, "skip false")
+            hits = ti_diff_hits(dir)
+            @test ti_no_message(hits, "removed from test/runtests.jl")
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "diff adversarial: rename @test_throws-only file to empty is flagged" begin
         dir = abspath(mktempdir())
         try

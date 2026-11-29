@@ -11,7 +11,18 @@ end"""
 
 const _TI_REACH_REPLACEMENT = """
 function _driver_reachable_include_paths(tree::SyntaxTree, src::AbstractString)
-    return _literal_include_paths_in_tree(tree, src)
+    out = String[]
+    stack = Tuple{SyntaxTree, Int}[(tree, 1)]
+    while !isempty(stack)
+        node, pos = pop!(stack)
+        if syntax_kind(node) == KCall && _call_callee_ident(node, src, pos) == "include"
+            _try_push_literal_include_call!(out, node, src, pos)
+        end
+        for (c, cp) in _child_positions(node, pos)[1]
+            syntax_is_trivia(c) || push!(stack, (c, cp))
+        end
+    end
+    return unique(out)
 end"""
 
 run_source_mutation(;
