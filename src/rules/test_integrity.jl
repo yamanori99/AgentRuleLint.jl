@@ -296,7 +296,7 @@ function _walk_test_integrity_node!(
                         source,
                         pos,
                         pos + syntax_span(node) - 1,
-                        TEST_INTEGRITY_MSG_TRIVIAL,
+                        "@test condition is trivially true after constant folding",
                     )
                 elseif fold_res == TEST_FOLD_BUDGET
                     push_analysis_incomplete!(
@@ -318,7 +318,7 @@ function _walk_test_integrity_node!(
                             source,
                             pos,
                             pos + syntax_span(node) - 1,
-                            TEST_INTEGRITY_MSG_TRIVIAL,
+                            "@test condition is trivially true after constant folding",
                         )
                     elseif vac == TEST_COND_HEURISTIC_SELF_EQ
                         _push_test_integrity!(
@@ -328,7 +328,7 @@ function _walk_test_integrity_node!(
                             source,
                             pos,
                             pos + syntax_span(node) - 1,
-                            TEST_INTEGRITY_MSG_SELF_EQ,
+                            "@test compares an expression to itself (== or isequal may fail for NaN or missing)",
                         )
                     end
                 end
