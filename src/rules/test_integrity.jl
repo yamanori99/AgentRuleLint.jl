@@ -212,7 +212,7 @@ function _try_push_literal_include_call!(out::Vector{String}, node::SyntaxTree, 
     return nothing
 end
 
-function _stmt_nodes_in_blocklike(node::SyntaxTree, src::AbstractString, pos::Int)
+function _stmt_nodes_in_blocklike(node::SyntaxTree, pos::Int)
     if syntax_kind(node) == KBlock
         out = Tuple{SyntaxTree, Int}[]
         for (c, cp) in _child_positions(node, pos)[1]
@@ -285,7 +285,7 @@ function _scan_driver_reachable_stmt!(out::Vector{String}, node::SyntaxTree, src
         args, argpos = _macrocall_args(node, pos)
         length(args) < 2 && return nothing
         for i in 2:length(args)
-            for (stmt, sp) in _stmt_nodes_in_blocklike(args[i], src, argpos[i])
+            for (stmt, sp) in _stmt_nodes_in_blocklike(args[i], argpos[i])
                 _scan_driver_reachable_stmt!(out, stmt, src, sp)
             end
         end
@@ -307,7 +307,7 @@ function _driver_reachable_include_paths_from_testset(node::SyntaxTree, src::Abs
     args, argpos = _macrocall_args(node, pos)
     length(args) < 2 && return out
     for i in 2:length(args)
-        for (stmt, sp) in _stmt_nodes_in_blocklike(args[i], src, argpos[i])
+        for (stmt, sp) in _stmt_nodes_in_blocklike(args[i], argpos[i])
             _scan_driver_reachable_stmt!(out, stmt, src, sp)
         end
     end
