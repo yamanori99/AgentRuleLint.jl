@@ -1,33 +1,106 @@
-# Semver compat parsing uses Julia's stdlib Pkg/Versions.jl (same as Pkg.Versions.semver_spec).
-const _STDLIB_PKG_VERSIONS = joinpath(Sys.STDLIB, "Pkg", "src", "Versions.jl")
+# Minimal [compat] julia lower-bound parser (Pkg semver_spec semantics for supported forms).
 
-module _PkgVersionsBridge
-    include("_pkg_versions_shim.jl")
+const _COMPAT_VERSION = raw"v?([0-9]+?)(?:\.([0-9]+?))?(?:\.([0-9]+?))?"
+const _COMPAT_VER_SEMVER = Regex("^([~^]?)?$(_COMPAT_VERSION)\$")
+const _COMPAT_VER_INEQ =
+    Regex("^((?:≥\\s*)|(?:>=\\s*)|(?:=\\s*)|(?:<\\s*)|(?:=\\s*))v?$(_COMPAT_VERSION)\$")
+const _COMPAT_VER_HYPHEN = Regex(
+    "^[\\s]*$(_COMPAT_VERSION)[\\s]*?\\s-\\s[\\s]*?$(_COMPAT_VERSION)[\\s]*\$",
+)
+
+struct _CompatClauseResult
+    lower::VersionNumber
+    upper_bound_only::Bool
 end
 
-function _stdlib_semver_spec(spec_str::AbstractString)
-    semver_spec = getfield(_PkgVersionsBridge.Versions, :semver_spec)
-    return semver_spec(String(strip(spec_str)))
+function _compat_parse_significant(captures::Vector{Union{Nothing, SubString{String}}})
+    nsign = 0
+    major = parse(Int, captures[1])
+    minor = 0
+    patch = 0
+    if captures[2] !== nothing
+        minor = parse(Int, captures[2])
+        nsign = 2
+    else
+        nsign = 1
+    end
+    if captures[3] !== nothing
+        patch = parse(Int, captures[3])
+        nsign = 3
+    end
+    nsign == 3 && major == 0 && minor == 0 && patch == 0 &&
+        throw(ArgumentError("invalid version: \"0.0.0\""))
+    return major, minor, patch, nsign
+end
+
+function _compat_vn_floor(major::Int, minor::Int)::VersionNumber
+    return VersionNumber(major, minor, 0)
+end
+
+function _compat_semver_clause(m::RegexMatch)
+    typ = m.captures[1]
+    typ = typ === nothing ? "" : String(typ)
+    major, minor, patch, nsign = _compat_parse_significant(collect(@view m.captures[2:end]))
+    vertyp = (typ == "" || typ == "^") ? :caret : :tilde
+    vertyp === :caret || vertyp === :tilde
+    return _CompatClauseResult(_compat_vn_floor(major, minor), false)
+end
+
+function _compat_inequality_clause(m::RegexMatch)
+    typ = String(m.captures[1])
+    major, minor, patch, nsign = _compat_parse_significant(collect(@view m.captures[2:end]))
+    if occursin(r"^<\s*$", typ)
+        return _CompatClauseResult(VersionNumber(0, 0, 0), true)
+    elseif occursin(r"^=\s*$", typ)
+        return _CompatClauseResult(_compat_vn_floor(major, minor), false)
+    elseif occursin(r"^>=\s*$", typ) || occursin(r"^≥\s*$", typ)
+        return _CompatClauseResult(_compat_vn_floor(major, minor), false)
+    else
+        throw(ArgumentError("invalid prefix $(repr(typ))"))
+    end
+end
+
+function _compat_hyphen_clause(m::RegexMatch)
+    lo_maj = parse(Int, m.captures[1])
+    lo_min = m.captures[2] === nothing ? 0 : parse(Int, m.captures[2])
+    return _CompatClauseResult(_compat_vn_floor(lo_maj, lo_min), false)
+end
+
+function _compat_parse_clause(ver::AbstractString, whole_spec::AbstractString)
+    s = String(strip(ver))
+    for (rx, f) in (
+            (_COMPAT_VER_SEMVER, _compat_semver_clause),
+            (_COMPAT_VER_INEQ, _compat_inequality_clause),
+            (_COMPAT_VER_HYPHEN, _compat_hyphen_clause),
+        )
+        m = match(rx, s)
+        m === nothing && continue
+        return f(m)
+    end
+    throw(ArgumentError("invalid version specifier: $(repr(whole_spec))"))
+end
+
+function lowest_compat_julia_version(spec_str::AbstractString)::VersionNumber
+    s = String(strip(spec_str))
+    isempty(s) && throw(ArgumentError("invalid version specifier: $(repr(s))"))
+    parts = strip.(split(s, ','))
+    lows = VersionNumber[]
+    upper_only = true
+    for part in parts
+        clause = _compat_parse_clause(part, s)
+        push!(lows, clause.lower)
+        clause.upper_bound_only || (upper_only = false)
+    end
+    upper_only &&
+        throw(ArgumentError("upper-bound-only julia compat is not supported: $(repr(s))"))
+    isempty(lows) && throw(ArgumentError("empty julia compat spec"))
+    return minimum(lows)
 end
 
 const _SYNTAX_VERSION_CLI_PATTERN = r"^[0-9]+\.[0-9]+$"
 
 function format_syntax_version(version::VersionNumber)::String
     return "$(version.major).$(version.minor)"
-end
-
-function _version_bound_to_number(b)
-    t = b.t
-    return VersionNumber(t[1], t[2], 0)
-end
-
-function _lowest_compat_julia_version(spec_str::AbstractString)::VersionNumber
-    spec = _stdlib_semver_spec(spec_str)
-    isempty(spec.ranges) &&
-        throw(ArgumentError("empty julia compat spec"))
-    lows = [_version_bound_to_number(r.lower) for r in spec.ranges]
-    lo = minimum(lows)
-    return VersionNumber(lo.major, lo.minor, 0)
 end
 
 function _ensure_juliasyntax_parses_at(version::VersionNumber)
@@ -79,7 +152,7 @@ function resolve_target_syntax_version(
     isempty(strip(spec)) &&
         throw(ConfigError("invalid [compat] julia in $project_path: empty spec"))
     try
-        version = _lowest_compat_julia_version(spec)
+        version = lowest_compat_julia_version(spec)
         return _ensure_juliasyntax_parses_at(version), SyntaxVersionSource.COMPAT
     catch err
         err isa ConfigError && rethrow()

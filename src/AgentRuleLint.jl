@@ -8,6 +8,7 @@ using TOML
 using SHA
 export CheckResult, RuleSpec, Span, Violation, check
 export ConfigError, GitError, InternalError, ParseError
+export lowest_compat_julia_version, resolve_target_syntax_version, parse_syntax_version_cli
 
 const AGENTRULELINT_VERSION = pkgversion(@__MODULE__)
 const JULIASYNTAX_LOADED_VERSION_STRING = string(pkgversion(JuliaSyntax))
@@ -33,6 +34,7 @@ include("runner.jl")
 include("format/records.jl")
 include("format/json.jl")
 include("format/width.jl")
+include("format/snippet.jl")
 include("format/common.jl")
 include("format/human.jl")
 include("format/agent.jl")
@@ -87,6 +89,15 @@ function check(root::AbstractString; kwargs...)
     end
 end
 
+function _parse_diagnostic_width_cli(raw::AbstractString)
+    s = strip(String(raw))
+    m = match(r"^(\d+)$", s)
+    m === nothing && throw(ArgumentError("--diagnostic-width requires a positive integer, got $(repr(raw))"))
+    n = parse(Int, m.captures[1]::SubString)
+    n <= 0 && throw(ArgumentError("--diagnostic-width must be positive, got $n"))
+    return n
+end
+
 function _parse_cli_format(raw::AbstractString)
     try
         return parse_enum(OutputFormat.T, raw)
@@ -111,6 +122,7 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         :write_ratchet => false,
         :exit_severity => nothing,
         :syntax_version => nothing,
+        :diagnostic_width => nothing,
     )
     i = 1
     positional = String[]
@@ -183,6 +195,19 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
             opts[:syntax_version] !== nothing &&
                 throw(ArgumentError("duplicate --syntax-version"))
             opts[:syntax_version] = a[(length("--syntax-version=") + 1):end]
+        elseif a == "--diagnostic-width"
+            opts[:diagnostic_width] !== nothing &&
+                throw(ArgumentError("duplicate --diagnostic-width"))
+            if i + 1 > length(rest) || startswith(rest[i + 1], "-")
+                throw(ArgumentError("--diagnostic-width requires a positive integer"))
+            end
+            opts[:diagnostic_width] = _parse_diagnostic_width_cli(rest[i + 1])
+            i += 2
+            continue
+        elseif startswith(a, "--diagnostic-width=")
+            opts[:diagnostic_width] !== nothing &&
+                throw(ArgumentError("duplicate --diagnostic-width"))
+            opts[:diagnostic_width] = _parse_diagnostic_width_cli(a[(length("--diagnostic-width=") + 1):end])
         elseif a == "--write"
             cmd == "ratchet" || throw(
                 ArgumentError("unknown option for $cmd: --write (use agentrulelint ratchet --write)"),
@@ -243,15 +268,29 @@ function _emit(result::CheckResult, fmt::OutputFormat.T, opts; root::AbstractStr
     out_path = opts[:output]
     if out_path === nothing
         io = IOContext(stdout, :color => stdout isa Base.TTY)
-        text = fmt === OutputFormat.JSON ? format_json(result) :
-            fmt === OutputFormat.AGENT ? format_agent(result; root = root, io = io) :
+        dw = opts[:diagnostic_width]
+        text = if fmt === OutputFormat.JSON
+            format_json(result)
+        elseif fmt === OutputFormat.AGENT
+            format_agent(result; root = root, io = io)
+        elseif dw === nothing
             format_human(result; root = root, io = io)
+        else
+            format_human(result; root = root, io = io, output_width = dw)
+        end
         return print(text)
     end
     plain_io = IOContext(IOBuffer(), :color => false)
-    text = fmt === OutputFormat.JSON ? format_json(result) :
-        fmt === OutputFormat.AGENT ? format_agent(result; root = root, io = plain_io) :
+    dw = opts[:diagnostic_width]
+    text = if fmt === OutputFormat.JSON
+        format_json(result)
+    elseif fmt === OutputFormat.AGENT
+        format_agent(result; root = root, io = plain_io)
+    elseif dw === nothing
         format_human(result; root = root, io = plain_io)
+    else
+        format_human(result; root = root, io = plain_io, output_width = dw)
+    end
     return write(out_path, text)
 end
 
@@ -404,6 +443,7 @@ function _print_cli_help(cmd::String)
               --exit-severity forbid|deny|warn
                                           Fail at this level or above (default warn; CLI overrides config)
               --syntax-version MAJOR.MINOR  Julia syntax version for parsing (overrides target [compat] julia)
+              --diagnostic-width N          Human output width (default 140 off TTY, else terminal width)
 
             Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.
             """,
