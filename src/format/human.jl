@@ -32,7 +32,10 @@ function format_human(
     width = resolve_human_output_width(io; output_width = output_width)
     buf = IOBuffer()
     ceilings = result.ceilings
-    groups = violations_by_rule(active_violations(result.violations))
+    review = result.approval_by_review
+    listed = review ? must_fix_active_violations(result.violations) : active_violations(result.violations)
+    needs_review = review ? needs_approval_active_violations(result.violations) : Violation[]
+    groups = violations_by_rule(listed)
     max_hits = result.max_hits_per_rule
     cfg_label = result.config_source.path
 
@@ -86,6 +89,30 @@ function format_human(
             println(buf, ln)
         end
         println(buf)
+    end
+
+    if !isempty(needs_review)
+        println(buf, "Needs human approval ($(length(needs_review)) findings, excluded from exit):")
+        rev_groups = violations_by_rule(needs_review)
+        for (rule_id, ds) in rev_groups
+            d0 = ds[1]
+            label = origin_label(d0.origin)
+            total = length(ds)
+            header = "┌ Needs human approval: $label $rule_id [$(wire_name(d0.level))] ($total)"
+            if visible_textwidth(header) <= width
+                println(buf, header)
+            else
+                println(buf, _truncate_chars(header, width, with_ellipsis = true))
+            end
+            for d in ds
+                loc_body = format_span_loc(d)
+                (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && (loc_body = d.path)
+                println(buf, "│   $loc_body")
+                !isempty(d.message) && println_wrapped_labeled(buf, "│     ", "", d.message, width)
+            end
+            println(buf, "└")
+            println(buf)
+        end
     end
 
     rule_hits = length(groups)

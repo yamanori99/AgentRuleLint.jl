@@ -63,7 +63,12 @@ struct SummaryRecord
 end
 
 function SummaryRecord(result::CheckResult)
-    n_rules = length(unique(d.rule_id for d in active_violations(result.violations)))
+    listed = if result.approval_by_review
+        must_fix_active_violations(result.violations)
+    else
+        active_violations(result.violations)
+    end
+    n_rules = length(unique(d.rule_id for d in listed))
     return SummaryRecord(
         result.complete,
         result.exit_code,
@@ -124,6 +129,7 @@ SpanRecord(s::Span) = SpanRecord(s.end_col, s.end_line, s.start_col, s.start_lin
 """One JSONL `diagnostic` object (field order matches sorted JSON key order)."""
 struct DiagnosticRecord
     anchor_line::Int
+    disposition::Union{Nothing, FindingDisposition.T}
     expect_status::ExpectStatus.T
     fingerprint::String
     level::Level.T
@@ -136,9 +142,11 @@ struct DiagnosticRecord
     type::String
 end
 
-function DiagnosticRecord(d::Violation)::DiagnosticRecord
+function DiagnosticRecord(d::Violation; approval_by_review::Bool = false)::DiagnosticRecord
+    disp = approval_by_review ? d.disposition : nothing
     return DiagnosticRecord(
         d.anchor_line,
+        disp,
         d.expect_status,
         d.fingerprint,
         d.level,
@@ -166,3 +174,18 @@ StructUtils.lower(::JSONStyle, x::Level.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::ExpectStatus.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::SeveritySource.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::SyntaxVersionSource.T) = wire_name(x)
+StructUtils.lower(::JSONStyle, x::FindingDisposition.T) = wire_name(x)
+
+function StructUtils.lower(::JSONStyle, r::DiagnosticRecord)
+    keys = Symbol[]
+    vals = Any[]
+    for name in fieldnames(DiagnosticRecord)
+        sym = name
+        sym === :disposition && r.disposition === nothing && continue
+        val = getfield(r, sym)
+        val isa FindingDisposition.T && (val = wire_name(val))
+        push!(keys, sym)
+        push!(vals, val)
+    end
+    return NamedTuple{Tuple(keys)}(Tuple(vals))
+end

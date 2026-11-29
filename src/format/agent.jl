@@ -12,7 +12,10 @@ function format_agent(
     buf = IOBuffer()
     ceilings = result.ceilings
     base = config_source_base_label(result.config_source)
-    groups = violations_by_rule(active_violations(result.violations))
+    review = result.approval_by_review
+    listed = review ? must_fix_active_violations(result.violations) : active_violations(result.violations)
+    needs_review = review ? needs_approval_active_violations(result.violations) : Violation[]
+    groups = violations_by_rule(listed)
     rule_hits = length(groups)
     status = result.exit_code == 0 ? "OK" : "FAIL"
     ver = something(_agentrulelint_version, string(AGENTRULELINT_VERSION))
@@ -49,6 +52,18 @@ function format_agent(
         end
         total > limit && println(buf, "... (+$(total - limit) omitted)")
         println(buf)
+    end
+    if !isempty(needs_review)
+        println(buf, "NEEDS HUMAN APPROVAL ($(length(needs_review)) findings, excluded from exit):")
+        rev_groups = violations_by_rule(needs_review)
+        for (rid, all_ds) in rev_groups
+            println(buf, "RULE $rid count=$(length(all_ds))")
+            for d in all_ds
+                loc = format_span_loc(d)
+                println(buf, "REVIEW $loc | ", d.message)
+            end
+            println(buf)
+        end
     end
     return String(take!(buf))
 end

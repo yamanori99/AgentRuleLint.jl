@@ -11,6 +11,15 @@ The forbid-level trivial-true row now covers `isa` / `<:` to `Any`, folded `!fal
 heuristic row (candidate default `off`) flags structural `==`, `isequal(x, x)`, and
 `≈` self-comparisons because they are not trivial for `NaN` or `missing`.
 
+### Review finding dispositions and `--approval-by-review` ([#70](https://github.com/yamanori99/AgentRuleLint.jl/issues/70) step 1)
+
+Findings carry an internal `FindingDisposition` (`must-fix`, `needs-human-approval`,
+`information`). `protected-paths` sets `needs-human-approval`; integrity findings
+stay `must-fix`. CLI-only `--approval-by-review` lists review findings separately
+and excludes them from the exit code. Without the flag, output and exit behaviour
+are unchanged. JSON adds optional `disposition` on diagnostics when the flag is
+set (compatible schema bump). See `docs/review-findings.md`.
+
 ### One cause, one violation **[CI-breaking]** ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 
 `expect-audit` no longer reports both placement/anchor findings and a redundant
@@ -20,6 +29,13 @@ anchored on the same comment). Project rules dedupe nested constant-fold spans s
 folded forbidden literal yields one diagnostic (wider span kept).
 Violation counts and fingerprints drop for affected corpora; ceiling files may need
 updating before the 0.1.0 tag.
+
+### Windows: fail closed for repository inspection (**[CI-breaking]**)
+
+On Windows, `check`, `init`, `ratchet --write`, and `report` now exit **2** with
+an explicit unsupported-platform error instead of silently matching nothing on
+backslash paths. `explain`, `--help`, and `--version` still work. Full Windows
+support is tracked in [#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99).
 
 ### test-integrity-skip-reason: opt-in syntax for skip/broken reasons (#35 step 1)
 
