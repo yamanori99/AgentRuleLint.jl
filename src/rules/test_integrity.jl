@@ -429,6 +429,7 @@ function _include_rename_covers_include_key(
         contexts::Vector{FileContext},
         head_includes::Set{String},
         path_events::Vector{DiffPathEvent},
+        syntax_version::VersionNumber,
     )
     old_norm = _include_key_normalize(inc_key)
     _rename_covers_include(old_norm, head_includes, path_events) || return false
@@ -443,7 +444,7 @@ function _include_rename_covers_include_key(
     isempty(new_norm) && return false
     git_tree_path_exists(root, base_sha, old_norm) || return false
     base_src = git_show_blob_at_commit(root, base_sha, old_norm)
-    base_tree = parse_source(base_src; filename = old_norm)
+    base_tree = parse_source(base_src; filename = old_norm, syntax_version = syntax_version)
     base_fp = _ti_file_fingerprint(base_tree, base_src)
     fc = _context_for_path(contexts, new_norm)
     fc === nothing && return false
@@ -460,12 +461,13 @@ function _split_covers_removed_include(
         path_events::Vector{DiffPathEvent},
         base_driver_includes::Set{String},
         head_driver_includes::Set{String},
+        syntax_version::VersionNumber,
     )
     old_norm = _include_key_normalize(inc_key)
     _path_deleted_in_diff(path_events, old_norm) || return false
     git_tree_path_exists(root, base_sha, old_norm) || return false
     base_src = git_show_blob_at_commit(root, base_sha, old_norm)
-    base_tree = parse_source(base_src; filename = old_norm)
+    base_tree = parse_source(base_src; filename = old_norm, syntax_version = syntax_version)
     base_fp = _ti_file_fingerprint(base_tree, base_src)
     new_paths = setdiff(head_driver_includes, base_driver_includes)
     isempty(new_paths) && return false
@@ -518,6 +520,7 @@ function _runtests_include_removal_accounted_for(
         head_driver_includes::Set{String},
         head_runtests_tree::SyntaxTree,
         head_runtests_src::AbstractString,
+        syntax_version::VersionNumber,
     )
     _include_rename_covers_include_key(
         inc_key,
@@ -526,6 +529,7 @@ function _runtests_include_removal_accounted_for(
         contexts,
         head_driver_includes,
         path_events,
+        syntax_version,
     ) && return true
     _split_covers_removed_include(
         inc_key,
@@ -535,6 +539,7 @@ function _runtests_include_removal_accounted_for(
         path_events,
         base_driver_includes,
         head_driver_includes,
+        syntax_version,
     ) && return true
     for inc in _driver_reachable_include_paths(head_runtests_tree, head_runtests_src)
         _include_paths_match(inc, inc_key) && return true
@@ -961,6 +966,7 @@ function _diff_runtests_removed!(
                 head_driver_includes,
                 ht,
                 head_src,
+                syntax_version,
             ) && continue
         elseif kind == :testset
             _testset_title_in_head_includes(key, contexts, ht, head_src) && continue
