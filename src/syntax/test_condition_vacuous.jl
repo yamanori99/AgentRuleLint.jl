@@ -108,14 +108,28 @@ function _syntax_trees_structurally_equal(
     return true
 end
 
+function _expr_plain_identifier(node::GreenNode, src::AbstractString, pos::Int)
+    return kind(node) == KIdentifier
+end
+
 function _same_expr_triple_identity(opname::AbstractString, node::GreenNode, pos::Int, src::AbstractString)
     infix = _infix_call_operands(node, pos)
     infix === nothing && return false
     opname == _node_text_trim(infix[2][1], src, infix[2][2]) || return false
     left, lp = infix[1]
     right, rp = infix[3]
-    _syntax_tree_contains_call(left, lp) && return false
+    _expr_plain_identifier(left, src, lp) || return false
+    _expr_plain_identifier(right, src, rp) || return false
     return _syntax_trees_structurally_equal(left, lp, right, rp, src)
+end
+
+function _unwrap_parentheses(node::GreenNode, pos::Int)
+    while string(kind(node)) in ("()", "inertparen", "parens")
+        children = _nontrivia_children(node, pos)
+        length(children) == 1 || return (node, pos)
+        node, pos = children[1]
+    end
+    return (node, pos)
 end
 
 function _expr_not_same_identity_fold(node::GreenNode, pos::Int, src::AbstractString)
@@ -124,7 +138,8 @@ function _expr_not_same_identity_fold(node::GreenNode, pos::Int, src::AbstractSt
     callee, cp = parts[1]
     kind(callee) == KIdentifier || return nothing
     _node_text_trim(callee, src, cp) == "!" || return nothing
-    return parts[2]
+    in_node, inpos = parts[2]
+    return _unwrap_parentheses(in_node, inpos)
 end
 
 function _expr_same_identity_compare_trivial(node::GreenNode, src::AbstractString, pos::Int)

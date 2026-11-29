@@ -466,6 +466,45 @@
         return !any(d -> occursin(substr, d.message), hits)
     end
 
+    @testset "field and index === are not exact trivial" begin
+        struct _FreshEachGet end
+        Base.getproperty(::_FreshEachGet, ::Symbol) = Ref(0)
+        Base.getindex(::_FreshEachGet, ::Int) = Ref(0)
+        a = _FreshEachGet()
+        arr = _FreshEachGet()
+        i = 1
+        @test a.b !== a.b
+        @test arr[1] !== arr[1]
+        @test arr[i] !== arr[i]
+        dir = abspath(mktempdir())
+        try
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "test"))
+            write(
+                joinpath(dir, "test", "case.jl"),
+                """
+                struct FreshEachGet end
+                Base.getproperty(::FreshEachGet, ::Symbol) = Ref(0)
+                Base.getindex(::FreshEachGet, ::Int) = Ref(0)
+                a = FreshEachGet()
+                arr = FreshEachGet()
+                i = 1
+                @test a.b === a.b
+                @test arr[1] === arr[1]
+                @test arr[i] === arr[i]
+                """,
+            )
+            res = AgentRuleLint.check(dir; paths = ["test/case.jl"])
+            hits = filter(
+                d -> d.rule_id == "test-integrity" && !d.suppressed && occursin("trivially true", d.message),
+                res.violations,
+            )
+            @test isempty(hits)
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "fp corpus: trivial @test" begin
         hits = ti_hits(rel("test_integrity_fp_trivial_true.jl"))
         @test isempty(filter(d -> occursin("trivially true", d.message), hits))
