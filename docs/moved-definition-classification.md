@@ -22,6 +22,9 @@ the whole definition matches and the binding name or path differs.
 - Renamed `const` bindings are not matched (`const` names stay literal in fingerprints).
 - `struct` / `mutable struct` definitions are not compared.
 - Pair matching uses only `git diff` rename records; no content-similarity guess.
+- Git reports renames only above its similarity threshold: a heavily edited rename may
+  appear as delete+add with no `R` record, so rename-pair suppression is not applied
+  and findings are still reported (fail-closed).
 - Exact unchanged matches inside a pair use per-name, per-fingerprint counts (not sets).
 
 ## Tests and mutation harness
