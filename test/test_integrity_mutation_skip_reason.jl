@@ -1,15 +1,19 @@
 using AgentRuleLint
 
-const _SKIP_REASON_CORPUS = joinpath("test", "corpus", "test_integrity_skip_reason_hits.jl")
+include("ti_skip_reason_hits_lib.jl")
+
+const _SKIP_REASON_REL = joinpath("test", "mutation_skip_reason_hits.jl")
 
 function _skip_reason_skip_hits(root::AbstractString)
+    mkpath(joinpath(root, "test"))
+    write(joinpath(root, _SKIP_REASON_REL), TI_SKIP_REASON_HITS_SRC)
     AgentRuleLint._TI_SKIP_REASON_SYNTAX[] = true
-    res = AgentRuleLint.check(root; paths = [_SKIP_REASON_CORPUS])
+    res = AgentRuleLint.check(root; paths = [_SKIP_REASON_REL])
     return filter(
         d ->
-        d.rule_id == "test-integrity" &&
-            occursin("@test_skip requires", d.message) &&
-            !d.suppressed,
+            d.rule_id == "test-integrity" &&
+                occursin("@test_skip requires", d.message) &&
+                !d.suppressed,
         res.violations,
     )
 end

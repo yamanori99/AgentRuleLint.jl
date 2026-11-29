@@ -979,10 +979,35 @@
     end
 
     @testset "syntax: skip/broken reasons (opt-in)" begin
+        include(joinpath(@__DIR__, "ti_skip_reason_hits_lib.jl"))
+
+        function ti_skip_reason_hits_src(body::AbstractString)
+            dir = abspath(mktempdir())
+            try
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                mkpath(joinpath(dir, "test"))
+                hit_path = "test/skip_reason_hits.jl"
+                write(joinpath(dir, hit_path), body)
+                prev = AgentRuleLint._TI_SKIP_REASON_SYNTAX[]
+                try
+                    AgentRuleLint._TI_SKIP_REASON_SYNTAX[] = true
+                    res = AgentRuleLint.check(dir; paths = [hit_path])
+                    return filter(
+                        d -> d.rule_id == "test-integrity" && !d.suppressed,
+                        res.violations,
+                    )
+                finally
+                    AgentRuleLint._TI_SKIP_REASON_SYNTAX[] = prev
+                end
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
         @test AgentRuleLint._TI_SKIP_REASON_SYNTAX[] == false
         @test isempty(ti_skip_reason_hits(rel("test_integrity_valid.jl")))
 
-        hits = ti_skip_reason_hits(rel("test_integrity_skip_reason_hits.jl"))
+        hits = ti_skip_reason_hits_src(TI_SKIP_REASON_HITS_SRC)
         @test any(d -> occursin("@test_skip requires", d.message), hits)
         @test any(d -> occursin("@test_broken requires", d.message), hits)
         @test any(d -> occursin("@test with skip=", d.message), hits)
@@ -990,7 +1015,7 @@
         @test any(d -> occursin("context= keyword", d.message), hits)
 
         @test any(d -> d.span.start_line == 4 && occursin("@test_skip requires", d.message), hits)
-        @test any(d -> d.span.start_line == 8 && occursin("@test_broken", d.message), hits)
+        @test any(d -> d.span.start_line == 9 && occursin("@test_broken", d.message), hits)
 
         fp_all = ti_skip_reason_hits(rel("test_integrity_fp_skip_reason.jl"))
         fp = filter(

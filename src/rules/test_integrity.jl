@@ -134,11 +134,14 @@ end
 
 function _ti_comment_has_issue_ref(text::AbstractString)
     isempty(text) && return false
-    t = strip(text)
-    occursin(r"#\d+", t) && return true
-    # End-of-line `#35` yields comment body `35` (leading `#` is the delimiter).
-    occursin(r"^\d+\z", t) && return true
-    occursin(r"https?://github\.com/[^/\s]+/[^/\s]+/issues/\d+", t) && return true
+    for line in eachsplit(text, '\n')
+        t = strip(line)
+        isempty(t) && continue
+        occursin(r"#\d+", t) && return true
+        # End-of-line `#35` yields comment body `35` (leading `#` is the delimiter).
+        occursin(r"^\d+\z", t) && return true
+        occursin(r"https?://github\.com/[^/\s]+/[^/\s]+/issues/\d+", t) && return true
+    end
     return false
 end
 
@@ -146,28 +149,56 @@ function _ti_adjacent_issue_comment(source::AbstractString, line_no::Int)
     return _ti_comment_has_issue_ref(_ti_comment_text_on_or_above(source, line_no))
 end
 
+function _ti_read_kw_assign(node::SyntaxTree, cp::Int, src::AbstractString)
+    syntax_kind(node) == KAssign || return nothing
+    key = ""
+    val_node = nothing
+    val_pos = 0
+    for (d, dp) in _child_positions(node, cp)[1]
+        syntax_is_trivia(d) && continue
+        if syntax_kind(d) == KIdentifier && isempty(key)
+            key = _node_text_trim(d, src, dp)
+        elseif val_node === nothing
+            val_node = d
+            val_pos = dp
+        end
+    end
+    (isempty(key) || val_node === nothing) && return nothing
+    return (key, val_node, val_pos)
+end
+
+function _ti_collect_kw_assigns!(
+        out::Vector{Tuple{String, SyntaxTree, Int}},
+        node::SyntaxTree,
+        pos::Int,
+        src::AbstractString,
+    )
+    k = syntax_kind(node)
+    if k == KParameters
+        for (cc, cpp) in _child_positions(node, pos)[1]
+            kw = _ti_read_kw_assign(cc, cpp, src)
+            kw === nothing && continue
+            push!(out, kw)
+        end
+    elseif k == KAssign
+        kw = _ti_read_kw_assign(node, pos, src)
+        kw === nothing || push!(out, kw)
+    elseif k == KCall
+        for (c, cp) in _child_positions(node, pos)[1]
+            syntax_is_trivia(c) && continue
+            _ti_collect_kw_assigns!(out, c, cp, src)
+        end
+    end
+    return nothing
+end
+
 function _ti_kw_assignments(node::SyntaxTree, pos::Int, src::AbstractString)
     out = Tuple{String, SyntaxTree, Int}[]
     syntax_kind(node) == KMacrocall || return out
     for (c, cp) in _child_positions(node, pos)[1]
-        syntax_kind(c) == KParameters || continue
-        for (cc, cpp) in _child_positions(c, cp)[1]
-            syntax_kind(cc) == KAssign || continue
-            key = ""
-            val_node = nothing
-            val_pos = 0
-            for (d, dp) in _child_positions(cc, cpp)[1]
-                syntax_is_trivia(d) && continue
-                if syntax_kind(d) == KIdentifier && isempty(key)
-                    key = _node_text_trim(d, src, dp)
-                elseif val_node === nothing
-                    val_node = d
-                    val_pos = dp
-                end
-            end
-            (isempty(key) || val_node === nothing) && continue
-            push!(out, (key, val_node, val_pos))
-        end
+        syntax_kind(c) == KMacroName && continue
+        syntax_is_trivia(c) && continue
+        _ti_collect_kw_assigns!(out, c, cp, src)
     end
     return out
 end
@@ -474,6 +505,7 @@ function _walk_test_integrity_node!(
                     )
                 end
             end
+            _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
         elseif mname == "test_throws"
             args, argpos = _macrocall_args(node, pos)
             if !isempty(args) && _exception_type_too_broad(args[1], source, argpos[1])
@@ -487,7 +519,7 @@ function _walk_test_integrity_node!(
                     "@test_throws uses overly broad exception type ($(strip(_node_text(source, argpos[1], args[1]))))",
                 )
             end
-        elseif mname in ("test_skip", "test_broken", "test")
+        elseif mname in ("test_skip", "test_broken")
             _ti_push_skip_reason_syntax!(diags, policy, path, source, node, pos, mname)
         end
     elseif track_exit && syntax_kind(node) == KCall && _is_exit_call(node, source, pos)
