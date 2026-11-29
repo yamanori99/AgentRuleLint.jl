@@ -2,10 +2,11 @@
     root = ROOT
     cfg = read(joinpath(root, ".AgentRuleLint.jl.toml"), String)
 
-    ti_cfg_forbid_heuristics(c) = replace(
-        c,
-        r"\[rules\.test-integrity\]\nlevel = \"deny\"" => "[rules.test-integrity]\nlevel = \"forbid\"",
-    )
+    function ti_heuristic_mutation(f)
+        withenv("AGENTRULELINT_TI_HEURISTIC_MUTATION" => "1") do
+            return f()
+        end
+    end
 
     function check_rel(rel)
         return AgentRuleLint.check(root; paths = [rel])
@@ -99,20 +100,22 @@
         end
     end
 
-    @testset "diff: atol loosening when heuristic opted in (rule forbid)" begin
+    @testset "diff: atol loosening when heuristic mutation env is set" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), ti_cfg_forbid_heuristics(cfg))
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(joinpath(dir, "test", "approx.jl"), "isapprox(1.0, 2.0; atol=1e-12)\n")
             git_commit_all!(dir, "base")
             write(joinpath(dir, "test", "approx.jl"), "isapprox(1.0, 2.0; atol=1e-3)\n")
             git_commit_all!(dir, "loose")
-            cd(dir) do
-                res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
-                hits = filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
-                @test any(d -> occursin("tolerance loosened", d.message), hits)
+            ti_heuristic_mutation() do
+                cd(dir) do
+                    res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                    hits = filter(d -> d.rule_id == "test-integrity" && !d.suppressed, res.violations)
+                    @test any(d -> occursin("tolerance loosened", d.message), hits)
+                end
             end
         finally
             rm(dir, recursive = true, force = true)
@@ -331,7 +334,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), ti_cfg_forbid_heuristics(cfg))
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(
                 joinpath(dir, "test", "pair.jl"),
@@ -352,13 +355,15 @@
                 """,
             )
             git_commit_all!(dir, "insert and loosen")
-            cd(dir) do
-                res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
-                hits = filter(
-                    d -> d.rule_id == "test-integrity" && occursin("tolerance loosened", d.message),
-                    res.violations,
-                )
-                @test length(hits) == 1
+            ti_heuristic_mutation() do
+                cd(dir) do
+                    res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                    hits = filter(
+                        d -> d.rule_id == "test-integrity" && occursin("tolerance loosened", d.message),
+                        res.violations,
+                    )
+                    @test length(hits) == 1
+                end
             end
         finally
             rm(dir, recursive = true, force = true)
@@ -1259,7 +1264,7 @@
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), ti_cfg_forbid_heuristics(cfg))
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
             mkpath(joinpath(dir, "test"))
             write(
                 joinpath(dir, "test", "pair.jl"),
@@ -1279,13 +1284,15 @@
                 """,
             )
             git_commit_all!(dir, "add atol")
-            cd(dir) do
-                res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
-                hits = filter(
-                    d -> d.rule_id == "test-integrity" && occursin("tolerance loosened", d.message),
-                    res.violations,
-                )
-                @test length(hits) == 1
+            ti_heuristic_mutation() do
+                cd(dir) do
+                    res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                    hits = filter(
+                        d -> d.rule_id == "test-integrity" && occursin("tolerance loosened", d.message),
+                        res.violations,
+                    )
+                    @test length(hits) == 1
+                end
             end
         finally
             rm(dir, recursive = true, force = true)

@@ -185,7 +185,8 @@ function _ti_class_parse_detections_table_rows(doc_path::AbstractString)
 end
 
 function _ti_class_expected_default_for_row(row_label::AbstractString)
-    for (det, label) in _TI_CLASS_ARL.TEST_INTEGRITY_DETECTION_DOC_LABELS
+    for det in instances(_TI_CLASS_ARL.TestIntegrityDetection.T)
+        label = _TI_CLASS_ARL.test_integrity_detection_doc_label(det)
         _ti_class_row_matches_label(row_label, label) || continue
         return _TI_CLASS_ARL.test_integrity_detection_default_level_wire(det)
     end
@@ -316,7 +317,7 @@ function _ti_class_run_checks(root::AbstractString)
         doc_default == expected ||
             error(
             "doc Default for $(repr(row_label)) is $(repr(doc_default)); " *
-                "expected $(repr(expected)) from TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL",
+                "expected $(repr(expected)) from test_integrity_builtin_level",
         )
     end
     return nothing

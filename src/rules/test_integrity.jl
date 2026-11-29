@@ -1,37 +1,61 @@
 const TEST_INTEGRITY_RULE = "test-integrity"
 const RUNTESTS_REL = "test/runtests.jl"
 
-"""Built-in default level per exact/heuristic detection row (single source for #180 / classification doc)."""
-const TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL = Dict(
-    TestIntegrityDetection.TRIVIAL_TEST => Level.FORBID,
-    TestIntegrityDetection.EXIT_IN_DRIVER => Level.FORBID,
-    TestIntegrityDetection.DELETED_RUNTESTS => Level.FORBID,
-    TestIntegrityDetection.TEST_SKIP_COUNT => Level.DENY,
-    TestIntegrityDetection.TEST_BROKEN_COUNT => Level.DENY,
-    TestIntegrityDetection.RUNTESTS_REMOVED => Level.DENY,
-    TestIntegrityDetection.DELETED_TEST_REFERENCED => Level.DENY,
-    TestIntegrityDetection.BROAD_THROWS => Level.ALLOW,
-    TestIntegrityDetection.TOL_LOOSENED => Level.ALLOW,
-)
+"""Built-in default level for one detection row (single source for #180 / classification doc)."""
+function test_integrity_builtin_level(det::TestIntegrityDetection.T)
+    det == TestIntegrityDetection.TRIVIAL_TEST && return Level.FORBID
+    det == TestIntegrityDetection.EXIT_IN_DRIVER && return Level.FORBID
+    det == TestIntegrityDetection.DELETED_RUNTESTS && return Level.FORBID
+    det == TestIntegrityDetection.TEST_SKIP_COUNT && return Level.DENY
+    det == TestIntegrityDetection.TEST_BROKEN_COUNT && return Level.DENY
+    det == TestIntegrityDetection.RUNTESTS_REMOVED && return Level.DENY
+    det == TestIntegrityDetection.DELETED_TEST_REFERENCED && return Level.DENY
+    det == TestIntegrityDetection.BROAD_THROWS && return Level.ALLOW
+    det == TestIntegrityDetection.TOL_LOOSENED && return Level.ALLOW
+    throw(InternalError("unknown TestIntegrityDetection: $det"))
+end
 
-const TEST_INTEGRITY_DETECTION_DOC_LABELS = Dict(
-    TestIntegrityDetection.TRIVIAL_TEST =>
-        "@test condition is trivially true after constant folding",
-    TestIntegrityDetection.EXIT_IN_DRIVER =>
-        "exit(...) must not run before the test suite finishes",
-    TestIntegrityDetection.DELETED_RUNTESTS => "deleted test/runtests.jl in diff",
-    TestIntegrityDetection.TEST_SKIP_COUNT => "@test_skip count increased (base -> head)",
-    TestIntegrityDetection.TEST_BROKEN_COUNT => "@test_broken count increased (base -> head)",
-    TestIntegrityDetection.RUNTESTS_REMOVED => "removed from test/runtests.jl: include(...)",
-    TestIntegrityDetection.DELETED_TEST_REFERENCED =>
-        "deleted test file still referenced from base test/runtests.jl",
-    TestIntegrityDetection.BROAD_THROWS => "@test_throws uses overly broad exception type",
-    TestIntegrityDetection.TOL_LOOSENED => "isapprox/≈ tolerance loosened vs base",
-)
+function test_integrity_detection_doc_label(det::TestIntegrityDetection.T)
+    det == TestIntegrityDetection.TRIVIAL_TEST &&
+        return "@test condition is trivially true after constant folding"
+    det == TestIntegrityDetection.EXIT_IN_DRIVER &&
+        return "exit(...) must not run before the test suite finishes"
+    det == TestIntegrityDetection.DELETED_RUNTESTS && return "deleted test/runtests.jl in diff"
+    det == TestIntegrityDetection.TEST_SKIP_COUNT &&
+        return "@test_skip count increased (base -> head)"
+    det == TestIntegrityDetection.TEST_BROKEN_COUNT &&
+        return "@test_broken count increased (base -> head)"
+    det == TestIntegrityDetection.RUNTESTS_REMOVED &&
+        return "removed from test/runtests.jl: include(...)"
+    det == TestIntegrityDetection.DELETED_TEST_REFERENCED &&
+        return "deleted test file still referenced from base test/runtests.jl"
+    det == TestIntegrityDetection.BROAD_THROWS &&
+        return "@test_throws uses overly broad exception type"
+    det == TestIntegrityDetection.TOL_LOOSENED &&
+        return "isapprox/≈ tolerance loosened vs base"
+    throw(InternalError("unknown TestIntegrityDetection: $det"))
+end
 
 function test_integrity_detection_default_level_wire(det::TestIntegrityDetection.T)
-    lvl = TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL[det]
+    lvl = test_integrity_builtin_level(det)
     return lvl == Level.ALLOW ? "off" : lowercase(string(lvl))
+end
+
+function _test_integrity_heuristic_rows_active()
+    return get(ENV, "AGENTRULELINT_TI_HEURISTIC_MUTATION", "") == "1"
+end
+
+const _TEST_INTEGRITY_EXPLAIN_DETAIL = """
+Built-in levels are per detection row (see docs/test-integrity-classification.md).
+Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at
+forbid for every configured rule level, including allow. Rule level allow or warn
+affects only deny rows (skip/broken counts, runtests removals, deleted-file refs).
+Heuristic rows (broad @test_throws, isapprox tolerance) are off at every rule
+level; there is no config opt-in before 0.1.0.
+"""
+
+function test_integrity_explain_extra()
+    return Dict{Symbol, String}(:detail => _TEST_INTEGRITY_EXPLAIN_DETAIL)
 end
 
 const _SKIP_BROKEN_MACROS = ("test_skip", "test_broken")
@@ -70,21 +94,25 @@ end
 function _test_integrity_rule_enabled(policy::PolicyBundle)
     rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
     rule === nothing && return false
-    return rule.level != Level.ALLOW
+    return true
+end
+
+function test_integrity_effective_level(policy::PolicyBundle, det::TestIntegrityDetection.T)
+    base = test_integrity_builtin_level(det)
+    base == Level.FORBID && return Level.FORBID
+    if base == Level.ALLOW
+        return _test_integrity_heuristic_rows_active() ? Level.DENY : Level.ALLOW
+    end
+    rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
+    rule === nothing && return Level.DENY
+    rule.level == Level.ALLOW && return Level.ALLOW
+    rule.level == Level.WARN && return Level.WARN
+    rule.level == Level.FORBID && return Level.FORBID
+    return Level.DENY
 end
 
 function _test_integrity_effective_level(policy::PolicyBundle, det::TestIntegrityDetection.T)
-    rule = get(policy.rules, TEST_INTEGRITY_RULE, nothing)
-    rule === nothing && return Level.ALLOW
-    rule.level == Level.ALLOW && return Level.ALLOW
-    base = TEST_INTEGRITY_DETECTION_DEFAULT_LEVEL[det]
-    if base == Level.ALLOW
-        return rule.level == Level.FORBID ? Level.DENY : Level.ALLOW
-    end
-    base == Level.FORBID && return Level.FORBID
-    rule.level == Level.FORBID && return Level.FORBID
-    rule.level == Level.WARN && return Level.WARN
-    return Level.DENY
+    return test_integrity_effective_level(policy, det)
 end
 
 function _test_integrity_spec(policy::PolicyBundle)

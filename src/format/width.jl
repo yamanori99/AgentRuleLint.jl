@@ -1,4 +1,5 @@
 const OUTPUT_WIDTH_CAP = 80
+const DEFAULT_HUMAN_OUTPUT_WIDTH = 140
 
 const ELLIPSIS_CHAR = "…"
 
@@ -26,25 +27,24 @@ end
 """
     tty_column_width(io::IO=stdout) -> Int
 
-Return `min(cols, OUTPUT_WIDTH_CAP)` where `cols` is the column count from
-`displaysize(io)` on a TTY (undefined on non-TTY streams).
+Return the column count from `displaysize(io)` on a TTY (minimum 1).
 """
 function tty_column_width(io::IO = stdout)
     _, cols = displaysize(io)
-    return min(cols, OUTPUT_WIDTH_CAP)
+    return max(1, cols)
 end
 
 """
     resolve_human_output_width(io; output_width=nothing) -> Int
 
-When `output_width` is set, use it (tests and explicit pin). Otherwise wrap only
-on a TTY at `tty_column_width`; piped/file/agent-tool streams do not wrap and
-`ENV["COLUMNS"]` is ignored (returns `typemax(Int)`).
+When `output_width` is set, use it (tests, `--diagnostic-width`, and explicit pin).
+On a TTY use `tty_column_width`; otherwise `DEFAULT_HUMAN_OUTPUT_WIDTH` (140).
+Piped streams ignore `ENV["COLUMNS"]`.
 """
 function resolve_human_output_width(io::IO = stdout; output_width::Union{Nothing, Int} = nothing)
     output_width !== nothing && return output_width
-    output_stream_is_tty(io) || return typemax(Int)
-    return tty_column_width(io)
+    output_stream_is_tty(io) && return tty_column_width(io)
+    return DEFAULT_HUMAN_OUTPUT_WIDTH
 end
 
 const AGENT_EXCERPT_CAP = OUTPUT_WIDTH_CAP

@@ -45,9 +45,7 @@ end
                 @test occursin("pkgversion", text)
                 continue
             end
-            occursin("pkgversion", text) &&
-                error("unexpected pkgversion in $rel")
-            @test endswith(rel, ".jl")
+            @test !occursin("pkgversion", text)
         end
     end
 
@@ -56,9 +54,7 @@ end
             rel = replace(relpath(path, ROOT), '\\' => '/')
             rel in VERSION_LITERAL_SRC_ALLOWLIST && continue
             text = read(path, String)
-            occursin(pkg_ver, text) &&
-                error("package version literal in $rel; use AGENTRULELINT_VERSION")
-            @test endswith(rel, ".jl")
+            @test !occursin(pkg_ver, text)
         end
     end
 

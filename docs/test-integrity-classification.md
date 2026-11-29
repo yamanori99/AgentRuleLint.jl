@@ -36,6 +36,23 @@ allowed and stays visible (#58):
 must not flag. Today the only shared one is `test/corpus/test_integrity_valid.jl`.
 Every row marked "none" needs its own corpus before its default changes.
 
+**Configured rule level** (`[rules.test-integrity] level`) adjusts only **deny**
+rows (skip/broken counts, `runtests` removals, deleted-file refs). **Forbid**
+rows (trivial `@test`, `exit` in the driver, deleted `test/runtests.jl`) stay
+`forbid` for every rule level, including `allow`, and when the rule table is
+absent from the effective-level logic. **Heuristic** rows stay off at every rule
+level; there is no config opt-in before 0.1.0.
+
+| Rule level | Forbid rows | Deny rows | Heuristic rows |
+| --- | --- | --- | --- |
+| `allow` | `forbid` | `off` (not emitted) | `off` |
+| `warn` | `forbid` | `warn` | `off` |
+| `deny` | `forbid` | `deny` | `off` |
+| `forbid` | `forbid` | `forbid` | `off` |
+| absent | `forbid` | `deny` (builtin) | `off` |
+
+Run `agentrulelint explain test-integrity` for the same table in prose.
+
 ## Detections
 
 | Detection (message) | Class | Mode | Default | Reason | Tests and mutation harness | Known limits | False-positive corpus |
