@@ -46,10 +46,12 @@ function _ga_example_run_pinact!(path::AbstractString = _GA_EXAMPLE)
 end
 
 function github_actions_example_checks()::Nothing
-    occursin("fetch-depth: 0", read(_GA_EXAMPLE, String)) ||
-        error("example workflow missing fetch-depth: 0")
-    occursin("Guardrails (AgentRuleLint.jl)", read(_GA_EXAMPLE, String)) ||
+    text = read(_GA_EXAMPLE, String)
+    occursin("fetch-depth: 0", text) || error("example workflow missing fetch-depth: 0")
+    occursin("Guardrails (AgentRuleLint.jl)", text) ||
         error("example workflow missing Guardrails job name")
+    occursin("needs-approval", text) &&
+        error("example workflow must not include a Needs approval job (see docs/ci.md)")
     _ga_example_pinned_uses!()
     _ga_example_run_actionlint!()
     _ga_example_run_pinact!()

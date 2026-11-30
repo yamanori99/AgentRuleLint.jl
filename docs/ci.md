@@ -12,29 +12,29 @@ it, the linter fails closed with a `GitError` naming the shallow clone.
 
 ## Check names
 
-GitHub Actions job names read `What is checked (AgentRuleLint.jl)`. The part
-outside the parentheses is what you protect in branch settings.
+GitHub Actions job names read `What is checked (AgentRuleLint.jl)`. The name
+states what is checked; the part in parentheses says which tool runs it. Branch
+protection and required checks match the full job name string.
 
 **Guardrails (AgentRuleLint.jl)** runs `check --diff` on the pull-request diff.
 It is red when there are findings that must be fixed under the configured exit
 threshold, or when the run itself fails.
 
-**Needs approval (AgentRuleLint.jl)** is an optional second job in the example
-(commented out). It is red when there are active `needs-human-approval`
-findings. Use it when Guardrails runs with `--approval-by-review` so must-fix
-findings block merge while review findings wait on a person.
+## Recommended setup
 
-## One check or two
+One Guardrails job is the recommended setup for downstream repositories. It
+matches `check --diff` without `--approval-by-review`, so every finding at or
+above the exit threshold fails the job.
 
-Use one Guardrails job when every finding should fail CI, including
-`needs-human-approval`. That matches `check --diff` without
-`--approval-by-review`.
+To split `needs-human-approval` findings into a second check, follow
+[.github/workflows/CI.yml](../.github/workflows/CI.yml) in this repository. That
+workflow counts approval findings from uploaded JSONL with header, summary,
+`complete`, and `exit_code` checks; unknown or incomplete output is red. Do not
+use a small script that counts diagnostics from truncated or partial JSONL and
+can pass when the run did not finish cleanly.
 
-Use two jobs when automation may pass with exit 0 while protected-path or
-similar changes still need a reviewer. Run Guardrails with
-`--approval-by-review`, uncomment the Needs approval job, and require both checks
-in branch protection. See [review-findings.md](review-findings.md) for
-preconditions.
+See [review-findings.md](review-findings.md) for when `--approval-by-review` is
+appropriate.
 
 ## Install pin
 
