@@ -21,9 +21,9 @@ AgentRuleLint.git_run_scope() do
         res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
         bad = any(
             d ->
-                d.rule_id == "test-integrity" &&
-                    occursin("assertion count decreased", d.message) &&
-                    d.disposition == AgentRuleLint.FindingDisposition.MUST_FIX,
+            d.rule_id == "test-integrity" &&
+                occursin("assertion count decreased", d.message) &&
+                d.disposition == AgentRuleLint.FindingDisposition.MUST_FIX,
             res.violations,
         )
         exit(bad ? 42 : 0)

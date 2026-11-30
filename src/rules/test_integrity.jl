@@ -1018,18 +1018,67 @@ function _literal_includes_in_file(tree::SyntaxTree, src::AbstractString)
     return unique(normed)
 end
 
+function _parse_suite_source_on_syntax_error_relaxed(
+        src::AbstractString,
+        filename::AbstractString,
+        syntax_version::VersionNumber,
+    )
+    return parse_source_relaxed_syntax_errors(
+        src;
+        filename = filename,
+        syntax_version = syntax_version,
+    )
+end
+
+function _head_syntax_tree_fail_closed(
+        head_tree::Union{Nothing, SyntaxTree},
+        head_src::AbstractString,
+        path::AbstractString,
+        syntax_version::VersionNumber,
+    )
+    head_tree !== nothing && return head_tree
+    return _parse_suite_source_fail_closed(head_src, path, syntax_version)
+end
+
+function _parse_suite_source_fail_closed(
+        src::AbstractString,
+        filename::AbstractString,
+        syntax_version::VersionNumber,
+    )
+    try
+        return parse_source(src; filename = filename, syntax_version = syntax_version)
+    catch err
+        err isa InterruptException && rethrow()
+        err isa SourceError && return nothing
+        rethrow()
+    end
+end
+
+function _parse_suite_source(
+        src::AbstractString,
+        filename::AbstractString,
+        syntax_version::VersionNumber;
+        fail_closed_parse::Bool,
+    )
+    fail_closed_parse && return _parse_suite_source_fail_closed(src, filename, syntax_version)
+    return parse_source(src; filename = filename, syntax_version = syntax_version)
+end
+
 function _read_suite_test_file(
         root::AbstractString,
         rel::AbstractString,
         sha::Union{Nothing, AbstractString},
         contexts::Vector{FileContext},
-        syntax_version::VersionNumber,
+        syntax_version::VersionNumber;
+        fail_closed_parse::Bool = false,
     )
     norm = _normalize_test_include_path(rel)
     if sha !== nothing
         git_tree_path_exists(root, sha, norm) || return nothing
         src = git_show_blob_at_commit(root, sha, norm)
-        tree = parse_source(src; filename = norm, syntax_version = syntax_version)
+        tree =
+            _parse_suite_source(src, norm, syntax_version; fail_closed_parse = fail_closed_parse)
+        tree === nothing && return nothing
         return (src, tree)
     end
     fc = _context_for_path(contexts, norm)
@@ -1040,7 +1089,8 @@ function _read_suite_test_file(
     ap = joinpath(abspath(root), norm)
     isfile(ap) || return nothing
     src = normalize_source(read(ap, String))
-    tree = parse_source(src; filename = norm, syntax_version = syntax_version)
+    tree = _parse_suite_source(src, norm, syntax_version; fail_closed_parse = fail_closed_parse)
+    tree === nothing && return nothing
     return (src, tree)
 end
 
@@ -1050,19 +1100,33 @@ function _suite_reachable_paths(
         root::AbstractString,
         sha::Union{Nothing, AbstractString},
         contexts::Vector{FileContext},
-        syntax_version::VersionNumber,
+        syntax_version::VersionNumber;
+        fail_closed_parse::Bool = false,
     )
     src = normalize_source(runtests_src)
     tree = runtests_tree
     if tree === nothing
-        tree = parse_source(src; filename = RUNTESTS_REL, syntax_version = syntax_version)
+        tree = _parse_suite_source(
+            src,
+            RUNTESTS_REL,
+            syntax_version;
+            fail_closed_parse = fail_closed_parse,
+        )
+        tree === nothing && return (Set{String}(), false)
     end
     seeds = literal_include_graph(src; tree = tree, syntax_version = syntax_version)
     reached = Set(_normalize_test_include_path(p) for p in seeds)
     queue = collect(reached)
     while !isempty(queue)
         rel = popfirst!(queue)
-        got = _read_suite_test_file(root, rel, sha, contexts, syntax_version)
+        got = _read_suite_test_file(
+            root,
+            rel,
+            sha,
+            contexts,
+            syntax_version;
+            fail_closed_parse = fail_closed_parse,
+        )
         got === nothing && return (reached, false)
         fsrc, ft = got
         for inc in _literal_includes_in_file(ft, fsrc)
@@ -1072,6 +1136,25 @@ function _suite_reachable_paths(
         end
     end
     return (reached, true)
+end
+
+function _suite_reachable_paths_for_assertion_ratchet(
+        runtests_src::AbstractString,
+        runtests_tree::Union{Nothing, SyntaxTree},
+        root::AbstractString,
+        sha::Union{Nothing, AbstractString},
+        contexts::Vector{FileContext},
+        syntax_version::VersionNumber,
+    )
+    return _suite_reachable_paths(
+        runtests_src,
+        runtests_tree,
+        root,
+        sha,
+        contexts,
+        syntax_version;
+        fail_closed_parse = true,
+    )
 end
 
 function _ti_test_macro_counts_assertion(
@@ -1172,11 +1255,19 @@ function _suite_assertion_counts(
         contexts::Vector{FileContext},
         policy::PolicyBundle,
         syntax_version::VersionNumber,
-        diags::Vector{Violation},
+        diags::Vector{Violation};
+        fail_closed_parse::Bool = false,
     )
     counts = Dict{String, Int}()
     for rel in reached
-        got = _read_suite_test_file(root, rel, sha, contexts, syntax_version)
+        got = _read_suite_test_file(
+            root,
+            rel,
+            sha,
+            contexts,
+            syntax_version;
+            fail_closed_parse = fail_closed_parse,
+        )
         got === nothing && return (counts, false)
         src, tree = got
         n, inc = _count_assertions_in_file(tree, src, policy, rel, diags)
@@ -1228,25 +1319,18 @@ function _diff_assertion_ratchet!(
         return nothing
     end
     base_rt = git_show_blob_at_commit(root, sha, RUNTESTS_REL)
-    base_ok = true
-    base_reached = Set{String}()
-    head_ok = true
+    base_reached, base_ok = _suite_reachable_paths_for_assertion_ratchet(
+        base_rt,
+        nothing,
+        root,
+        sha,
+        contexts,
+        syntax_version,
+    )
     head_reached = Set{String}()
-    try
-        base_reached, base_ok = _suite_reachable_paths(
-            base_rt,
-            nothing,
-            root,
-            sha,
-            contexts,
-            syntax_version,
-        )
-    catch
-        base_ok = false
-    end
-    isempty(head_src) && (head_ok = false)
-    head_ok && try
-        head_reached, head_ok = _suite_reachable_paths(
+    head_ok = !isempty(head_src)
+    if head_ok
+        head_reached, head_ok = _suite_reachable_paths_for_assertion_ratchet(
             head_src,
             head_tree,
             root,
@@ -1254,8 +1338,6 @@ function _diff_assertion_ratchet!(
             contexts,
             syntax_version,
         )
-    catch
-        head_ok = false
     end
     if !base_ok || !head_ok
         _push_assertion_ratchet_incomplete!(diags, policy, root, contexts)
@@ -1268,7 +1350,8 @@ function _diff_assertion_ratchet!(
         contexts,
         policy,
         syntax_version,
-        diags,
+        diags;
+        fail_closed_parse = true,
     )
     head_counts, head_counts_ok = _suite_assertion_counts(
         head_reached,
@@ -1277,7 +1360,8 @@ function _diff_assertion_ratchet!(
         contexts,
         policy,
         syntax_version,
-        diags,
+        diags;
+        fail_closed_parse = true,
     )
     if !base_counts_ok || !head_counts_ok
         _push_assertion_ratchet_incomplete!(diags, policy, root, contexts)
@@ -1349,9 +1433,8 @@ function _diff_test_skip_broken!(
         syntax_version::VersionNumber,
     )
     sha = git_resolve_commit_sha(root, base_ref)
-    ht =
-        head_tree === nothing ? parse_source(head_src; filename = path, syntax_version = syntax_version) :
-        head_tree
+    ht = _head_syntax_tree_fail_closed(head_tree, head_src, path, syntax_version)
+    ht === nothing && return nothing
     counts = _count_macro_ops(ht, head_src, _SKIP_BROKEN_MACROS)
     base_counts = if git_tree_path_exists(root, sha, path)
         base_src = git_show_blob_at_commit(root, sha, path)
@@ -1397,9 +1480,8 @@ function _diff_runtests_removed!(
     git_tree_path_exists(root, sha, path) || return
     base_src = git_show_blob_at_commit(root, sha, path)
     base_tree = parse_source(base_src; filename = path, syntax_version = syntax_version)
-    ht =
-        head_tree === nothing ? parse_source(head_src; filename = path, syntax_version = syntax_version) :
-        head_tree
+    ht = _head_syntax_tree_fail_closed(head_tree, head_src, path, syntax_version)
+    ht === nothing && return nothing
     base_entries = Set((e.kind, e.key) for e in _runtests_entries(base_tree, base_src))
     head_entries = Set((e.kind, e.key) for e in _runtests_entries(ht, head_src))
     base_driver_includes = Set(_include_key_normalize(p) for p in _driver_reachable_include_paths(base_tree, base_src))
@@ -1448,9 +1530,8 @@ function _diff_approx_tolerances!(
         head_tree = nothing,
         syntax_version::VersionNumber,
     )
-    ht =
-        head_tree === nothing ? parse_source(head_src; filename = path, syntax_version = syntax_version) :
-        head_tree
+    ht = _head_syntax_tree_fail_closed(head_tree, head_src, path, syntax_version)
+    ht === nothing && return nothing
     base_tree = parse_source(base_src; filename = path, syntax_version = syntax_version)
     head_snaps = _collect_approx_tolerances(ht, head_src)
     base_snaps = _collect_approx_tolerances(base_tree, base_src)
