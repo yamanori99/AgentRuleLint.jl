@@ -444,6 +444,8 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      approval_count: ${{ steps.approval.outputs.count }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -551,6 +553,56 @@ jobs:
             exit 1
           fi
 
+      # Count needs-approval findings from the base linter's json. Fail closed: anything
+      # short of a complete, well-formed run gives "unknown", which the next job treats as red.
+      - name: Count needs-approval findings
+        id: approval
+        if: always()
+        shell: bash
+        env:
+          DOGFOOD_OUT: ${{ runner.temp }}/dogfood
+        run: |
+          set -euo pipefail
+          count="$(python3 - "${DOGFOOD_OUT}" <<'PY'
+          import json, os, sys
+          path = os.path.join(sys.argv[1], "dogfood.jsonl")
+          def unknown(why):
+              print(f"approval status unknown: {why}", file=sys.stderr)
+              print("unknown"); sys.exit(0)
+          if not os.path.isfile(path) or os.path.getsize(path) == 0:
+              unknown(f"missing or empty {path}")
+          recs = []
+          with open(path, encoding="utf-8") as f:
+              for i, line in enumerate(f, 1):
+                  if not line.strip():
+                      continue
+                  try:
+                      recs.append(json.loads(line))
+                  except json.JSONDecodeError as e:
+                      unknown(f"line {i} is not JSON: {e}")
+          if not recs or recs[0].get("type") != "header":
+              unknown("first record is not a header")
+          if recs[-1].get("type") != "summary":
+              unknown("last record is not a summary")
+          s = recs[-1]
+          if s.get("complete") is not True:
+              unknown("summary.complete is not true")
+          if s.get("exit_code") not in (0, 1):
+              unknown(f"summary.exit_code is {s.get('exit_code')!r}")
+          n = 0
+          for r in recs[1:-1]:
+              if r.get("type") != "diagnostic":
+                  unknown(f"unexpected record type {r.get('type')!r}")
+              if "disposition" not in r or "suppressed" not in r:
+                  unknown(f"diagnostic without disposition or suppressed: {r.get('path')}:{r.get('anchor_line')}")
+              if r["suppressed"] is False and r["disposition"] == "needs-human-approval":
+                  n += 1
+          print(n)
+          PY
+          )"
+          echo "needs-approval findings: ${count}"
+          echo "count=${count}" >> "${GITHUB_OUTPUT}"
+
       - name: Upload dogfood findings
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -559,3 +611,33 @@ jobs:
           path: ${{ runner.temp }}/dogfood/
           retention-days: 90
           if-no-files-found: error
+
+  # Red when the owner must look at the PR: needs-approval findings exist, or dogfood
+  # did not finish so the answer is unknown. Never run repository code here.
+  needs-owner-approval:
+    name: Needs owner approval - ubuntu-latest - x64
+    needs: [dogfood]
+    if: always() && github.event_name == 'pull_request'
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Decide
+        shell: bash
+        env:
+          COUNT: ${{ needs.dogfood.outputs.approval_count }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${COUNT}" || "${COUNT}" == "unknown" ]]; then
+            echo "dogfood did not finish; approval status is unknown. Read the dogfood job log." >&2
+            exit 1
+          fi
+          if ! [[ "${COUNT}" =~ ^[0-9]+$ ]]; then
+            echo "unexpected approval count: ${COUNT}" >&2
+            exit 1
+          fi
+          if (( COUNT > 0 )); then
+            echo "Needs owner approval: ${COUNT} finding(s). This waits for the owner; do not change files to clear it." >&2
+            exit 1
+          fi
+          echo "No findings need owner approval."
