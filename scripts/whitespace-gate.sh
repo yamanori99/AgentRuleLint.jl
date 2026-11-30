@@ -21,9 +21,6 @@ EMPTY_SHA="0000000000000000000000000000000000000000"
 # Explicit path exclusions: one entry per line as path<TAB>reason (no globs).
 # shellcheck disable=SC2034
 declare -a EXCLUSIONS=(
-  $'test/goldens/output/check_agent.txt\tgolden reproduces --format agent output byte-for-byte; output ends with a blank line (to be decided separately)'
-  $'test/goldens/output/minimal_config/check_agent.txt\tgolden reproduces --format agent output byte-for-byte; output ends with a blank line (to be decided separately)'
-  $'test/goldens/output/no_config/check_agent.txt\tgolden reproduces --format agent output byte-for-byte; output ends with a blank line (to be decided separately)'
 )
 
 declare -a NEWLINE_FAILURES=()
