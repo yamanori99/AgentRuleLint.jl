@@ -63,7 +63,7 @@ const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
         end
     end
 
-    @testset "hunk numstat cross-check on fixture repo" begin
+    @testset "hunk content cross-check on fixture repo" begin
         dir = abspath(mktempdir())
         try
             materialize_numstat_context_repo!(dir)
@@ -77,22 +77,41 @@ const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
         end
     end
 
-    @testset "numstat -z parser skips -U0 unified diff trailers" begin
-        trailer = "diff --git a/expect.jl b/expect.jl\nindex 000..111 100644\n"
-        payload = "108\t14\texpect.jl\0" * trailer
-        m = AgentRuleLint._parse_numstat_z_by_path(payload)
-        @test m == Dict("expect.jl" => "108\t14\texpect.jl")
+    @testset "numstat -z parser rejects decoy stat line after unified blob" begin
+        decoy = "1\t2\tother.jl"
+        payload = "108\t14\ttarget.jl\0diff --git a/x b/y\n+line\n\0" * decoy
+        @test_throws AgentRuleLint.GitError r"malformed git diff --numstat -z" begin
+            AgentRuleLint._parse_numstat_z_by_path(payload)
+        end
     end
 
-    @testset "hand-made numstat disagreement still fails closed" begin
-        body = "@@ -10,3 +10,1 @@\n"
-        @test_throws AgentRuleLint.GitError r"disagree with numstat" begin
-            AgentRuleLint._changed_lines_from_diff_output(
-                body,
-                "2\t3\ttarget.jl",
-                "",
-                "target.jl",
-            )
+    @testset "nul bytes and decoy text do not add spurious numstat keys" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            base = UInt8[0x61, 0x0A]
+            head = UInt8[0x61, 0x0A, 0x31, 0x09, 0x32, 0x09, 0x6F, 0x74, 0x68, 0x65, 0x72, 0x2E, 0x6A, 0x6C, 0x0A]
+            write(joinpath(dir, "nul_target.jl"), base)
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "nul_target.jl"), head)
+            git_commit_all!(dir, "head")
+            cd(dir) do
+                lines = AgentRuleLint.git_diff_changed_lines(dir, "HEAD^1", "nul_target.jl")
+                @test !isempty(lines)
+                prefix = "--diff requires git: git diff failed for base=HEAD^1"
+                probe_map = AgentRuleLint._git_diff_probe_numstat_map(dir, "HEAD^1", prefix)
+                @test haskey(probe_map, "nul_target.jl")
+                @test !haskey(probe_map, "other.jl")
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "hand-made hunk header disagreement still fails closed" begin
+        body = "@@ -10,3 +10,1 @@\n+only\n"
+        @test_throws AgentRuleLint.GitError r"disagree with diff content" begin
+            AgentRuleLint._changed_lines_from_diff_output(body, "", "target.jl")
         end
     end
 end

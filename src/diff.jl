@@ -187,6 +187,23 @@ function _parse_unified_hunk_stats(body::AbstractString)
     return (; lines, nhunks, old_sum, new_sum)
 end
 
+"""Count `+`/`-` content lines inside `@@` hunks (exclude `+++`/`---` headers)."""
+function _unified_hunk_content_line_totals(body::AbstractString)
+    add = 0
+    del = 0
+    in_hunk = false
+    for line in split(String(body), '\n'; keepempty = false)
+        if startswith(line, "@@")
+            in_hunk = true
+            continue
+        end
+        in_hunk || continue
+        startswith(line, "+") && !startswith(line, "+++") && (add += 1; continue)
+        startswith(line, "-") && !startswith(line, "---") && (del += 1; continue)
+    end
+    return add, del
+end
+
 function _parse_unified_hunks(body::AbstractString)
     return _parse_unified_hunk_stats(body).lines
 end
@@ -348,16 +365,9 @@ function _numstat_line_from_stats(stats::AbstractString, path::AbstractString)
     return parts[1] * "\t" * parts[2] * "\t" * normalize_path(path)
 end
 
-"""True when a `-z` record is a `-U0 --numstat` unified diff trailer (not a stats line)."""
-function _numstat_z_unified_trailer(rec::AbstractString)
-    s = String(rec)
-    return startswith(s, "diff --git") || startswith(s, "diff --cc")
-end
-
 """
 Parse `git diff -z --numstat -M` into path → `add\\tdel\\tpath` lines (keys match name-status paths).
-Rename/copy records use `add\\tdel\\t\\0old\\0new`. With `-U0`, git may append unified diff
-records after each stats line; those trailers are ignored.
+Rename/copy records use `add\\tdel\\t\\0old\\0new`.
 """
 function _parse_numstat_z_by_path(payload::AbstractString)
     parts = split(String(payload), '\0'; keepempty = false)
@@ -365,10 +375,6 @@ function _parse_numstat_z_by_path(payload::AbstractString)
     i = 1
     while i <= length(parts)
         rec = String(parts[i])
-        if _numstat_z_unified_trailer(rec)
-            i += 1
-            continue
-        end
         tabs = split(rec, '\t'; limit = 3)
         length(tabs) >= 2 ||
             throw(GitError("malformed git diff --numstat -z record: $(repr(rec))"))
@@ -442,10 +448,9 @@ function _git_diff_path_args(path_status::Char, path::AbstractString, old_path::
     return [p]
 end
 
-function _git_diff_numstat_cmd(
+function _git_diff_probe_numstat_cmd(
         root::AbstractString,
         base::AbstractString;
-        text::Bool,
         path_status::Char = 'M',
         path = nothing,
         old_path::AbstractString = "",
@@ -454,14 +459,12 @@ function _git_diff_numstat_cmd(
         "-c",
         "diff.renames=true",
         "diff",
-        "-U0",
         "-z",
         "-M",
         "--numstat",
         "--no-ext-diff",
         "--no-textconv",
     ]
-    text && push!(args, "--text")
     append!(args, ["--end-of-options", base])
     if path !== nothing
         append!(args, ["--"])
@@ -495,57 +498,40 @@ function _git_diff_unified_cmd(
     return git_cmd(root, args...)
 end
 
-function _git_diff_numstat_maps(root::AbstractString, base::AbstractString, prefix::AbstractString)
-    text_bytes = try
-        _read_git_cmd(_git_diff_numstat_cmd(root, base; text = true); error_prefix = prefix)
-    catch err
-        err isa InterruptException && rethrow()
-        err isa GitError && rethrow()
-        throw(GitError("$prefix: $(format_error(err))"))
-    end
+function _git_diff_probe_numstat_map(root::AbstractString, base::AbstractString, prefix::AbstractString)
     probe_bytes = try
-        _read_git_cmd(_git_diff_numstat_cmd(root, base; text = false); error_prefix = prefix)
+        _read_git_cmd(_git_diff_probe_numstat_cmd(root, base); error_prefix = prefix)
     catch err
         err isa InterruptException && rethrow()
         err isa GitError && rethrow()
         throw(GitError("$prefix: $(format_error(err))"))
     end
-    return (
-        _parse_numstat_z_by_path(String(text_bytes)),
-        _parse_numstat_z_by_path(String(probe_bytes)),
-    )
+    return _parse_numstat_z_by_path(String(probe_bytes))
 end
 
-function _numstat_lines_for_path(
-        text_map::Dict{String, String},
+function _probe_numstat_line_for_path(
         probe_map::Dict{String, String},
         path::AbstractString,
         require_present::Bool,
     )
     p = normalize_path(path)
     if require_present
-        haskey(text_map, p) ||
-            throw(GitError("git diff --numstat --text missing path=$(p) (fail closed)"))
         haskey(probe_map, p) ||
-            throw(GitError("git diff --numstat probe missing path=$(p) (fail closed)"))
+            throw(GitError("git diff numstat probe missing path=$(p) (fail closed)"))
     end
-    text_line = get(text_map, p, "")
     probe_line = get(probe_map, p, "")
-    numstat_text = isempty(text_line) ? "" : text_line * "\n"
-    numstat_probe = isempty(probe_line) ? "" : probe_line * "\n"
-    return numstat_text, numstat_probe
+    return isempty(probe_line) ? "" : probe_line * "\n"
 end
 
 """
-    _changed_lines_from_diff_output(body, numstat_text, numstat_probe, path) -> Set{Int}
+    _changed_lines_from_diff_output(body, numstat_probe, path) -> Set{Int}
 
-Parse `git diff -U0 --text` into new-side line numbers. `numstat_probe` is `git diff
---numstat` without `--text` (binary paths use `-\\t-\\t`). Empty hunks are allowed
-only for mode-only or pure rename/copy metadata; otherwise fail closed.
+Parse `git diff -U0 --text` into new-side line numbers. Hunk header totals must match
+`+`/`-` lines in the same unified output. `numstat_probe` is default-context
+`git diff --numstat` without `--text` (binary paths use `-\\t-\\t`).
 """
 function _changed_lines_from_diff_output(
         body::AbstractString,
-        numstat_text::AbstractString,
         numstat_probe::AbstractString,
         path::AbstractString,
     )
@@ -553,18 +539,18 @@ function _changed_lines_from_diff_output(
     path = String(path)
     stats = _parse_unified_hunk_stats(body)
     lines = stats.lines
+    add, del = _unified_hunk_content_line_totals(body)
     _, _, probe_binary = _numstat_totals(numstat_probe)
     if probe_binary && isempty(lines)
         throw(GitError("git diff numstat probe binary for path=$(path) (fail closed)"))
     end
-    add, del, text_binary = _numstat_totals(numstat_text)
     if stats.nhunks > 0
-        if !text_binary && (stats.new_sum != add || stats.old_sum != del)
+        if stats.new_sum != add || stats.old_sum != del
             throw(
                 GitError(
-                    "git diff hunk line counts disagree with numstat for path=$(path): " *
+                    "git diff hunk line counts disagree with diff content for path=$(path): " *
                         "hunks new=$(stats.new_sum) old=$(stats.old_sum); " *
-                        "numstat add=$(add) del=$(del)",
+                        "content add=$(add) del=$(del)",
                 ),
             )
         end
@@ -573,7 +559,7 @@ function _changed_lines_from_diff_output(
     _diff_mode_only_metadata(body) && return lines
     _diff_pure_rename_copy_metadata(body) && return lines
     (add > 0 || del > 0) &&
-        throw(GitError("git diff numstat reports content change without hunks for path=$(path)"))
+        throw(GitError("git diff content lines without hunks for path=$(path) (fail closed)"))
     _diff_has_content_delta(body) &&
         throw(GitError("git diff produced no changed lines for path=$(path) (fail closed)"))
     return lines
@@ -583,7 +569,6 @@ function _git_diff_path_raw(
         root::AbstractString,
         base::AbstractString,
         relpath::AbstractString;
-        numstat_text_map = nothing,
         numstat_probe_map = nothing,
         path_status::Char = 'M',
         old_path::AbstractString = "",
@@ -600,34 +585,14 @@ function _git_diff_path_raw(
         err isa GitError && rethrow()
         throw(GitError("$prefix: $(format_error(err))"))
     end
-    require_numstat = path_status in ('M', 'R', 'C')
-    numstat_text, numstat_probe = if numstat_text_map === nothing
-        raw_text = try
-            String(
-                _read_git_cmd(
-                    _git_diff_numstat_cmd(
-                        root,
-                        base;
-                        text = true,
-                        path = path,
-                        path_status = path_status,
-                        old_path = old_path,
-                    );
-                    error_prefix = prefix,
-                ),
-            )
-        catch err
-            err isa InterruptException && rethrow()
-            err isa GitError && rethrow()
-            throw(GitError("$prefix: $(format_error(err))"))
-        end
+    require_probe = path_status in ('M', 'R', 'C')
+    numstat_probe = if numstat_probe_map === nothing
         raw_probe = try
             String(
                 _read_git_cmd(
-                    _git_diff_numstat_cmd(
+                    _git_diff_probe_numstat_cmd(
                         root,
                         base;
-                        text = false,
                         path = path,
                         path_status = path_status,
                         old_path = old_path,
@@ -640,34 +605,31 @@ function _git_diff_path_raw(
             err isa GitError && rethrow()
             throw(GitError("$prefix: $(format_error(err))"))
         end
-        tmap = _parse_numstat_z_by_path(raw_text)
         pmap = _parse_numstat_z_by_path(raw_probe)
-        _numstat_lines_for_path(tmap, pmap, path, require_numstat)
+        _probe_numstat_line_for_path(pmap, path, require_probe)
     else
-        _numstat_lines_for_path(numstat_text_map, numstat_probe_map, path, require_numstat)
+        _probe_numstat_line_for_path(numstat_probe_map, path, require_probe)
     end
-    return body, numstat_text, numstat_probe, path
+    return body, numstat_probe, path
 end
 
 function git_diff_changed_lines(
         root::AbstractString,
         base::AbstractString,
         relpath::AbstractString;
-        numstat_text_map = nothing,
         numstat_probe_map = nothing,
         path_status::Char = 'M',
         old_path::AbstractString = "",
     )
-    body, numstat_text, numstat_probe, path = _git_diff_path_raw(
+    body, numstat_probe, path = _git_diff_path_raw(
         root,
         base,
         relpath;
-        numstat_text_map = numstat_text_map,
         numstat_probe_map = numstat_probe_map,
         path_status = path_status,
         old_path = old_path,
     )
-    return _changed_lines_from_diff_output(body, numstat_text, numstat_probe, path)
+    return _changed_lines_from_diff_output(body, numstat_probe, path)
 end
 
 """
@@ -681,22 +643,22 @@ function git_diff_protected_path_detail(
         relpath::AbstractString;
         path_status::Char = 'M',
         old_path::AbstractString = "",
-        numstat_text_map = nothing,
         numstat_probe_map = nothing,
     )
-    body, numstat_text, numstat_probe, path = _git_diff_path_raw(
+    body, numstat_probe, path = _git_diff_path_raw(
         root,
         base,
         relpath;
-        numstat_text_map = numstat_text_map,
         numstat_probe_map = numstat_probe_map,
         path_status = path_status,
         old_path = old_path,
     )
-    _changed_lines_from_diff_output(body, numstat_text, numstat_probe, path)
+    _changed_lines_from_diff_output(body, numstat_probe, path)
     hunks, first_removed_raw = _parse_unified_diff_hunks(body)
     first_removed = first_removed_raw === nothing ? nothing : String(first_removed_raw)
-    add, del, _ = _numstat_totals(numstat_text)
+    stats = _parse_unified_hunk_stats(body)
+    add = stats.new_sum
+    del = stats.old_sum
     preview = first_hunk_diff_preview(body)
     return (; hunks, first_removed, add, del, diff_preview = preview)
 end
@@ -711,7 +673,7 @@ function build_diff_scope(root::AbstractString, base::AbstractString)
     end
     entries = unique(Tuple{Char, String}[(ev.status, ev.path) for ev in events])
     prefix = "--diff requires git: git diff failed for base=$(base)"
-    text_map, probe_map = _git_diff_numstat_maps(root, base, prefix)
+    probe_map = _git_diff_probe_numstat_map(root, base, prefix)
     files = DiffFileContext[]
     for (st, path) in entries
         if st == 'D'
@@ -726,7 +688,6 @@ function build_diff_scope(root::AbstractString, base::AbstractString)
                 root,
                 base,
                 path;
-                numstat_text_map = text_map,
                 numstat_probe_map = probe_map,
                 path_status = st,
                 old_path = old_path,
@@ -737,7 +698,6 @@ function build_diff_scope(root::AbstractString, base::AbstractString)
                 root,
                 base,
                 path;
-                numstat_text_map = text_map,
                 numstat_probe_map = probe_map,
                 path_status = st,
                 old_path = old_path,
