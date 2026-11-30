@@ -9,9 +9,15 @@ on:
 permissions:
   contents: read
 
+# One Daily run at a time: a manual run waits for a scheduled one (and the reverse),
+# so the report job never writes to the tracking issue twice at once.
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
 jobs:
   test:
-    name: Pkg.test (daily) - Julia ${{ matrix.julia-version }} - ${{ matrix.os }} - ${{ matrix.arch }}
+    name: Pkg.test - Julia ${{ matrix.julia-label }} - ${{ matrix.os }} - ${{ matrix.arch }}
     continue-on-error: ${{ matrix.julia-version == '~1.14.0-0' || matrix.julia-version == 'nightly' }}
     strategy:
       fail-fast: false
@@ -20,26 +26,33 @@ jobs:
           - os: ubuntu-latest
             arch: x64
             julia-version: "1.13"
+            julia-label: "1.13"
           - os: ubuntu-latest
             arch: x64
             julia-version: "~1.14.0-0"
+            julia-label: "1.14-pre"
           # Latest JuliaLang/julia master build: early signal only, never required.
           - os: ubuntu-latest
             arch: x64
             julia-version: "nightly"
+            julia-label: "nightly"
           - os: windows-latest
             arch: x64
             julia-version: "1.13"
+            julia-label: "1.13"
           - os: windows-latest
             arch: x64
             julia-version: "~1.14.0-0"
+            julia-label: "1.14-pre"
           # Xcode 27 toolchain image (arm64): actions/runner-images images/macos/xcode-27-arm64-Readme.md
           - os: xcode-27
             arch: arm64
             julia-version: "1.13"
+            julia-label: "1.13"
           - os: xcode-27
             arch: arm64
             julia-version: "~1.14.0-0"
+            julia-label: "1.14-pre"
     permissions:
       contents: read
     runs-on: ${{ matrix.os }}
@@ -70,7 +83,7 @@ jobs:
         run: julia --startup-file=no --project=. --color=yes -e 'using Pkg; Pkg.test()'
 
   mutation_shard:
-    name: Mutation tests (daily shard ${{ matrix.shard }}/3) - Julia 1.13 - ubuntu-latest - x64
+    name: Mutation tests (shard ${{ matrix.shard }}/3) - Julia 1.13 - ubuntu-latest - x64
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -103,7 +116,7 @@ jobs:
         run: julia --startup-file=no --project=. test/mutation/run_all.jl
 
   mutation:
-    name: Mutation tests (daily) - Julia 1.13 - ubuntu-latest - x64
+    name: Mutation tests - Julia 1.13 - ubuntu-latest - x64
     needs: [mutation_shard]
     if: always()
     permissions: {}
@@ -122,7 +135,7 @@ jobs:
 
   # Issue #120: early signal when JuliaLang/julia master JuliaSyntax breaks tests (not required for merge).
   juliasyntax-master:
-    name: Pkg.test (daily, JuliaSyntax master) - Julia 1.13 - ubuntu-latest - x64
+    name: Pkg.test (JuliaSyntax master) - Julia 1.13 - ubuntu-latest - x64
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -199,3 +212,48 @@ jobs:
       - name: Run tests
         shell: bash
         run: julia --startup-file=no --project=. --color=yes -e 'using Pkg; Pkg.test()'
+
+  # Open, update, or close one tracking issue for the daily run. Uses job conclusions from the API,
+  # so failures hidden by continue-on-error (1.14-pre, nightly) are reported too.
+  report:
+    name: Report to issue - ubuntu-latest
+    needs: [test, mutation, juliasyntax-master]
+    if: always()
+    permissions:
+      actions: read
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open, update, or close the daily failure issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Daily CI failing"
+          jobs="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name != "Report to issue - ubuntu-latest") | "\(.conclusion // .status)\t\(.name)"')"
+          if [[ -z "${jobs}" ]]; then
+            echo "daily-report: no jobs returned for run ${RUN_ID}" >&2
+            exit 1
+          fi
+          failed="$(printf '%s\n' "${jobs}" | awk -F'\t' '$1 != "success" && $1 != "skipped" {print "- " $2 " (" $1 ")"}')"
+          required="$(printf '%s\n' "${failed}" | grep -vE '1\.14|nightly|JuliaSyntax master' || true)"
+          num="$(gh issue list -R "${REPO}" --state open --search "\"${title}\" in:title" --json number,title \
+            --jq "map(select(.title == \"${title}\")) | .[0].number // empty")"
+          if [[ -n "${failed}" ]]; then
+            body="$(printf 'Run: %s\n\nRequired jobs (Julia 1.13) failed:\n%s\n\nAll failed jobs:\n%s\n' \
+              "${RUN_URL}" "${required:-none}" "${failed}")"
+            if [[ -z "${num}" ]]; then
+              gh issue create -R "${REPO}" --title "${title}" --label ci --body "${body}"
+            else
+              gh issue comment "${num}" -R "${REPO}" --body "${body}"
+            fi
+          elif [[ -n "${num}" ]]; then
+            gh issue comment "${num}" -R "${REPO}" --body "All daily jobs passed: ${RUN_URL}"
+            gh issue close "${num}" -R "${REPO}"
+          fi
