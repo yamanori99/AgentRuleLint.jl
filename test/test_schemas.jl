@@ -13,8 +13,8 @@ function _agentrulelint_version_pin()
 end
 
 function _config_fixture_paths()
-    # Repo root config still has removed keys until #283 step 6 (protected path).
     return String[
+        joinpath(ROOT, ".AgentRuleLint.jl.toml"),
         joinpath(ROOT, "test", "goldens", "output", "minimal_config", ".AgentRuleLint.jl.toml"),
     ]
 end
@@ -520,7 +520,7 @@ end
 
     @testset "config fixtures validate" begin
         fixture_paths = _config_fixture_paths()
-        @test length(fixture_paths) == 1
+        @test length(fixture_paths) == 2
         for path in fixture_paths
             @test isfile(path)
             _validate_config_toml!(read(path, String), cfg_validator)
