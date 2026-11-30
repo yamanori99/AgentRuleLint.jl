@@ -93,8 +93,6 @@ end
         @test startswith(d.fingerprint, "v1:")
         human_out = AgentRuleLint.format_human(res; root = root, io = IOContext(IOBuffer(), :color => false))
         @test occursin("unicode-literal-probe", human_out)
-        agent_out = AgentRuleLint.format_agent(res; root = root, io = IOBuffer())
-        @test occursin("unicode-literal-probe", agent_out)
     finally
         rm(root; force = true, recursive = true)
     end

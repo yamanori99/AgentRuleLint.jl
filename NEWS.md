@@ -4,6 +4,12 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Drop `agent` output format ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+**[CI-breaking]** `--format agent` and `default_format = "agent"` are removed. They exit 2
+with a `ConfigError` naming `human` and `json` (no silent fallback). Coding agents read
+`human`; programs use `json`. The `check_agent.txt` goldens and `format_agent` are gone.
+
 ### **[CI-breaking]** Syntax name resolution for qualified macros, `var"…"`, and quoted properties ([#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125) Part B items 1–4)
 
 Rules that match macro and call names now resolve qualified `Base.@…` forms, `var"…"` callees,

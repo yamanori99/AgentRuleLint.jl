@@ -233,15 +233,15 @@ const _DOGFOOD_SCRIPT = joinpath(ROOT, "scripts", "dogfood.sh")
 
     @testset "clearing ALLOWED_FORMATS fails constant rule naming array" begin
         orig = read(_DOGFOOD_SCRIPT, String)
-        needle = "ALLOWED_FORMATS=(human json agent)"
+        needle = "ALLOWED_FORMATS=(human json)"
         patch = """
-        ALLOWED_FORMATS=(human json agent)
+        ALLOWED_FORMATS=(human json)
         ALLOWED_FORMATS=()
         """
         bad = replace(orig, needle => patch; count = 1)
         lines = split(bad, '\n')
         lit_ln = findfirst(
-            l -> occursin(r"^\s*ALLOWED_FORMATS=\(human json agent\)\s*$", String(l)),
+            l -> occursin(r"^\s*ALLOWED_FORMATS=\(human json\)\s*$", String(l)),
             lines,
         )
         lit_ln === nothing && error("ALLOWED_FORMATS literal line not found")

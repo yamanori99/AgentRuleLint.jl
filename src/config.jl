@@ -108,10 +108,14 @@ end
 
 function _parse_default_format(raw, label::String)
     s = raw isa AbstractString ? strip(String(raw)) : ""
+    throw_if_removed_agent_output_format!(s, "in $label as default_format")
     try
         return parse_enum(OutputFormat.T, s)
     catch err
         err isa ConfigError || rethrow()
+        if occursin("was removed", err.msg)
+            rethrow()
+        end
         valid = config_enum_wire_names(OutputFormat.T)
         throw(ConfigError("unknown default_format '$raw' in $label (expected $valid)"))
     end

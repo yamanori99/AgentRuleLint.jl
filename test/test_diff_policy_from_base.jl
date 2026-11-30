@@ -92,8 +92,6 @@ const _DIFF_POLICY_FORBIDDEN = "POLICY_BASE_FORBIDDEN"
                 @test occursin("built-in policy", notice)
                 human = AgentRuleLint.format_human(res; root = dir, io = IOContext(IOBuffer(), :color => false))
                 @test occursin(notice, human)
-                agent = AgentRuleLint.format_agent(res; root = dir, io = IOContext(IOBuffer(), :color => false))
-                @test occursin(notice, agent)
                 json_out = tempname()
                 err_path = tempname()
                 try

@@ -37,7 +37,6 @@ include("format/snippet.jl")
 include("format/common.jl")
 include("format/grouping.jl")
 include("format/human.jl")
-include("format/agent.jl")
 include("format/report.jl")
 include("schema.jl")
 
@@ -100,10 +99,14 @@ function _parse_diagnostic_width_cli(raw::AbstractString)
 end
 
 function _parse_cli_format(raw::AbstractString)
+    throw_if_removed_agent_output_format!(raw, "for --format")
     try
         return parse_enum(OutputFormat.T, raw)
     catch err
         err isa ConfigError || rethrow()
+        if occursin("was removed", err.msg)
+            rethrow()
+        end
         valid = join(wire_name.(instances(OutputFormat.T)), "|")
         throw(ArgumentError("unknown --format value '$raw' (expected $valid)"))
     end
@@ -300,8 +303,6 @@ function _emit(result::CheckResult, fmt::OutputFormat.T, opts; root::AbstractStr
         dw = opts[:diagnostic_width]
         text = if fmt === OutputFormat.JSON
             format_json(result)
-        elseif fmt === OutputFormat.AGENT
-            format_agent(result; root = root, io = io)
         elseif dw === nothing
             format_human(result; root = root, io = io)
         else
@@ -313,8 +314,6 @@ function _emit(result::CheckResult, fmt::OutputFormat.T, opts; root::AbstractStr
     dw = opts[:diagnostic_width]
     text = if fmt === OutputFormat.JSON
         format_json(result)
-    elseif fmt === OutputFormat.AGENT
-        format_agent(result; root = root, io = plain_io)
     elseif dw === nothing
         format_human(result; root = root, io = plain_io)
     else
@@ -463,7 +462,7 @@ function _print_cli_help(cmd::String)
               report   Emit anonymized JSON for a diagnostic fingerprint.
 
             Options (check and ratchet --write):
-              --format human|json|agent   Output format (default: config default_format; invalid values exit 2)
+              --format human|json         Output format (default: config default_format; invalid values exit 2)
               --config <path>             Alternate config file path
               --config-from <git-ref>     Load $(CONFIG_FILENAME) from a git ref
               --worktree-config           Under --diff, load $(CONFIG_FILENAME) from the working tree

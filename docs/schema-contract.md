@@ -27,7 +27,7 @@ Exit codes in the json `summary` record are part of the contract:
 `.agentrulelint/ceilings.toml` is validated by the loader; a pinned ceilings
 schema may be added later in `schemas/` with direction **input** when it lands.
 
-Not contract: `human` and `agent` format text (golden tests only). `sarif` and
+Not contract: `human` format text (golden tests only). `sarif` and
 `github` follow their upstream specifications.
 
 ## Reader rule
