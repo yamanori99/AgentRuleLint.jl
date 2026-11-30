@@ -45,7 +45,7 @@ Must fix:
        implementation, not the test.
         test/corpus/name_resolution_test_macros.jl:1:1 `@test true`
         test/corpus/name_resolution_test_macros.jl:2:1 `@var"test" true`
-        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12 `@test …
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12 `@test…`
         test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12
         test/corpus/test_integrity_const_fold.jl:2:1
         test/corpus/test_integrity_trivial_true.jl:1:1
@@ -76,9 +76,9 @@ Must fix:
   expect-audit (6): expect not anchored to rule target syntax
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit re…
-        test/corpus/expect_anchor_mismatch.jl:1:1 `# agentrulelint-expect: sile…
-        test/corpus/expect_anchor_mismatch_suppress.jl:1:1 `# agentrulelint-exp…
+        test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit r…`
+        test/corpus/expect_anchor_mismatch.jl:1:1 `# agentrulelint-expect: sil…`
+        test/corpus/expect_anchor_mismatch_suppress.jl:1:1 `# agentrulelint-ex…`
         test/corpus/expect_mixed_group_anchor.jl:2:1
         test/corpus/expect_text_anchor_mismatch.toml:1:1
         test/corpus/expect_text_mixed_group.toml:2:1
@@ -91,7 +91,7 @@ Must fix:
   fix: Replace with a safe equivalent.
         test/corpus/name_resolution_macros.jl:6:13 `@eval $x`
         test/corpus/name_resolution_macros.jl:8:13 `@var"eval" $x`
-        test/corpus/silent_catch_capture_assert_in_eval.jl:8:5 `@eval @test err…
+        test/corpus/silent_catch_capture_assert_in_eval.jl:8:5 `@eval @test er…`
         test/corpus/unsafe_evasion_const_eval.jl:8:12
   unsafe-boundary (4): unsafe_* call (unsafe_load)
   fix: Replace with a safe equivalent.
@@ -102,15 +102,15 @@ Must fix:
   expect-audit (3): blank line breaking expect attachment (unused)
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/n…
-        test/corpus/expect_multiline_call_outside.jl:1:1 `# agentrulelint-expec…
-        test/corpus/expect_text_blank_line.yml:1:1 `# agentrulelint-expect: pro…
+        test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/…`
+        test/corpus/expect_multiline_call_outside.jl:1:1 `# agentrulelint-expe…`
+        test/corpus/expect_text_blank_line.yml:1:1 `# agentrulelint-expect: pr…`
   expect-audit (3): empty reason
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect-…
-        test/corpus/expect_text_malformed.toml:1:1 `# agentrulelint-expect: pro…
-        test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: ex…
+        test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect…`
+        test/corpus/expect_text_malformed.toml:1:1 `# agentrulelint-expect: pr…`
+        test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: e…`
   silent-catch (3): catch binding uses a leading-underscore name but does not r…
   fix: Catch only the expected exception type; rethrow() otherwise.
         test/corpus/expect_above_catch_suppress.jl:1:1 `try`
@@ -139,23 +139,23 @@ Must fix:
   expect-audit (2): block comment expect forbidden
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/block_expect.jl:1:1 `#= block agentrulelint-expect: expect-…
-        test/corpus/expect_text_malformed.toml:3:1 `#= agentrulelint-expect: ex…
+        test/corpus/block_expect.jl:1:1 `#= block agentrulelint-expect: expect…`
+        test/corpus/expect_text_malformed.toml:3:1 `#= agentrulelint-expect: e…`
   expect-audit (2): expect forbidden above catch
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/expect_above_catch.jl:3:1 `# agentrulelint-expect: silent-c…
-        test/corpus/expect_above_catch_suppress.jl:3:1 `# agentrulelint-expect:…
+        test/corpus/expect_above_catch.jl:3:1 `# agentrulelint-expect: silent-…`
+        test/corpus/expect_above_catch_suppress.jl:3:1 `# agentrulelint-expect…`
   expect-audit (2): expect inside multiline call arguments
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/expect_multiline_call.jl:2:1 `# agentrulelint-expect: proje…
-        test/corpus/expect_multiline_call_suppress.jl:2:1 `# agentrulelint-expe…
+        test/corpus/expect_multiline_call.jl:2:1 `# agentrulelint-expect: proj…`
+        test/corpus/expect_multiline_call_suppress.jl:2:1 `# agentrulelint-exp…`
   expect-audit (2): expect inside runic:off region forbidden
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/expect_runic_off.jl:2:1 `# agentrulelint-expect: project/no…
-        test/corpus/expect_runic_off_suppress.jl:2:1 `# agentrulelint-expect: p…
+        test/corpus/expect_runic_off.jl:2:1 `# agentrulelint-expect: project/n…`
+        test/corpus/expect_runic_off_suppress.jl:2:1 `# agentrulelint-expect: …`
   unsafe-boundary (2): boundary value alias (Core.eval)
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_evasion_const_eval.jl:1:11 `Core.eval`
@@ -170,30 +170,30 @@ Must fix:
         test/corpus/unsafe_ccall.jl:2:5 `ccall(:exit, Cvoid, (Cint,), 0)`
   unsafe-boundary (2): invokelatest boundary escape
   fix: Replace with a safe equivalent.
-        test/corpus/name_resolution_calls.jl:7:12 `Base.:(invokelatest)(println…
-        test/corpus/unsafe_qualified_names.jl:2:5 `Base.invokelatest(println, "…
+        test/corpus/name_resolution_calls.jl:7:12 `Base.:(invokelatest)(printl…`
+        test/corpus/unsafe_qualified_names.jl:2:5 `Base.invokelatest(println, …`
   unsafe-boundary (2): unsafe boundary escape (@assume_effects)
   fix: Replace with a safe equivalent.
-        test/corpus/name_resolution_macros.jl:2:12 `@assume_effects :foldable 1…
-        test/corpus/unsafe_assume_effects_macro.jl:2:5 `@assume_effects :foldab…
+        test/corpus/name_resolution_macros.jl:2:12 `@assume_effects :foldable …`
+        test/corpus/unsafe_assume_effects_macro.jl:2:5 `@assume_effects :folda…`
   unsafe-boundary (2): unsafe boundary escape (@generated)
   fix: Replace with a safe equivalent.
         test/corpus/name_resolution_macros.jl:10:5 `@generated f9(x) = :(x)`
-        test/corpus/name_resolution_macros.jl:11:5 `@var"generated" g10(x) = :(…
+        test/corpus/name_resolution_macros.jl:11:5 `@var"generated" g10(x) = :…`
   unsafe-boundary (2): unsafe boundary escape (Base.@assume_effects)
   fix: Replace with a safe equivalent.
-        test/corpus/name_resolution_macros.jl:3:12 `Base.@assume_effects :folda…
-        test/corpus/unsafe_assume_effects_macro.jl:3:5 `Base.@assume_effects :f…
+        test/corpus/name_resolution_macros.jl:3:12 `Base.@assume_effects :fold…`
+        test/corpus/unsafe_assume_effects_macro.jl:3:5 `Base.@assume_effects :…`
   analysis-incomplete (1): analysis incomplete: constant-fold budget exceeded i…
   fix: Split the expression or file so analysis can finish.
-        test/corpus/test_integrity_fold_budget.jl:2:1 `@test true == true == tr…
+        test/corpus/test_integrity_fold_budget.jl:2:1 `@test true == true == t…`
   analysis-incomplete (1): analysis incomplete: constant-fold budget exceeded i…
   fix: Split the expression or file so analysis can finish.
         test/corpus/test_integrity_fold_budget_const.jl:3:1 `@test BIG`
   expect-audit (1): forbid rule suppression
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit re…
+        test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit r…`
   expect-audit (1): malformed # agentrulelint* directive
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
@@ -201,11 +201,11 @@ Must fix:
   expect-audit (1): trailing inline expect
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/trailing_expect.jl:1:1 `x = 1 # agentrulelint-expect: expec…
+        test/corpus/trailing_expect.jl:1:1 `x = 1 # agentrulelint-expect: expe…`
   expect-audit (1): unused expect
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/expect_text_near_miss.toml:1:1 `# agentrulelint-expect: pro…
+        test/corpus/expect_text_near_miss.toml:1:1 `# agentrulelint-expect: pr…`
   unsafe-boundary (1): boundary value alias (invokelatest)
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_value_alias.jl:8:9 `invokelatest`
