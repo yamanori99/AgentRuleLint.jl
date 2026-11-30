@@ -310,6 +310,30 @@ end
         @test endswith(strip(line2), "…")
     end
 
+    @testset "width 80 snippets and full detail lines" begin
+        res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus")])
+        plain = IOContext(IOBuffer(), :color => false)
+        out = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = 80)
+        lines = split(out, '\n'; keepempty = false)
+        for d in res.violations
+            d.suppressed && continue
+            raw = AgentRuleLint.snippet_for_violation(ROOT, d)
+            isempty(raw) && continue
+            loc = AgentRuleLint.format_human_loc(d)
+            loc_hits = filter(l -> occursin(loc, l) && startswith(l, "        "), lines)
+            isempty(loc_hits) && continue
+            @test any(l -> occursin('`', l), loc_hits)
+        end
+        for l in lines
+            startswith(l, "          ") || continue
+            body = l[11:end]
+            startswith(body, "@@") && continue
+            (startswith(body, "+") || startswith(body, "-")) && continue
+            occursin(" more hunks)", body) && continue
+            @test !endswith(strip(l), "…")
+        end
+    end
+
     @testset "locations are not truncated" begin
         d = AgentRuleLint.Violation(
             "project/test",

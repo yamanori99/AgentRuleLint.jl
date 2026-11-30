@@ -162,3 +162,10 @@ function _protected_stats_suffix(message::AbstractString)
     m === nothing && return ""
     return " (+$(m.captures[1]) -$(m.captures[2]))"
 end
+
+function _protected_more_hunks_suffix(message::AbstractString)
+    m = match(r", \+(\d+) more", message)
+    m === nothing && return ""
+    n = m.captures[1]
+    return "($n more hunks)"
+end

@@ -244,7 +244,7 @@ end
         preview = "@@ -1,2 +1,2 @@\n-line2\n+changed"
         d = _layout_violation(
             rule_id = "protected-paths",
-            message = "protected; changed lines 2 (+1 -1)",
+            message = "protected; changed lines 2 (+1 -1), +3 more",
             disposition = AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL,
             fix = "",
             path = ".JETLSConfig.toml",
@@ -255,6 +255,22 @@ end
         _assert_layout_golden("protected_diff.txt", out)
         @test occursin("@@", out)
         @test occursin("+changed", out)
+        @test occursin("(3 more hunks)", out)
+    end
+
+    @testset "malformed expect multiline detail" begin
+        res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus", "expect_empty_reason.jl")])
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io, output_width = 120)
+        @test occursin("reason is empty", out)
+        @test occursin("accepted form:", out)
+        @test !occursin("malformed expect comment: reason…", out)
+        lines = split(out, '\n'; keepempty = false)
+        prob = filter(l -> occursin("malformed expect comment:", l), lines)
+        acc = filter(l -> occursin("accepted form:", l), lines)
+        @test length(prob) >= 1 && length(acc) >= 1
+        @test startswith(first(prob), "          ")
+        @test startswith(first(acc), "          ")
+        @test prob != acc
     end
 end
 

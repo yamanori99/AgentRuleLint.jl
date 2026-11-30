@@ -56,6 +56,13 @@ end
 @testset "human output escape and caps" begin
     io = IOContext(IOBuffer(), :color => false)
 
+    @testset "human_output_lines splits before escape" begin
+        @test AgentRuleLint.human_output_lines("a\nb") == ["a", "b"]
+        @test AgentRuleLint.human_output_lines("x\ty") == ["x\ty"]
+        out = AgentRuleLint.human_output_lines("only")
+        @test out == ["only"]
+    end
+
     @testset "escape_human_output_text control classes" begin
         @test AgentRuleLint.escape_human_output_text("\t") == "\\t"
         @test AgentRuleLint.escape_human_output_text("\e") == "\\e"

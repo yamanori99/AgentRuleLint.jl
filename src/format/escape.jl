@@ -44,3 +44,8 @@ function escape_human_output_text(s::AbstractString)
     end
     return String(take!(buf))
 end
+
+"""Split on raw newlines, then escape each line (never escape-then-split)."""
+function human_output_lines(s::AbstractString)
+    return [escape_human_output_text(ln) for ln in split(s, '\n'; keepempty = false)]
+end
