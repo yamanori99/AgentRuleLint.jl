@@ -1,14 +1,14 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  test-integrity (1): must
+  test-integrity (1): vacuous or weakened test assertion
   fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
-        test/corpus/x.jl:1:1
+        test/corpus/x.jl:1:1 must
 
 Needs owner approval:
   (ask the owner; do not edit these files to clear the finding)
 
-  protected-paths (1): protected path changed; changed lines 1 (+1 -0)
+  protected-paths (1): protected file changed
         .JETLSConfig.toml:1:1
 
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)

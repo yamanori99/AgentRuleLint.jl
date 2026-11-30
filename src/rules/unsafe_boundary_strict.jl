@@ -23,6 +23,7 @@ const UNSAFE_BOUNDARY_STRICT_RULE_DEF = RuleDef(
     "Flag `@inbounds`, `@generated`, and `@assume_effects` unless opt-in preset is enabled.",
     "Rely on core `unsafe-boundary` alone when skipping strict macro checks.",
     "Remove the annotation unless it is required and justified.",
+    "@inbounds, @generated, or @assume_effects",
     Dict{Symbol, String}(),
     "unsafe_boundary_strict.jl",
     "test_unsafe_boundary.jl",

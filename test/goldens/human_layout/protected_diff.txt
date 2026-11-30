@@ -1,7 +1,7 @@
 Needs owner approval:
   (ask the owner; do not edit these files to clear the finding)
 
-  protected-paths (1): protected; changed lines 2 (+1 -1)
+  protected-paths (1): protected file changed
         .JETLSConfig.toml:1:1 (+1 -1)
           @@ -1,2 +1,2 @@
           -line2

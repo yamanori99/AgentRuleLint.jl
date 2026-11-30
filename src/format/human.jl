@@ -40,19 +40,22 @@ function _human_protected_loc_line(d::Violation)
     return HUMAN_FINDING_INDENT * loc * stats
 end
 
-function _human_finding_line(root::AbstractString, d::Violation, show_excerpt::Bool, width::Int)
+function _human_finding_line(
+        root::AbstractString,
+        d::Violation,
+        detail::AbstractString,
+        width::Int,
+    )
     loc = format_human_loc(d)
     loc_part = HUMAN_FINDING_INDENT * loc
-    if !show_excerpt
-        return loc_part
-    end
+    body = isempty(detail) ? loc_part : loc_part * " " * detail
     snip = snippet_for_violation(root, d)
-    isempty(snip) && return loc_part
-    line = loc_part * " `$snip`"
+    isempty(snip) && return body
+    line = body * " `$snip`"
     visible_textwidth(line) <= width && return line
-    budget = width - visible_textwidth(loc_part) - 2
-    budget < 1 && return _truncate_chars(loc_part, width, with_ellipsis = true)
-    return loc_part * " `" * _truncate_chars(snip, budget, with_ellipsis = true) * "`"
+    budget = width - visible_textwidth(body) - 2
+    budget < 1 && return _truncate_chars(body, width, with_ellipsis = true)
+    return body * " `" * _truncate_chars(snip, budget, with_ellipsis = true) * "`"
 end
 
 function format_human(
@@ -87,15 +90,16 @@ function format_human(
 
         for rg in sec.rule_groups
             count = length(rg.findings)
-            head = HUMAN_RULE_INDENT * "$(rg.rule_id) ($count): $(rg.message)"
+            head = HUMAN_RULE_INDENT * "$(rg.rule_id) ($count): $(rg.title)"
             _human_print_line!(buf, width, head)
             if !isempty(rg.fix)
                 _human_print_wrapped!(buf, width, HUMAN_RULE_INDENT, "fix: ", rg.fix)
             end
             protected_diff_shown = false
-            for (i, d) in enumerate(rg.findings)
+            for d in rg.findings
                 locations_shown >= HUMAN_LOCATION_CAP_TOTAL && (location_cap_hit = true; break)
                 locations_shown += 1
+                detail = human_finding_detail(d, rg.title)
                 is_prot = d.rule_id == PROTECTED_PATHS_RULE
                 show_diff = is_prot && !protected_diff_shown && !isempty(d.diff_preview)
                 show_diff && (protected_diff_shown = true)
@@ -111,13 +115,13 @@ function format_human(
                     end
                 elseif is_prot
                     line = if d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL
-                        _human_finding_line(root, d, i <= HUMAN_EXCERPT_CAP, width)
+                        _human_finding_line(root, d, detail, width)
                     else
                         _human_protected_loc_line(d)
                     end
                     _human_print_line!(buf, width, line)
                 else
-                    line = _human_finding_line(root, d, i <= HUMAN_EXCERPT_CAP, width)
+                    line = _human_finding_line(root, d, detail, width)
                     _human_print_line!(buf, width, line)
                 end
             end

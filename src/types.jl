@@ -264,6 +264,7 @@ struct RuleDef
     intent::String
     do_not::String
     fix::String
+    title::String
     extra::Dict{Symbol, String}
     source_file::String
     test_file::String

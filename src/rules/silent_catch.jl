@@ -119,6 +119,7 @@ const SILENT_CATCH_RULE_DEF = RuleDef(
     "Surface try/catch blocks that hide failures instead of rethrowing or throwing on unhandled paths.",
     "Use empty catch bodies, log-only handlers, or partial branches without rethrow to silence errors.",
     "Catch only the expected exception type; rethrow() otherwise.",
+    "catch swallows exceptions",
     Dict{Symbol, String}(
         :warn_counts_as_handling => "false",
         :fix_test =>
