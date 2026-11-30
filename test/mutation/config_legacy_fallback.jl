@@ -20,13 +20,21 @@ run_source_mutation(;
         script = """
         using AgentRuleLint
         function _mutation_git_init!(dir)
-            cd(dir) do
-                run(`git init -q -b main`)
-                run(`git config user.email mutation@test`)
-                run(`git config user.name mutation`)
-                run(`git add -A`)
-                run(`git -c commit.gpgsign=false commit -q -m init --allow-empty`)
-            end
+            AgentRuleLint.run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
+            AgentRuleLint.run_git_cmd(dir, "config", "user.email", "mutation@test"; cwd = dir)
+            AgentRuleLint.run_git_cmd(dir, "config", "user.name", "mutation"; cwd = dir)
+            AgentRuleLint.run_git_cmd(dir, "add", "-A"; cwd = dir)
+            AgentRuleLint.run_git_cmd(
+                dir,
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-q",
+                "-m",
+                "init",
+                "--allow-empty";
+                cwd = dir,
+            )
             return nothing
         end
         tmp = mktempdir()
