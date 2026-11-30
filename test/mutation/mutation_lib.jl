@@ -1,7 +1,8 @@
 # Standalone mutation harness (not run from Pkg.test):
-# copy the repo to a temp dir, patch the copy only, never write real `src/`.
+# snapshot the repo to a temp clone, patch the copy only, never write real `src/`.
 
 const MUTATION_ROOT = normpath(joinpath(@__DIR__, "..", ".."))
+const _MUTATION_SNAPSHOT_DIR = "repo"
 
 """Child exit when a verify script signals mutation detected (distinct from Julia's default `1` on crash)."""
 const _MUTATION_VERIFY_DETECTED_EXIT = 42  # same contract as `_MUTATION_HITS_EXIT` in mutation_subprocess_helpers.jl
@@ -95,6 +96,40 @@ function mutation_verify_driver(project::AbstractString, rel_script::AbstractStr
     return mutation_verify_detected(cmd; dir = dir)
 end
 
+function _mutation_git_clone!(dest::AbstractString)
+    parent = dirname(dest)
+    mkpath(parent)
+    proc = run(
+        ignorestatus(
+            `git clone -q --no-hardlinks --local $(MUTATION_ROOT) $(dest)`,
+        ),
+    )
+    proc.exitcode == 0 ||
+        error("mutation repo snapshot failed: git clone exit $(proc.exitcode)")
+    isdir(dest) || error("mutation repo snapshot missing: $dest")
+    return dest
+end
+
+"""Return `(parent_dir, repo_root)` for an isolated working-tree clone of `MUTATION_ROOT`."""
+function _mutation_temp_repo()
+    parent = mktempdir()
+    dest = joinpath(parent, _MUTATION_SNAPSHOT_DIR)
+    try
+        _mutation_git_clone!(dest)
+        return parent, dest
+    catch err
+        rm(parent; recursive = true, force = true)
+        rethrow(err)
+    end
+end
+
+function _mutation_refresh_repo!(repo_root::AbstractString)
+    parent = dirname(repo_root)
+    rm(repo_root; recursive = true, force = true)
+    _mutation_git_clone!(joinpath(parent, _MUTATION_SNAPSHOT_DIR))
+    return nothing
+end
+
 function _julia_project_cmd(project::AbstractString, args::AbstractString...)
     # Same interpreter as this process; avoid bare `julia` on PATH.
     # existing: reuse pkgimages where valid (fast spawn). Fail-closed if stale: an image
@@ -142,9 +177,8 @@ function run_source_mutation(;
             patched = next
         end
 
-        tmp = mktempdir()
+        parent, tmp = _mutation_temp_repo()
         try
-            cp(MUTATION_ROOT, tmp; force = true)
             path = joinpath(tmp, String(rel_path))
             isfile(path) || error("$name: missing source in temp copy $rel_path")
             real_status = read(`git -C $(MUTATION_ROOT) status --porcelain -- src`, String)
@@ -155,7 +189,7 @@ function run_source_mutation(;
             end
             println("  control: not detected")
             # Verify may touch the temp tree (probes, configs); reset before mutating.
-            cp(MUTATION_ROOT, tmp; force = true)
+            _mutation_refresh_repo!(tmp)
             path = joinpath(tmp, String(rel_path))
             isfile(path) || error("$name: missing source in temp copy $rel_path")
             write(path, patched)
@@ -172,7 +206,7 @@ function run_source_mutation(;
             println("  mutated: detected")
             println("PASS: ", name)
         finally
-            rm(tmp; recursive = true, force = true)
+            rm(parent; recursive = true, force = true)
         end
         assert_real_src_clean()
         return nothing
