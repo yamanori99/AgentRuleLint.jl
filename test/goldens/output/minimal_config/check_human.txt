@@ -1,27 +1,43 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  silent-catch (37): catch block swallows exceptions without rethrow or throw o…
+  silent-catch (53): catch block swallows exceptions without rethrow or throw o…
   fix: Catch only the expected exception type; rethrow() otherwise.
         test/corpus/expect_above_catch.jl:1:1 `try`
         test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
         test/corpus/silent_catch_assign_default.jl:2:1 `return try`
         test/corpus/silent_catch_branch_evasion.jl:2:1
         test/corpus/silent_catch_capture_and_call.jl:3:1
+        test/corpus/silent_catch_capture_assert_after_and_return.jl:3:1
+        test/corpus/silent_catch_capture_assert_after_begin_return.jl:3:1
+        test/corpus/silent_catch_capture_assert_after_break.jl:3:1
+        test/corpus/silent_catch_capture_assert_after_continue.jl:3:1
+        test/corpus/silent_catch_capture_assert_after_exit.jl:3:1
+        test/corpus/silent_catch_capture_assert_after_if_return.jl:3:1
         test/corpus/silent_catch_capture_assert_after_return.jl:3:1
+        test/corpus/silent_catch_capture_assert_broken_kw.jl:3:1
         test/corpus/silent_catch_capture_assert_field_name.jl:4:1
         test/corpus/silent_catch_capture_assert_in_eval.jl:3:1
         test/corpus/silent_catch_capture_assert_in_if.jl:3:1
         test/corpus/silent_catch_capture_assert_in_quote.jl:3:1
         test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1
+        test/corpus/silent_catch_capture_assert_paren_return.jl:3:1
+        test/corpus/silent_catch_capture_assert_shadow_comprehension.jl:3:1
+        test/corpus/silent_catch_capture_assert_shadow_lambda.jl:3:1
         test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1
+        test/corpus/silent_catch_capture_assert_skip_kw.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_bit_or.jl:3:1
         test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_ifelse.jl:3:1
         test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_chain3.jl:3:1
         test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1
         test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_strict_eq.jl:3:1
         test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1
         test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1
         test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_ternary.jl:3:1
         test/corpus/silent_catch_capture_cross_testset.jl:4:1
         test/corpus/silent_catch_capture_log_only.jl:3:1
         test/corpus/silent_catch_capture_nested_fn.jl:3:1
@@ -210,6 +226,6 @@ Must fix:
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_qualified_names.jl:5:12 `Base.unsafe_load(C_NULL)`
 
-AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 139 tracked, 0 untracked)
+AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 157 tracked, 0 untracked)
 Explain one finding: agentrulelint explain silent-catch
-FAILED (exit 1): fix 121 (analysis-incomplete 2, expect-audit 20, shell-safety/process-pattern 12, silent-catch 40, test-integrity 17, unsafe-boundary 30).
+FAILED (exit 1): fix 137 (analysis-incomplete 2, expect-audit 20, shell-safety/process-pattern 12, silent-catch 56, test-integrity 17, unsafe-boundary 30).
