@@ -4,6 +4,16 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### **[CI-breaking]** test-integrity: assertion-count ratchet in diff mode ([#180](https://github.com/yamanori99/AgentRuleLint.jl/issues/180))
+
+`check --diff` compares `@test` and `@test_throws` counts across all test files
+reachable from `test/runtests.jl` via literal `include`s (driver reachability from
+#202 plus nested literal includes). Vacuous `@test` conditions are excluded
+(same rules as the forbid trivial-true row). When the head total is below base,
+one `deny` finding lists base and head totals and per-file drops; disposition is
+`needs-human-approval` (see `docs/review-findings.md`). Unreachable suite
+graphs fail closed via `analysis-incomplete`. No effect without `--diff`.
+
 ### `silent-catch`: capture-then-`@test` in `test/` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
 
 Findings no longer fire under `test/` for capture-then-assert patterns: assign `err = nothing`

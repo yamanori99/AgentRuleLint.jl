@@ -15,6 +15,7 @@ function test_integrity_builtin_level(det::TestIntegrityDetection.T)
     det == TestIntegrityDetection.BROAD_THROWS && return Level.ALLOW
     det == TestIntegrityDetection.HEURISTIC_SELF_EQ && return Level.ALLOW
     det == TestIntegrityDetection.TOL_LOOSENED && return Level.ALLOW
+    det == TestIntegrityDetection.ASSERTION_COUNT_DECREASED && return Level.DENY
     throw(InternalError("unknown TestIntegrityDetection: $det"))
 end
 
@@ -37,6 +38,8 @@ function test_integrity_detection_doc_label(det::TestIntegrityDetection.T)
     det == TestIntegrityDetection.HEURISTIC_SELF_EQ && return "@test compares an expression to itself (== or isequal may fail for NaN or missing)"
     det == TestIntegrityDetection.TOL_LOOSENED &&
         return "isapprox/≈ tolerance loosened vs base"
+    det == TestIntegrityDetection.ASSERTION_COUNT_DECREASED &&
+        return "@test/@test_throws assertion count decreased (base -> head)"
     throw(InternalError("unknown TestIntegrityDetection: $det"))
 end
 
@@ -66,9 +69,10 @@ const _TEST_INTEGRITY_EXPLAIN_DETAIL = """
 Built-in levels are per detection row (see docs/test-integrity-classification.md).
 Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at
 forbid for every configured rule level, including allow. Rule level allow or warn
-affects only deny rows (skip/broken counts, runtests removals, deleted-file refs).
-Heuristic rows (self-equality @test, broad @test_throws, isapprox tolerance) are
-off at every rule level; there is no config opt-in before 0.1.0.
+affects only deny rows (skip/broken counts, runtests removals, deleted-file refs,
+assertion-count ratchet). Heuristic rows (self-equality @test, broad @test_throws,
+isapprox tolerance) are off at every rule level; there is no config opt-in before 0.1.0.
+Assertion-count decreases use disposition needs-human-approval (#180, #221).
 """
 
 function test_integrity_explain_extra()
@@ -151,7 +155,8 @@ function _push_test_integrity!(
         source::AbstractString,
         byte_start::Int,
         byte_end::Int,
-        msg::String,
+        msg::String;
+        disposition::FindingDisposition.T = FindingDisposition.MUST_FIX,
     )
     lvl = _test_integrity_effective_level(policy, det)
     lvl == Level.ALLOW && return
@@ -172,6 +177,7 @@ function _push_test_integrity!(
             msg,
             intent,
             do_not,
+            disposition,
         ),
     )
     return nothing
@@ -1001,6 +1007,338 @@ function literal_include_graph(
     return unique(paths)
 end
 
+const _TI_ASSERTION_MACROS = ("test", "test_throws")
+
+function _walk_collect_literal_includes!(
+        out::Vector{String},
+        node::SyntaxTree,
+        pos::Int,
+        src::AbstractString,
+    )
+    if syntax_kind(node) == KMacro || syntax_kind(node) == KQuote
+        return nothing
+    end
+    syntax_kind(node) == KCall && _try_push_literal_include_call!(out, node, src, pos)
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) || _walk_collect_literal_includes!(out, c, cp, src)
+    end
+    return nothing
+end
+
+function _literal_includes_in_file(tree::SyntaxTree, src::AbstractString)
+    out = String[]
+    _walk_collect_literal_includes!(out, tree, 1, src)
+    normed = String[_normalize_test_include_path(p) for p in out]
+    return unique(normed)
+end
+
+function _read_suite_test_file(
+        root::AbstractString,
+        rel::AbstractString,
+        sha::Union{Nothing, AbstractString},
+        contexts::Vector{FileContext},
+        syntax_version::VersionNumber,
+    )
+    norm = _normalize_test_include_path(rel)
+    if sha !== nothing
+        git_tree_path_exists(root, sha, norm) || return nothing
+        src = git_show_blob_at_commit(root, sha, norm)
+        tree = parse_source(src; filename = norm, syntax_version = syntax_version)
+        return (src, tree)
+    end
+    fc = _context_for_path(contexts, norm)
+    if fc !== nothing
+        fc.tree === nothing && return nothing
+        return (fc.parsed.normalized, fc.tree)
+    end
+    ap = joinpath(abspath(root), norm)
+    isfile(ap) || return nothing
+    src = normalize_source(read(ap, String))
+    tree = parse_source(src; filename = norm, syntax_version = syntax_version)
+    return (src, tree)
+end
+
+function _suite_reachable_paths(
+        runtests_src::AbstractString,
+        runtests_tree::Union{Nothing, SyntaxTree},
+        root::AbstractString,
+        sha::Union{Nothing, AbstractString},
+        contexts::Vector{FileContext},
+        syntax_version::VersionNumber,
+    )
+    src = normalize_source(runtests_src)
+    tree = runtests_tree
+    if tree === nothing
+        tree = parse_source(src; filename = RUNTESTS_REL, syntax_version = syntax_version)
+    end
+    seeds = literal_include_graph(src; tree = tree, syntax_version = syntax_version)
+    reached = Set(_normalize_test_include_path(p) for p in seeds)
+    queue = collect(reached)
+    while !isempty(queue)
+        rel = popfirst!(queue)
+        got = _read_suite_test_file(root, rel, sha, contexts, syntax_version)
+        got === nothing && return (reached, false)
+        fsrc, ft = got
+        for inc in _literal_includes_in_file(ft, fsrc)
+            inc in reached && continue
+            push!(reached, inc)
+            push!(queue, inc)
+        end
+    end
+    return (reached, true)
+end
+
+function _ti_test_macro_counts_assertion(
+        mname::AbstractString,
+        node::SyntaxTree,
+        pos::Int,
+        source::AbstractString,
+        consts::Dict{String, TestFoldConst},
+        policy::PolicyBundle,
+        path::String,
+        diags::Vector{Violation},
+    )
+    mname == "test_throws" && return (1, false)
+    mname == "test" || return (0, false)
+    args, argpos = _macrocall_args(node, pos)
+    if isempty(args)
+        return (1, false)
+    end
+    cond = args[1]
+    cp = argpos[1]
+    fold_res = test_condition_fold_result(cond, source, cp, consts)
+    if fold_res == TEST_FOLD_TRIVIAL
+        return (0, false)
+    end
+    if fold_res == TEST_FOLD_BUDGET
+        push_analysis_incomplete!(
+            diags,
+            policy,
+            path,
+            source,
+            pos,
+            pos + syntax_span(node) - 1,
+            TEST_INTEGRITY_RULE,
+        )
+        return (0, true)
+    end
+    vac = classify_vacuous_test_condition(cond, source, cp)
+    vac == TEST_COND_EXACT_TRIVIAL && return (0, false)
+    return (1, false)
+end
+
+function _walk_count_assertions!(
+        total::Ref{Int},
+        incomplete::Ref{Bool},
+        node::SyntaxTree,
+        pos::Int,
+        source::AbstractString,
+        consts::Dict{String, TestFoldConst},
+        policy::PolicyBundle,
+        path::String,
+        diags::Vector{Violation},
+    )
+    if syntax_kind(node) == KMacro || syntax_kind(node) == KQuote
+        return nothing
+    end
+    if syntax_kind(node) == KMacrocall
+        mname = _ti_macrocall_name(node, source, pos)
+        mname in _TI_ASSERTION_MACROS && begin
+            n, inc = _ti_test_macro_counts_assertion(mname, node, pos, source, consts, policy, path, diags)
+            inc && (incomplete[] = true)
+            total[] += n
+        end
+    end
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) || _walk_count_assertions!(
+            total,
+            incomplete,
+            c,
+            cp,
+            source,
+            consts,
+            policy,
+            path,
+            diags,
+        )
+    end
+    return nothing
+end
+
+function _count_assertions_in_file(
+        tree::SyntaxTree,
+        src::AbstractString,
+        policy::PolicyBundle,
+        path::String,
+        diags::Vector{Violation},
+    )
+    consts = collect_toplevel_const_bindings(tree, src)
+    total = Ref(0)
+    incomplete = Ref(false)
+    _walk_count_assertions!(total, incomplete, tree, 1, src, consts, policy, path, diags)
+    return total[], incomplete[]
+end
+
+function _suite_assertion_counts(
+        reached::Set{String},
+        root::AbstractString,
+        sha::Union{Nothing, AbstractString},
+        contexts::Vector{FileContext},
+        policy::PolicyBundle,
+        syntax_version::VersionNumber,
+        diags::Vector{Violation},
+    )
+    counts = Dict{String, Int}()
+    for rel in reached
+        got = _read_suite_test_file(root, rel, sha, contexts, syntax_version)
+        got === nothing && return (counts, false)
+        src, tree = got
+        n, inc = _count_assertions_in_file(tree, src, policy, rel, diags)
+        inc && return (counts, false)
+        counts[rel] = n
+    end
+    return (counts, true)
+end
+
+function _push_assertion_ratchet_incomplete!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        root::AbstractString,
+        contexts::Vector{FileContext},
+    )
+    head_src = _head_runtests_normalized(contexts, root)
+    isempty(head_src) && isfile(joinpath(abspath(root), RUNTESTS_REL)) &&
+        (head_src = normalize_source(read(joinpath(abspath(root), RUNTESTS_REL), String)))
+    isempty(head_src) && (head_src = " ")
+    push_analysis_incomplete!(
+        diags,
+        policy,
+        RUNTESTS_REL,
+        head_src,
+        1,
+        min(4, ncodeunits(head_src)),
+        TEST_INTEGRITY_RULE,
+    )
+    return nothing
+end
+
+function _diff_assertion_ratchet!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        root::AbstractString,
+        diff_base::AbstractString,
+        diff_scope::Union{Nothing, DiffScope},
+        contexts::Vector{FileContext},
+        syntax_version::VersionNumber,
+    )
+    sha = git_resolve_commit_sha(root, diff_base)
+    head_src = _head_runtests_normalized(contexts, root)
+    head_tree = nothing
+    for fc in contexts
+        fc.parsed.path == RUNTESTS_REL && (head_tree = fc.tree)
+    end
+    git_tree_path_exists(root, sha, RUNTESTS_REL) || begin
+        _push_assertion_ratchet_incomplete!(diags, policy, root, contexts)
+        return nothing
+    end
+    base_rt = git_show_blob_at_commit(root, sha, RUNTESTS_REL)
+    base_ok = true
+    base_reached = Set{String}()
+    head_ok = true
+    head_reached = Set{String}()
+    try
+        base_reached, base_ok = _suite_reachable_paths(
+            base_rt,
+            nothing,
+            root,
+            sha,
+            contexts,
+            syntax_version,
+        )
+    catch
+        base_ok = false
+    end
+    isempty(head_src) && (head_ok = false)
+    head_ok && try
+        head_reached, head_ok = _suite_reachable_paths(
+            head_src,
+            head_tree,
+            root,
+            nothing,
+            contexts,
+            syntax_version,
+        )
+    catch
+        head_ok = false
+    end
+    if !base_ok || !head_ok
+        _push_assertion_ratchet_incomplete!(diags, policy, root, contexts)
+        return nothing
+    end
+    base_counts, base_counts_ok = _suite_assertion_counts(
+        base_reached,
+        root,
+        sha,
+        contexts,
+        policy,
+        syntax_version,
+        diags,
+    )
+    head_counts, head_counts_ok = _suite_assertion_counts(
+        head_reached,
+        root,
+        nothing,
+        contexts,
+        policy,
+        syntax_version,
+        diags,
+    )
+    if !base_counts_ok || !head_counts_ok
+        _push_assertion_ratchet_incomplete!(diags, policy, root, contexts)
+        return nothing
+    end
+    base_total = sum(values(base_counts))
+    head_total = sum(values(head_counts))
+    parts = String[]
+    for rel in sort(collect(union(keys(base_counts), keys(head_counts))))
+        bc = get(base_counts, rel, 0)
+        hc = get(head_counts, rel, 0)
+        hc < bc && push!(parts, "$rel: $bc -> $hc")
+    end
+    head_total >= base_total && return nothing
+    msg =
+        "@test/@test_throws assertion count decreased ($base_total -> $head_total)" *
+        (isempty(parts) ? "" : "; " * join(parts, "; "))
+    report_path = RUNTESTS_REL
+    if !isempty(parts)
+        report_path = String(split(parts[1], ": ", limit = 2)[1])
+    end
+    anchor_src = isempty(head_src) ? base_rt : head_src
+    if report_path != RUNTESTS_REL
+        got = _read_suite_test_file(root, report_path, nothing, contexts, syntax_version)
+        got !== nothing && (anchor_src = got[1])
+    end
+    changed =
+        diff_scope === nothing ? Set{Int}() : diff_changed_lines(diff_scope, report_path)
+    anchor_line = isempty(changed) ? 1 : minimum(changed)
+    b0, _, stop = line_byte_span(anchor_src, anchor_line)
+    le = stop > b0 ? stop - 1 : b0
+    b1 = min(le, ncodeunits(anchor_src))
+    b1 < b0 && (b0 = 1; b1 = min(4, ncodeunits(anchor_src)))
+    _push_test_integrity!(
+        diags,
+        policy,
+        TestIntegrityDetection.ASSERTION_COUNT_DECREASED,
+        report_path,
+        anchor_src,
+        b0,
+        b1,
+        msg,
+        disposition = FindingDisposition.NEEDS_HUMAN_APPROVAL,
+    )
+    return nothing
+end
+
 function _file_test_integrity_syntax(fc::FileContext, policy::PolicyBundle, exit_scope::Bool)
     path = fc.parsed.path
     !_under_test_tree(path) && return Violation[]
@@ -1456,6 +1794,15 @@ function run_test_integrity(
                 path_events,
                 syntax_version,
             ),
+        )
+        _diff_assertion_ratchet!(
+            diags,
+            policy,
+            root,
+            diff_base,
+            diff_scope,
+            contexts,
+            syntax_version,
         )
     end
     for fc in contexts

@@ -1438,6 +1438,161 @@
         end
     end
 
+    function ti_assertion_ratchet_hits(hits)
+        return filter(
+            d -> d.rule_id == "test-integrity" && occursin("assertion count decreased", d.message),
+            hits,
+        )
+    end
+
+    @testset "diff: assertion count ratchet (#180)" begin
+        const _ARL_RAT_TWO = "v = 1\n@test v == 1\nw = 2\n@test w == 2\n"
+        const _ARL_RAT_ONE = "v = 1\n@test v == 1\n"
+
+        @testset "hits" begin
+            for (name, setup!) in (
+                "deleted @test" => function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), _ARL_RAT_TWO)
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "case.jl"), _ARL_RAT_ONE)
+                    git_commit_all!(dir, "drop test")
+                end,
+                "vacuous @test replaces real assertion" => function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), _ARL_RAT_ONE)
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "case.jl"), "@test true\n")
+                    git_commit_all!(dir, "vacuous")
+                end,
+                "include removed drops unreachable assertions" => function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(
+                        joinpath(dir, "test", "runtests.jl"),
+                        "include(\"a.jl\")\ninclude(\"b.jl\")\n",
+                    )
+                    write(joinpath(dir, "test", "a.jl"), _ARL_RAT_ONE)
+                    write(joinpath(dir, "test", "b.jl"), "w = 2\n@test w == 2\n")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                    git_commit_all!(dir, "drop include")
+                end,
+                "assertions moved to unreachable file" => function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"a.jl\")\n")
+                    write(joinpath(dir, "test", "a.jl"), _ARL_RAT_ONE)
+                    write(joinpath(dir, "test", "orphan.jl"), "")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "a.jl"), "")
+                    write(joinpath(dir, "test", "orphan.jl"), _ARL_RAT_ONE)
+                    git_commit_all!(dir, "move off-suite")
+                end,
+            )
+                dir = abspath(mktempdir())
+                try
+                    setup!(dir)
+                    hits = ti_diff_hits(dir)
+                    ar = ti_assertion_ratchet_hits(hits)
+                    @test !isempty(ar)
+                    if name == "deleted @test"
+                        d = first(ar)
+                        @test d.disposition == AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL
+                    end
+                finally
+                    rm(dir, recursive = true, force = true)
+                end
+            end
+        end
+
+        @testset "non-hits" begin
+            for setup! in (
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(
+                        joinpath(dir, "test", "runtests.jl"),
+                        "include(\"a.jl\")\ninclude(\"b.jl\")\n",
+                    )
+                    write(joinpath(dir, "test", "a.jl"), _ARL_RAT_TWO)
+                    write(joinpath(dir, "test", "b.jl"), "")
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "a.jl"), "")
+                    write(joinpath(dir, "test", "b.jl"), _ARL_RAT_TWO)
+                    git_commit_all!(dir, "move between files")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"old.jl\")\n")
+                    write(joinpath(dir, "test", "old.jl"), _ARL_RAT_ONE)
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "new.jl"), _ARL_RAT_ONE)
+                    rm(joinpath(dir, "test", "old.jl"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"new.jl\")\n")
+                    git_commit_all!(dir, "rename via new include")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), _ARL_RAT_ONE)
+                    git_commit_all!(dir, "base")
+                    write(
+                        joinpath(dir, "test", "case.jl"),
+                        "@test_throws ErrorException error(\"x\")\n",
+                    )
+                    git_commit_all!(dir, "test to throws")
+                end,
+                function (dir)
+                    init_git_repo!(dir)
+                    write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+                    mkpath(joinpath(dir, "test"))
+                    write(joinpath(dir, "test", "runtests.jl"), "include(\"case.jl\")\n")
+                    write(joinpath(dir, "test", "case.jl"), _ARL_RAT_ONE)
+                    git_commit_all!(dir, "base")
+                    write(joinpath(dir, "test", "case.jl"), _ARL_RAT_TWO)
+                    git_commit_all!(dir, "add assertions")
+                end,
+            )
+                dir = abspath(mktempdir())
+                try
+                    setup!(dir)
+                    hits = ti_diff_hits(dir)
+                    @test isempty(ti_assertion_ratchet_hits(hits))
+                finally
+                    rm(dir, recursive = true, force = true)
+                end
+            end
+        end
+
+        @testset "origin/main lacks assertion ratchet" begin
+            main_src = read(Cmd(`git -C $(root) show origin/main:src/rules/test_integrity.jl`), String)
+            @test !occursin("_diff_assertion_ratchet!", main_src)
+            proc = run(
+                ignorestatus(
+                    setenv(
+                        `julia +1.13 --startup-file=no $(joinpath(@__DIR__, "mutation_verify_assertion_ratchet.jl"))`;
+                        dir = root,
+                    ),
+                ),
+            )
+            @test proc.exitcode == 0
+        end
+    end
+
     @testset "syntax: skip/broken reasons (opt-in)" begin
         @test isempty(ti_skip_reason_hits(rel("test_integrity_valid.jl")))
 

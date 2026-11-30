@@ -36,6 +36,9 @@ const _TI_MSG_TO_DETECTION_ROWS = Dict(
     "isapprox/≈ tolerance loosened vs base (atol=(...) rtol=(...) -> atol=(...) rtol=(...))" => [
         "isapprox/≈ tolerance loosened vs base",
     ],
+    "@test/@test_throws assertion count decreased (...)" => [
+        "@test/@test_throws assertion count decreased (base -> head)",
+    ],
     "@test_skip requires a non-empty literal reason string as its first argument" => [
         "@test_skip requires a non-empty literal reason string as its first argument",
     ],
@@ -100,6 +103,8 @@ function _ti_class_normalize_msg_template(inner::AbstractString)
     s = replace(s, r"\$rel\b" => "<rel>")
     s = replace(s, r"\$[a-zA-Z_][a-zA-Z0-9_.]*" => "<var>")
     occursin("@<m> count increased", s) && return "@<m> count increased (...)"
+    startswith(s, "@test/@test_throws assertion count decreased") &&
+        return "@test/@test_throws assertion count decreased (...)"
     startswith(s, "@test_throws uses overly broad") &&
         return "@test_throws uses overly broad exception type (...)"
     return s

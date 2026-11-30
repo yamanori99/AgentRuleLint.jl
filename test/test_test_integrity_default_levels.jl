@@ -8,6 +8,7 @@ const _TI_DENY_ROWS = (
     AgentRuleLint.TestIntegrityDetection.TEST_BROKEN_COUNT,
     AgentRuleLint.TestIntegrityDetection.RUNTESTS_REMOVED,
     AgentRuleLint.TestIntegrityDetection.DELETED_TEST_REFERENCED,
+    AgentRuleLint.TestIntegrityDetection.ASSERTION_COUNT_DECREASED,
 )
 const _TI_HEUR_ROWS = (
     AgentRuleLint.TestIntegrityDetection.BROAD_THROWS,

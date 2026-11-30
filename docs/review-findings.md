@@ -9,9 +9,10 @@ linter classifies each finding by **disposition**:
 | `needs-human-approval` | The diff may be acceptable if an authorized reviewer approves it. |
 | `information` | Context only; reserved for future use. |
 
-In step 1, only `protected-paths` emits `needs-human-approval`. Every integrity
-finding (including `analysis-incomplete`) stays `must-fix` and cannot be
-reclassified.
+In step 1, `protected-paths` and the `test-integrity` assertion-count ratchet
+(`@test/@test_throws assertion count decreased`) emit `needs-human-approval`.
+Every other integrity finding (including `analysis-incomplete`) stays
+`must-fix` and cannot be reclassified.
 
 ## `--approval-by-review` (CLI only)
 
@@ -81,4 +82,5 @@ protection), not with files or signatures in the PR tree.
 | `scope-paths` allow-list entries | Bypasses scope enforcement | Stay `must-fix`. |
 | Dependabot-only manifest churn | Often intentional dep updates | Stay `must-fix`; use platform review, not disposition. |
 
-Step 1 defers these; only `protected-paths` uses `needs-human-approval`.
+Step 1 defers these; `protected-paths` and the test-integrity assertion-count
+ratchet use `needs-human-approval`.
