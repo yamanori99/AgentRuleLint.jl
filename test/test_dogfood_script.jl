@@ -1061,10 +1061,6 @@
         end
     end
 
-    @testset "extra format exit 1 propagates when human is 0" begin
-        @test_skip "no OutputFormat wire names beyond human and json (#110)"
-    end
-
     @testset "human non-zero is not masked by higher json exit" begin
         repo = _two_commit_repo()
         bindir = _install_fake_julia_bin()
