@@ -42,7 +42,20 @@ include("format/human.jl")
 include("format/report.jl")
 include("schema.jl")
 
+const _CHECK_BOOL_KWS = (:approval_by_review, :worktree_config)
+
+function _require_check_bool_kw(kwargs, name::Symbol)
+    name in keys(kwargs) || return
+    raw = kwargs[name]
+    raw isa Bool ||
+        throw(ConfigError("$name must be true or false (got $(repr(raw)))"))
+    return nothing
+end
+
 function _normalize_check_inputs!(kwargs)
+    for sym in _CHECK_BOOL_KWS
+        _require_check_bool_kw(kwargs, sym)
+    end
     validate_policy_source_kwargs(;
         config_path = get(kwargs, :config_path, nothing),
         config_from = get(kwargs, :config_from, nothing),
