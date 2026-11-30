@@ -138,6 +138,8 @@ If your project runs AgentRuleLint.jl in CI, you can show it with a badge. Pick 
 
 ## More
 
+The [documentation](https://yamanori99.github.io/AgentRuleLint.jl/dev/) is
+built from [docs/](docs/) with Documenter.jl.
 [NEWS.md](NEWS.md) lists changes, including those that can break CI. Questions
 and bugs go to the
 [issue tracker](https://github.com/yamanori99/AgentRuleLint.jl/issues).
