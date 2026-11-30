@@ -156,7 +156,7 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │                ^^^^^^^^^^^^^^^^^^^^^^^^
 └ @ Project .AgentRuleLint.jl.toml ([[project_rules]])
 
-┌ Error: [AgentRuleLint] silent-catch [deny] (14 violations, ceiling 0)
+┌ Error: [AgentRuleLint] silent-catch [deny] (40 violations, ceiling 0)
 │   intent: Surface try/catch blocks that hide failures instead of rethrowing or
 │           throwing on unhandled paths.
 │   do_not: Use empty catch bodies, log-only handlers, or partial branches
@@ -181,43 +181,70 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
 │     >     return try
-│   test/corpus/silent_catch_dead_rethrow.jl:2:1-2:14
+│   test/corpus/silent_catch_capture_and_call.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     return try
-│   test/corpus/silent_catch_empty.jl:2:1-2:14
+│     >     try
+│   test/corpus/silent_catch_capture_assert_after_return.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     return try
-│   test/corpus/silent_catch_fake_emit.jl:6:1-6:14
+│     >     try
+│   test/corpus/silent_catch_capture_assert_field_name.jl:4:1-4:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     return try
-│   test/corpus/silent_catch_info_not_warn.jl:2:1-2:14
+│     >     try
+│   test/corpus/silent_catch_capture_assert_in_eval.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     return try
-│   test/corpus/silent_catch_log_only.jl:2:1-2:14
+│     >     try
+│   test/corpus/silent_catch_capture_assert_in_if.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     return try
-│   test/corpus/silent_catch_nested.jl:2:1-2:14
+│     >     try
+│   test/corpus/silent_catch_capture_assert_in_quote.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     return try
-│   test/corpus/silent_catch_nested.jl:5:1-5:11
-│     catch binding uses a leading-underscore name but does not rethrow or throw
-│     >         try
-│   test/corpus/silent_catch_or_true_evasion.jl:2:1-2:14
+│     >     try
+│   test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1-3:7
 │     catch block swallows exceptions without rethrow or throw on unhandled
 │     paths
-│     >     return try
-│   test/corpus/silent_catch_underscore_nothing.jl:2:1-2:14
-│     catch binding uses a leading-underscore name but does not rethrow or throw
-│     >     return try
+│     >     try
+│   test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│   test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1-3:7
+│     catch block swallows exceptions without rethrow or throw on unhandled
+│     paths
+│     >     try
+│ ... (+20 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
 
-┌ Error: [AgentRuleLint] test-integrity [forbid] (15 violations, ceiling 0)
+┌ Error: [AgentRuleLint] test-integrity [forbid] (17 violations, ceiling 0)
 │   intent: Block hollow or weakened tests that always pass or shrink CI
 │           coverage.
 │   do_not: Trivially true @test expressions, broad @test_throws
@@ -231,6 +258,14 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │   test/corpus/name_resolution_test_macros.jl:2:1-2:15
 │     @test condition is trivially true after constant folding
 │     > @var"test" true
+│   test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12-8:28
+│     @test condition is trivially true after constant folding
+│     >     return @test err isa Any
+│                  ^^^^^^^^^^^^^^^^^
+│   test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12-8:28
+│     @test condition is trivially true after constant folding
+│     >     return @test err === err
+│                  ^^^^^^^^^^^^^^^^^
 │   test/corpus/test_integrity_const_fold.jl:2:1-2:15
 │     @test condition is trivially true after constant folding
 │     > @test ALWAYS_OK
@@ -272,7 +307,7 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │     > @test !(x !== x)
 └ @ AgentRuleLint (run `agentrulelint explain test-integrity` for details)
 
-┌ Warning: [AgentRuleLint] unsafe-boundary [warn] (39 violations, ceiling 0)
+┌ Warning: [AgentRuleLint] unsafe-boundary [warn] (40 violations, ceiling 0)
 │   intent: Keep runtime evaluation and FFI inside reviewed boundaries in this
 │           package.
 │   do_not: Add allow_globs or allow_modules rather than hiding eval, ccall, or
@@ -350,15 +385,15 @@ AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-
 │     unsafe boundary escape (@generated)
 │     >     @var"generated" g10(x) = :(x)
 │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+│   test/corpus/silent_catch_capture_assert_in_eval.jl:8:5-8:38
+│     unsafe boundary escape (@eval)
+│     >     @eval @test err isa ErrorException
+│           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 │   test/corpus/unsafe_allow_module.jl:3:5-3:28
 │     ccall boundary escape
 │     >     ccall(:getpid, Cint, ())
 │           ^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/unsafe_assume_effects_macro.jl:2:5-2:35
-│     unsafe boundary escape (@assume_effects)
-│     >     @assume_effects :foldable foo()
-│           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-│ ... (+19 omitted)
+│ ... (+20 omitted)
 └ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
 
-Summary: 110 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)
+Summary: 139 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)
