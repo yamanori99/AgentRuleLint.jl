@@ -17,8 +17,8 @@ try
     catch
         Set{Int}()
     end
-  ok = !isempty(lines)
-  exit(ok ? 0 : 42)
+    ok = !isempty(lines)
+    exit(ok ? 0 : 42)
 finally
     rm(dir, recursive = true, force = true)
 end
