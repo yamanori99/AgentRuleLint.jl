@@ -76,11 +76,8 @@ function validate_jsonl_schema!(text::AbstractString)
 end
 
 @testset "output formats and color" begin
-    @testset "agent and json ignore IO color" begin
+    @testset "json ignores IO color" begin
         res = check_result_fixture()
-        plain_agent = AgentRuleLint.format_agent(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
-        color_agent = AgentRuleLint.format_agent(res; root = ROOT, io = IOContext(IOBuffer(), :color => true))
-        @test plain_agent == color_agent
         json_a = AgentRuleLint.format_json(res)
         json_b = AgentRuleLint.format_json(res)
         @test json_a == json_b
@@ -175,10 +172,8 @@ end
     @testset "ceiling dash without ratchet file" begin
         res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus", "split_string.jl")])
         human = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
-        agent = AgentRuleLint.format_agent(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
         @test occursin("FAILED (exit", human)
         @test !occursin("ceiling 0)", human)
-        @test occursin("ceiling=-", agent)
     end
 
     @testset "human golden byte match" begin
@@ -282,18 +277,18 @@ end
             res.violations,
         )
         @test any(d -> occursin("@inbounds", d.message), strict)
-        agent = AgentRuleLint.format_agent(res; root = ROOT)
-        @test occursin("RULE [AgentRuleLint] unsafe-boundary", agent)
-        @test occursin("intent: Keep runtime", agent)
+        human_ub = AgentRuleLint.format_human(
+            res;
+            root = ROOT,
+            io = IOContext(IOBuffer(), :color => false),
+        )
+        @test occursin("unsafe-boundary", human_ub)
         ub_explain = AgentRuleLint.explain_rule("unsafe-boundary/strict"; root = ROOT)
         @test occursin("Flag `@inbounds`", ub_explain)
         @test occursin("Rely on core `unsafe-boundary`", ub_explain)
         @test occursin("do_not:", ub_explain)
         @test occursin("intent:\nFlag `@inbounds`", ub_explain)
         @test occursin("do_not:\nRely on core `unsafe-boundary`", ub_explain)
-        @test occursin("intent: Keep runtime", agent)
-        @test occursin("do_not: Add allow_globs", agent)
-
         dir = mktempdir()
         try
             ver = agentrulelint_version_pin()

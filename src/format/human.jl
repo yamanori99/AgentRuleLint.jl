@@ -43,12 +43,12 @@ end
 function _human_finding_line(
         root::AbstractString,
         d::Violation,
-        detail::AbstractString,
+        detail_first::AbstractString,
         width::Int,
     )
     loc = format_human_loc(d)
     loc_part = HUMAN_FINDING_INDENT * loc
-    body = isempty(detail) ? loc_part : loc_part * " " * detail
+    body = isempty(detail_first) ? loc_part : loc_part * " " * detail_first
     snip = snippet_for_violation(root, d)
     isempty(snip) && return body
     line = body * " `$snip`"
@@ -56,6 +56,37 @@ function _human_finding_line(
     budget = width - visible_textwidth(body) - 2
     budget < 1 && return _truncate_chars(body, width, with_ellipsis = true)
     return body * " `" * _truncate_chars(snip, budget, with_ellipsis = true) * "`"
+end
+
+function _human_print_rule_group_header!(buf::IO, width::Int, rg::HumanRuleGroup)
+    count = length(rg.findings)
+    title_lines = split(rg.title, '\n'; keepempty = false)
+    lead = isempty(title_lines) ? rg.rule_id : first(title_lines)
+    head = HUMAN_RULE_INDENT * "$(rg.rule_id) ($count): $(lead)"
+    _human_print_line!(buf, width, head)
+    for ln in title_lines[2:end]
+        _human_print_line!(buf, width, HUMAN_RULE_INDENT * ln)
+    end
+    return nothing
+end
+
+function _human_print_finding!(
+        buf::IO,
+        root::AbstractString,
+        d::Violation,
+        detail::AbstractString,
+        width::Int,
+    )
+    detail_lines = split(String(detail), '\n'; keepempty = false)
+    if isempty(detail_lines)
+        _human_print_line!(buf, width, _human_finding_line(root, d, "", width))
+        return nothing
+    end
+    _human_print_line!(buf, width, _human_finding_line(root, d, detail_lines[1], width))
+    for ln in detail_lines[2:end]
+        _human_print_line!(buf, width, HUMAN_FINDING_INDENT * ln)
+    end
+    return nothing
 end
 
 function format_human(
@@ -89,9 +120,7 @@ function format_human(
         println(buf)
 
         for rg in sec.rule_groups
-            count = length(rg.findings)
-            head = HUMAN_RULE_INDENT * "$(rg.rule_id) ($count): $(rg.title)"
-            _human_print_line!(buf, width, head)
+            _human_print_rule_group_header!(buf, width, rg)
             if !isempty(rg.fix)
                 _human_print_wrapped!(buf, width, HUMAN_RULE_INDENT, "fix: ", rg.fix)
             end
@@ -114,15 +143,13 @@ function format_human(
                         end
                     end
                 elseif is_prot
-                    line = if d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL
-                        _human_finding_line(root, d, detail, width)
+                    if d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL
+                        _human_print_finding!(buf, root, d, detail, width)
                     else
-                        _human_protected_loc_line(d)
+                        _human_print_line!(buf, width, _human_protected_loc_line(d))
                     end
-                    _human_print_line!(buf, width, line)
                 else
-                    line = _human_finding_line(root, d, detail, width)
-                    _human_print_line!(buf, width, line)
+                    _human_print_finding!(buf, root, d, detail, width)
                 end
             end
             location_cap_hit && break

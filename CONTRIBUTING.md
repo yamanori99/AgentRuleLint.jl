@@ -13,8 +13,8 @@ reports that become golden corpus tests, not drive-by complaints.
 
 ## Reporting
 
-From the repository root (Julia 1.13+): `agentrulelint check --format=agent PATH`
-or `--format=json`, then `agentrulelint report <fingerprint>`.
+From the repository root (Julia 1.13+): `agentrulelint check PATH` or
+`agentrulelint check --format=json PATH`, then `agentrulelint report <fingerprint>`.
 
 Issue forms need the rule ID, the report output, a minimal snippet, a no-secrets
 confirmation, and corpus consent if we may commit an anonymized fixture to

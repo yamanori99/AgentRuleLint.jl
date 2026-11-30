@@ -20,6 +20,5 @@
     @test occursin("project/test", human)
     @test occursin("Explain one finding:", human)
     @test !human_output_uses_box_drawing(human)
-    @test occursin("RULE", AgentRuleLint.format_agent(res; root = ROOT))
     @test occursin("\"type\":\"header\"", replace(AgentRuleLint.format_json(res), " " => ""))
 end

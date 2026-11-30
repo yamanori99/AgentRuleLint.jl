@@ -50,7 +50,7 @@ OUTPUT_ARTIFACTS=(
 )
 
 # Wire names from AgentRuleLint.OutputFormat (kept in sync by test/test_dogfood_script.jl).
-ALLOWED_FORMATS=(human json agent)
+ALLOWED_FORMATS=(human json)
 
 die_setup() {
   echo "dogfood: setup: $*" >&2

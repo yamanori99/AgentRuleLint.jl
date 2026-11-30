@@ -28,9 +28,9 @@ Scanned sites: file top level, `module` bodies, and `@testset` blocks. `struct` 
 Comprehensions with an `if` filter are not matched (generator binding for the
 filtered form is incomplete).
 
-With `--format agent`, HIT lines show a source excerpt when a snippet exists;
-the full relocation message (`definition … reappears as …`) appears in `human`
-and `json` output only.
+When a snippet exists, `human` output shows a capped source excerpt on the
+finding line. The full relocation message (`definition … reappears as …`) appears
+in `human` and `json` output.
 
 Cross-file and in-file reappearances after deletion are reported. When the deleted
 definition was under a protected path (per `protected-paths` policy), the message says so.
