@@ -87,8 +87,12 @@ function format_human(
 
         for rg in sec.rule_groups
             count = length(rg.findings)
-            head = HUMAN_RULE_INDENT * "$(rg.rule_id) ($count): $(rg.message)"
+            msg_lines = split(rg.message, '\n'; keepempty = false)
+            head = HUMAN_RULE_INDENT * "$(rg.rule_id) ($count): $(first(msg_lines))"
             _human_print_line!(buf, width, head)
+            for ln in msg_lines[2:end]
+                _human_print_line!(buf, width, HUMAN_RULE_INDENT * ln)
+            end
             if !isempty(rg.fix)
                 _human_print_wrapped!(buf, width, HUMAN_RULE_INDENT, "fix: ", rg.fix)
             end
