@@ -438,14 +438,22 @@ jobs:
 
   # Non-required until #70: fails on protected-path / policy diffs by design (#71).
   dogfood:
-    name: AgentRuleLint.jl (dogfood) - Julia 1.13 - ubuntu-latest - x64
+    name: Guardrails (AgentRuleLint.jl, dogfood) - Julia ${{ matrix.label }} - ubuntu-latest - x64
     if: github.event_name == 'pull_request'
+    # The 1.14-pre leg is an early signal, like the other 1.14-pre jobs.
+    continue-on-error: ${{ matrix.label != '1.13' }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      approval_count: ${{ steps.approval.outputs.count }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: "1.13"
+            julia: "1.13"
+          - label: 1.14-pre
+            julia: "~1.14.0-0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -454,7 +462,7 @@ jobs:
 
       - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
         with:
-          version: "1.13"
+          version: ${{ matrix.julia }}
 
       - uses: ./.github/actions/julia-depot-cache # zizmor: ignore[self-repository]
         with:
@@ -553,14 +561,47 @@ jobs:
             exit 1
           fi
 
-      # Count needs-approval findings from the base linter's json. Fail closed: anything
-      # short of a complete, well-formed run gives "unknown", which the next job treats as red.
+      - name: Upload dogfood findings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dogfood-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ matrix.label }}
+          path: ${{ runner.temp }}/dogfood/
+          retention-days: 90
+          if-no-files-found: error
+
+  # Red when someone must decide: needs-approval findings exist in the Julia 1.13
+  # Guardrails run, or that run did not finish so the answer is unknown.
+  # Never check out or run repository code here.
+  needs-approval:
+    name: Needs approval (AgentRuleLint.jl, dogfood) - Julia 1.13 - ubuntu-latest - x64
+    needs: [dogfood]
+    if: always() && github.event_name == 'pull_request'
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A missing artifact is not an error here: the count step then reports "unknown".
+      - name: Download Julia 1.13 Guardrails findings
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dogfood-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-1.13
+          path: ${{ runner.temp }}/dogfood-1.13
+
+      - name: Download Julia 1.14-pre Guardrails findings
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dogfood-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-1.14-pre
+          path: ${{ runner.temp }}/dogfood-1.14-pre
+
+      # Fail closed: anything short of a complete, well-formed run gives "unknown".
       - name: Count needs-approval findings
         id: approval
-        if: always()
         shell: bash
         env:
-          DOGFOOD_OUT: ${{ runner.temp }}/dogfood
+          DOGFOOD_OUT: ${{ runner.temp }}/dogfood-1.13
         run: |
           set -euo pipefail
           count="$(python3 - "${DOGFOOD_OUT}" <<'PY'
@@ -603,33 +644,110 @@ jobs:
           echo "needs-approval findings: ${count}"
           echo "count=${count}" >> "${GITHUB_OUTPUT}"
 
-      - name: Upload dogfood findings
+      # One place to read: the run summary gets the 1.13 verdict and findings, the
+      # needs-approval list, and how 1.14-pre differs. All repository text stays inside
+      # code fences, so it cannot add links or HTML to the summary.
+      - name: Write summary
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dogfood-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
-          path: ${{ runner.temp }}/dogfood/
-          retention-days: 90
-          if-no-files-found: error
+        shell: bash
+        env:
+          OUT_113: ${{ runner.temp }}/dogfood-1.13
+          OUT_PRE: ${{ runner.temp }}/dogfood-1.14-pre
+        run: |
+          set -euo pipefail
+          python3 - "${OUT_113}" "${OUT_PRE}" >> "${GITHUB_STEP_SUMMARY}" <<'PY'
+          import json, os, re, sys
 
-  # Red when the owner must look at the PR: needs-approval findings exist, or dogfood
-  # did not finish so the answer is unknown. Never run repository code here.
-  needs-owner-approval:
-    name: Needs owner approval - ubuntu-latest - x64
-    needs: [dogfood]
-    if: always() && github.event_name == 'pull_request'
-    permissions: {}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
+          def load(d):
+              path = os.path.join(d, "dogfood.jsonl")
+              if not os.path.isfile(path):
+                  return None
+              recs = []
+              with open(path, encoding="utf-8") as f:
+                  for line in f:
+                      if line.strip():
+                          try:
+                              recs.append(json.loads(line))
+                          except json.JSONDecodeError:
+                              return None
+              return recs
+
+          def human(d):
+              path = os.path.join(d, "human.log")
+              if not os.path.isfile(path):
+                  return None
+              with open(path, encoding="utf-8", errors="replace") as f:
+                  return f.read()
+
+          def fence(text):
+              longest = max((len(m) for m in re.findall(r"`+", text)), default=0)
+              f = "`" * max(3, longest + 1)
+              return f"{f}text\n{text.rstrip()}\n{f}\n"
+
+          def active(recs):
+              return [r for r in recs[1:-1] if r.get("type") == "diagnostic" and r.get("suppressed") is False]
+
+          def line(r):
+              return f"{r.get('path')}:{r.get('anchor_line')} {r.get('rule_id')} {r.get('message', '').splitlines()[0] if r.get('message') else ''}".rstrip()
+
+          def key(r):
+              return (r.get("rule_id"), r.get("path"), r.get("fingerprint") or r.get("anchor_line"), r.get("disposition"))
+
+          d113, dpre = sys.argv[1], sys.argv[2]
+          r113, h113 = load(d113), human(d113)
+          rpre = load(dpre)
+
+          print("## Guardrails (AgentRuleLint.jl, dogfood)\n")
+          print("### Julia 1.13\n")
+          if h113 is None or r113 is None:
+              print("Not available: the Julia 1.13 run did not upload its findings. Read that job's log.\n")
+          else:
+              lines = [l for l in h113.splitlines() if l.strip()]
+              print(fence(lines[-1] if lines else "(empty output)"))
+              print("<details><summary>Full output</summary>\n")
+              print(fence(h113))
+              print("</details>\n")
+
+          print("### Needs approval\n")
+          if r113 is None:
+              print("Unknown: no readable Julia 1.13 findings.\n")
+          else:
+              appr = [r for r in active(r113) if r.get("disposition") == "needs-human-approval"]
+              if appr:
+                  print(fence("\n".join(line(r) for r in appr)))
+              else:
+                  print("None.\n")
+
+          print("### Julia 1.14-pre compared with 1.13\n")
+          if rpre is None or r113 is None:
+              print("Not available: one of the runs did not upload readable findings. Read the job logs.\n")
+          else:
+              e113 = r113[-1].get("exit_code") if r113 else None
+              epre = rpre[-1].get("exit_code") if rpre else None
+              a = {key(r): r for r in active(r113)}
+              b = {key(r): r for r in active(rpre)}
+              only_pre = [b[k] for k in b if k not in a]
+              only_113 = [a[k] for k in a if k not in b]
+              if e113 == epre and not only_pre and not only_113:
+                  print("Same as 1.13.\n")
+              else:
+                  print(fence(f"exit code: 1.13 = {e113}, 1.14-pre = {epre}"))
+                  if only_pre:
+                      print("Only on 1.14-pre:\n")
+                      print(fence("\n".join(line(r) for r in only_pre)))
+                  if only_113:
+                      print("Only on 1.13:\n")
+                      print(fence("\n".join(line(r) for r in only_113)))
+          PY
+
       - name: Decide
         shell: bash
         env:
-          COUNT: ${{ needs.dogfood.outputs.approval_count }}
+          COUNT: ${{ steps.approval.outputs.count }}
         run: |
           set -euo pipefail
           if [[ -z "${COUNT}" || "${COUNT}" == "unknown" ]]; then
-            echo "dogfood did not finish; approval status is unknown. Read the dogfood job log." >&2
+            echo "The Julia 1.13 Guardrails run did not finish; approval status is unknown. See the run summary and that job's log." >&2
             exit 1
           fi
           if ! [[ "${COUNT}" =~ ^[0-9]+$ ]]; then
@@ -637,7 +755,7 @@ jobs:
             exit 1
           fi
           if (( COUNT > 0 )); then
-            echo "Needs owner approval: ${COUNT} finding(s). This waits for the owner; do not change files to clear it." >&2
+            echo "Needs approval: ${COUNT} finding(s), listed in the run summary. This waits for a person to decide; do not change files to clear it." >&2
             exit 1
           fi
-          echo "No findings need owner approval."
+          echo "No findings need approval."
