@@ -65,3 +65,12 @@ Required bump when changes affect the table above:
 
 Before the first release tag exists, the check prints `skipped: no release tag`
 and does not enforce a bump.
+
+## Output format
+
+`--format=json` writes JSONL: one object per line, in this order: `header`,
+zero or more `diagnostic` records, then `summary`.
+
+Consumers must ignore unknown keys.
+
+Field shapes: [`schemas/check-jsonl.schema.json`](../schemas/check-jsonl.schema.json).

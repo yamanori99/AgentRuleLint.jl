@@ -51,7 +51,18 @@ This CLI-only flag splits exit behaviour from review findings. With
 they do not change the exit code. `must-fix` findings behave as without the
 flag. The flag is not a config key.
 
-See [review-findings.md](review-findings.md) for when the option is appropriate.
+Use the flag only when all of the following hold. Otherwise treat every
+finding as `must-fix`.
+
+1. CODEOWNERS covers the protected paths (for example `.github/**`,
+   `.AgentRuleLint.jl.toml`, `.agents/**`).
+2. Branch protection requires approval from those code owners before merge.
+3. Agents run under credentials that cannot approve their own pull request.
+
+When agents act with the owner's account, the flag changes only how findings
+are presented. A pull request that edits protected paths, including CI
+workflows and the linter config, can then pass with those findings listed
+under needs human approval. The owner's review is the only check on them.
 
 ## Suppression comments
 

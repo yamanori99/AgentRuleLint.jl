@@ -490,7 +490,7 @@ function _print_cli_help(cmd::String)
               --syntax-version MAJOR.MINOR  Julia syntax version for parsing (overrides target [compat] julia)
               --diagnostic-width N          Human output width (default 140 off TTY, else terminal width)
               --color auto|always|never     Human ANSI color (default auto; NO_COLOR disables)
-              --approval-by-review          Defer protected-paths findings from exit (CLI only; see docs/review-findings.md)
+              --approval-by-review          Defer protected-paths findings from exit (CLI only; see docs/levels-and-suppression.md)
 
             Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.
             """,

@@ -22,95 +22,20 @@ handling. When it cannot analyse something, it fails instead of passing.
 > configuration, and output may change in any minor release;
 > [NEWS.md](NEWS.md) marks the changes that can break CI.
 
-## Requirements
-
-The linter runs on Julia 1.13 or later, on macOS or Linux. On Windows it exits
-with status 2 ([#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99)).
-The project being checked may support older Julia versions: files are parsed
-at the lowest version allowed by `[compat] julia` in its `Project.toml`.
-
 ## Install
 
 ```sh
 julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl")'
 ```
 
-This installs the `agentrulelint` command into `~/.julia/bin`; add that
-directory to `PATH`.
+The linter runs on Julia 1.13 or later, on macOS or Linux.
 
-## Run
+## Documentation
 
-```sh
-cd path/to/your/repo
-agentrulelint check
-agentrulelint check --diff origin/main
-agentrulelint explain <rule-id>
-```
-
-`check --diff` checks only the changes since the given ref, and reads the rules
-from that ref, so a change cannot relax the rules that judge it. Plain `check`
-lints tracked files (including those that match `.gitignore`) and untracked files
-that are not ignored; ignored-only paths are skipped locally, while CI still lints
-committed tracked files. Coding agents
-should run `check` (human output) or `check --format json` for automation;
-[docs/for-agents.md](docs/for-agents.md) has the full workflow.
-says how to act on the result.
-
-The exit status is 0 when nothing at or above the threshold was found, 1 when
-something was, 2 for a usage or configuration error, and 3 for an internal
-error.
-
-Each finding has a level. `forbid` always fails and cannot be suppressed.
-`deny` fails unless suppressed with a stated reason. `warn` fails at the
-default threshold. `allow` turns a rule off where the rule permits it.
-`--exit-severity deny` or `--exit-severity forbid` raises the threshold for one
-run.
-
-## Configure
-
-`agentrulelint init` writes a starting `.AgentRuleLint.jl.toml` with the same
-built-in rules enabled as when no config file is present. Run
-`agentrulelint explain <rule-id>` for what a rule checks and how to configure
-it. [docs/levels-and-suppression.md](docs/levels-and-suppression.md)
-describes rule levels, dispositions, and suppression comments.
-
-## Design
-
-The rules follow a few principles, which also apply to rules you add for your
-own project.
-
-- Fail closed. Code that cannot be analysed is a failure, not a pass.
-- Report only what is certain. `forbid` is for changes that have no legitimate
-  use. Patterns that are only usually wrong stay off by default.
-- Target the fix, not the spelling. A rule that can be satisfied by rewriting
-  the same thing in another form does not belong here.
-- State the purpose. Every rule carries an `intent` and a `do_not`, and both
-  are printed with each finding, so the reader knows what to fix.
-- Do not repeat other tools. Type checking, formatting, and package hygiene are
-  left to JET, JETLS, Runic, Aqua, and similar tools.
-
-A project rule is declared in the configuration:
-
-```toml
-[[project_rules]]
-id = "no-internal-codename"
-level = "deny"
-paths = ["src/**"]
-forbid_literals = ["INTERNAL_CODENAME"]
-intent = "Keep internal codenames out of public package files."
-do_not = "Split or dynamically concatenate forbidden strings to bypass the check."
-```
-
-It is reported as `project/no-internal-codename`.
-
-## CI
-
-Copy [examples/github-actions/agentrulelint.yml](examples/github-actions/agentrulelint.yml)
-into your repository, or read [docs/ci.md](docs/ci.md) for checkout depth,
-check names, and optional two-job review gates.
-
-The linter reports changes to protected files; who may make them is decided by
-the repository settings.
+The [documentation](https://yamanori99.github.io/AgentRuleLint.jl/dev/) covers
+setup, rule levels, CI, and what each rule checks. Its source is in
+[docs/](docs/). Coding agents working in a project that uses the linter should
+read [docs/for-agents.md](docs/for-agents.md).
 
 ## Badge
 
