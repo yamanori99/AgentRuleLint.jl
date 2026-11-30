@@ -24,7 +24,7 @@ function reject_legacy_config_at_ref!(root::AbstractString, commit_sha::Abstract
     return nothing
 end
 
-"""Built-in rule ids enabled with no config file and in `agentrulelint init` output."""
+"""Built-in rule ids enabled with no config file (default policy)."""
 const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
     "analysis-incomplete",
     "ceiling-ratchet",
@@ -34,21 +34,6 @@ const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
     "test-integrity",
     "manifest-sync",
 )
-
-function _init_rule_table_key(id::AbstractString)::String
-    return occursin('/', id) ? "[rules.\"$id\"]" : "[rules.$id]"
-end
-
-function _append_init_rule_table!(io::IO, spec::RuleSpec)
-    println(io, _init_rule_table_key(spec.id))
-    println(io, "level = \"$(wire_name(spec.level))\"")
-    if spec.id == "silent-catch"
-        w = get(spec.extra, :warn_counts_as_handling, "false")
-        println(io, "warn_counts_as_handling = $w")
-    end
-    println(io)
-    return nothing
-end
 
 function default_active_builtin_rules()::Dict{String, RuleSpec}
     rules = Dict{String, RuleSpec}()
@@ -68,14 +53,25 @@ function render_init_config()::String
         """
         agentrulelint_version = \"$pin\"
 
-        # Opt-in: protect agent instruction files (AGENTS.md, .cursor/**, etc.) from silent edits.
-        presets = [\"$AGENT_INSTRUCTIONS_PRESET\"]
+        # Rule list and default levels: agentrulelint explain --list
 
+        # presets = [\"unsafe-boundary/strict\"]
+
+        # [rules.silent-catch]
+        # level = \"warn\"
+
+        # [rules.protected-paths]
+        # paths = [{ glob = \"deploy/**\", reason = \"Deployment config must not be weakened.\" }]
+
+        # [[project_rules]]
+        # id = \"no-internal-codename\"
+        # level = \"deny\"
+        # paths = [\"src/**\"]
+        # forbid_literals = [\"INTERNAL_CODENAME\"]
+        # intent = \"Keep internal codenames out of public package files.\"
+        # do_not = \"Split or dynamically concatenate forbidden strings to bypass the check.\"
         """,
     )
-    for id in DEFAULT_ACTIVE_BUILTIN_RULE_IDS
-        _append_init_rule_table!(io, rule_def_to_spec(RULE_DEFS_BY_ID[id]))
-    end
     return String(take!(io))
 end
 
@@ -559,6 +555,12 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     end
     if get(rules, "expect-audit", nothing) === nothing
         rules["expect-audit"] = rule_def_to_spec(EXPECT_AUDIT_RULE_DEF)
+    end
+    if get(rules, "silent-catch", nothing) === nothing
+        rules["silent-catch"] = rule_def_to_spec(SILENT_CATCH_RULE_DEF)
+    end
+    if get(rules, "manifest-sync", nothing) === nothing
+        rules["manifest-sync"] = rule_def_to_spec(MANIFEST_SYNC_RULE_DEF)
     end
     return nothing
 end
