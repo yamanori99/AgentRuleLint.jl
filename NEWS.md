@@ -4,6 +4,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### test-integrity: `--diff` runtests removal fail-open gaps ([#271](https://github.com/yamanori99/AgentRuleLint.jl/issues/271), [#272](https://github.com/yamanori99/AgentRuleLint.jl/issues/272))
+
+Whole-file `test-integrity` findings (including `test/runtests.jl` entry removals) are no longer
+dropped when the anchor line is off the changed-line set. Non-literal top-level `include` and
+`@testset` driver entries are compared by normalized source text so their removal is reported
+in `--diff` mode.
+
 ### JSON diagnostics require `disposition` ([#261](https://github.com/yamanori99/AgentRuleLint.jl/issues/261))
 
 **[CI-breaking]** Every `diagnostic` record in `check --format json` now includes

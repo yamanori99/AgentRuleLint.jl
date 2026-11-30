@@ -198,4 +198,79 @@
             rm(dir, recursive = true, force = true)
         end
     end
+
+    @testset "filter_diff_violations! records dropped findings" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            write(joinpath(dir, "target.jl"), "a = 1\nb = 2\n")
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "target.jl"), "a = \"FORBIDDEN_DIFF_TOKEN\"\nb = 2\n")
+            git_commit_all!(dir, "line 1 only")
+            scope = AgentRuleLint.build_diff_scope(dir, "HEAD^1")
+            path_events = AgentRuleLint.git_diff_path_events(dir, scope.base_ref)
+            on_line2 = AgentRuleLint.Violation(
+                "project/diff-literal",
+                AgentRuleLint.Origin.PROJECT,
+                AgentRuleLint.Level.DENY,
+                "target.jl",
+                AgentRuleLint.Span(2, 1, 2, 5),
+                2,
+                "",
+                AgentRuleLint.ExpectStatus.NONE,
+                false,
+                "probe line 2",
+                "",
+                "",
+            )
+            file_level = AgentRuleLint.Violation(
+                "project/diff-literal",
+                AgentRuleLint.Origin.PROJECT,
+                AgentRuleLint.Level.DENY,
+                "target.jl",
+                AgentRuleLint.Span(),
+                0,
+                "",
+                AgentRuleLint.ExpectStatus.NONE,
+                false,
+                "probe file level",
+                "",
+                "",
+            )
+            kept, stats = AgentRuleLint.filter_diff_violations!(
+                [on_line2, file_level],
+                scope,
+                path_events,
+            )
+            @test length(kept) == 1
+            @test AgentRuleLint.violation_is_file_level(only(kept))
+            @test stats.dropped_off_changed_lines == 1
+            write(joinpath(dir, "gone.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")
+            git_commit_all!(dir, "add gone")
+            rm(joinpath(dir, "gone.jl"))
+            git_commit_all!(dir, "delete gone")
+            scope2 = AgentRuleLint.build_diff_scope(dir, "HEAD^1")
+            events2 = AgentRuleLint.git_diff_path_events(dir, scope2.base_ref)
+            deleted_hit = AgentRuleLint.Violation(
+                "project/diff-literal",
+                AgentRuleLint.Origin.PROJECT,
+                AgentRuleLint.Level.DENY,
+                "gone.jl",
+                AgentRuleLint.Span(1, 1, 1, 10),
+                1,
+                "",
+                AgentRuleLint.ExpectStatus.NONE,
+                false,
+                "probe deleted",
+                "",
+                "",
+            )
+            kept2, stats2 = AgentRuleLint.filter_diff_violations!([deleted_hit], scope2, events2)
+            @test isempty(kept2)
+            @test stats2.dropped_deleted_path == 1
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
 end

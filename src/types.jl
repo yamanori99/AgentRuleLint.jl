@@ -78,6 +78,11 @@ struct Violation
     end
 end
 
+"""Finding anchored on the file, not a source line (see `Span()` and `anchor_line == 0`)."""
+function violation_is_file_level(d::Violation)
+    return d.span == Span() && d.anchor_line == 0
+end
+
 struct CeilingEntry
     violations::Dict{String, Dict{String, Int}}
     expects::Dict{String, Dict{String, Int}}
