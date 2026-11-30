@@ -41,6 +41,15 @@ function rewrite_repo_links(text::AbstractString)
     return replace(text, r"\]\(\.\./([^)\s]+)\)" => s -> "](" * BLOB_URL * s[6:(end - 1)] * ")")
 end
 
+"""Show a block between `<!-- name -->` and `<!-- /name -->` markers as a code block.
+
+The markers let tests compare the block with the source; Documenter would
+print them as text.
+"""
+function render_marked_blocks(text::AbstractString)
+    return replace(text, r"^<!-- /[^>]*-->$"m => "```", r"^<!-- [^/][^>]*-->$"m => "```text")
+end
+
 function page_files(pages)
     files = String[]
     for (_, v) in pages
@@ -91,7 +100,7 @@ function stage_sources()
     for name in page_files(PAGES)
         name in GENERATED && continue
         text = read(joinpath(DOCS_DIR, name), String)
-        write(joinpath(src, name), rewrite_repo_links(text))
+        write(joinpath(src, name), render_marked_blocks(rewrite_repo_links(text)))
     end
     write(joinpath(src, "rules.md"), generated_rules_page())
     write(joinpath(src, "cli.md"), generated_cli_page())
