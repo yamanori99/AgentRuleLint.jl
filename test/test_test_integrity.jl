@@ -321,6 +321,10 @@
         )
         @test !isempty(hits)
         @test all(d -> d.level == AgentRuleLint.Level.FORBID, hits)
+        @test all(
+            d -> occursin("constant-fold budget exceeded", d.message),
+            hits,
+        )
 
         path_const = rel("test_integrity_fold_budget_const.jl")
         res2 = check_rel(path_const)
@@ -332,6 +336,10 @@
         )
         @test !isempty(hits2)
         @test all(d -> d.level == AgentRuleLint.Level.FORBID, hits2)
+        @test all(
+            d -> occursin("constant-fold budget exceeded", d.message),
+            hits2,
+        )
     end
 
     @testset "diff: test-integrity deleted findings use expect_status :deleted_test" begin
@@ -1601,10 +1609,10 @@
                     res.violations,
                 )
                 @test length(case_inc) == 1
-                @test occursin(
-                    "analysis incomplete: constant-fold budget exceeded in test/case.jl",
-                    only(case_inc).message,
-                )
+                msg = only(case_inc).message
+                @test occursin("could not be parsed", msg)
+                @test occursin("assertions were not counted", msg)
+                @test !occursin("constant-fold budget exceeded", msg)
             finally
                 rm(dir, recursive = true, force = true)
             end

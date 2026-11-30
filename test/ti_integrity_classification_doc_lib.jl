@@ -157,7 +157,7 @@ function _ti_class_collect_rule_diag_templates(src_path::AbstractString)
                         push!(msgs, tpl)
                     end
                 end
-            elseif callee == "push_analysis_incomplete!"
+            elseif callee == "push_analysis_incomplete!" || callee == "push_analysis_incomplete_unparsed!"
                 analysis_incomplete[] = true
             end
         end

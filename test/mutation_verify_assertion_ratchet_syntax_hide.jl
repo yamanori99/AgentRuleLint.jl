@@ -22,7 +22,8 @@ AgentRuleLint.git_run_scope() do
             d ->
             d.rule_id == "analysis-incomplete" &&
                 d.path == "test/case.jl" &&
-                occursin("analysis incomplete: constant-fold budget exceeded in test/case.jl", d.message) &&
+                occursin("could not be parsed", d.message) &&
+                occursin("assertions were not counted", d.message) &&
                 occursin("(test-integrity)", d.message) &&
                 !d.suppressed,
             res.violations,

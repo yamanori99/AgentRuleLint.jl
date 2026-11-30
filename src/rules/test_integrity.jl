@@ -1298,7 +1298,7 @@ function _push_assertion_ratchet_incomplete_for_contexts!(
         path = normalize_path(fc.parsed.path)
         !_under_test_tree(path) && continue
         src = fc.parsed.normalized
-        push_analysis_incomplete!(
+        push_analysis_incomplete_unparsed!(
             diags,
             policy,
             path,
