@@ -105,7 +105,7 @@ Must fix:
         test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/…`
         test/corpus/expect_multiline_call_outside.jl:1:1 `# agentrulelint-expe…`
         test/corpus/expect_text_blank_line.yml:1:1 `# agentrulelint-expect: pr…`
-  expect-audit (3): empty reason
+  expect-audit (3): malformed expect comment: reason is empty; say why this fin…
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
         test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect…`

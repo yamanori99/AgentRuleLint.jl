@@ -65,11 +65,6 @@ Must fix:
        it.
         test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/…`
         test/corpus/expect_multiline_call_outside.jl:1:1 `# agentrulelint-expe…`
-  expect-audit (2): empty reason
-  fix: Place the expect on its anchor line with a non-empty reason, or remove
-       it.
-        test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect…`
-        test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: e…`
   expect-audit (2): expect forbidden above catch
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
@@ -85,6 +80,11 @@ Must fix:
        it.
         test/corpus/expect_runic_off.jl:2:1 `# agentrulelint-expect: project/n…`
         test/corpus/expect_runic_off_suppress.jl:2:1 `# agentrulelint-expect: …`
+  expect-audit (2): malformed expect comment: reason is empty; say why this fin…
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect…`
+        test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: e…`
   expect-audit (1): block comment expect forbidden
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
