@@ -1,12 +1,16 @@
 rule_id: test-integrity
 origin: [AgentRuleLint]
 level: deny
+classification: per-row
 
 intent:
 Block hollow or weakened tests that always pass or shrink CI coverage.
 
 do_not:
 Trivially true @test expressions, broad @test_throws Exception/ErrorException, extra @test_skip/@test_broken in a diff, removed test includes or testsets, early exit() in the suite driver, or looser isapprox/≈ tolerances vs base.
+
+title:
+vacuous or weakened test assertion
 detail:
 Built-in levels are per detection row (see docs/test-integrity-classification.md).
 Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at

@@ -5,7 +5,7 @@ Must fix:
   fix: Place the expect on its anchor line with a non-empty reason, or remove it.
         test/corpus/y.jl:1:1
           unused expect
-  silent-catch (1): catch swallows exceptions
+  silent-catch (1): catch block swallows exceptions
   fix: Catch only the expected exception type; rethrow() otherwise.
         src/a.jl:1:1
           swallow

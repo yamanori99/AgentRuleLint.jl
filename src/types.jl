@@ -274,6 +274,7 @@ struct RuleDef
     do_not::String
     fix::String
     title::String
+    classification::RuleClassification.T
     extra::Dict{Symbol, String}
     source_file::String
     test_file::String

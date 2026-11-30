@@ -158,13 +158,11 @@ function dedupe_analysis_incomplete!(diags::Vector{Violation})
 end
 
 const _ANALYSIS_INCOMPLETE_EXPLAIN_DETAIL = """
-Emitted when a constant-fold walk hits the shared step budget (`FOLD_MAX_STEPS`)
-before finishing. Call sites include project-rule literal folding, shell-safety Cmd
-folding, and test-integrity `@test` value folding. The finding is integrity
-`forbid` and cannot be suppressed with `# agentrulelint-expect:`. At most one
-finding is reported per file (wider syntactic span preferred over a fold-walk
-point cursor); the message names the analyzer. Fix by simplifying the expression
-(shorter concatenations or `@test` chains) so static folding can finish.
+Fail closed when static analysis cannot finish: a constant-fold walk hits the shared step
+budget (`FOLD_MAX_STEPS`) before completing, or a source file cannot be parsed (for example a
+`.jl` test file under the assertion-count ratchet). The message names the analyzer call site.
+Integrity `forbid`; never expect-suppressible. At most one finding per path (wider syntactic
+span preferred over a fold-walk cursor).
 """
 
 function analysis_incomplete_explain_extra()
@@ -176,9 +174,10 @@ const ANALYSIS_INCOMPLETE_RULE_DEF = RuleDef(
     Origin.AGENTRULELINT,
     Level.FORBID,
     "Fail closed when static analysis cannot finish (constant-fold budget).",
-    "Pad files with enough folds to exhaust the budget and hide later findings, or suppress the incomplete diagnostic.",
-    "Split the expression or file so analysis can finish.",
+    "Make code harder to analyse in order to hide findings, or suppress this finding.",
+    "Fix the syntax error, or simplify the expression, so the analysis can finish.",
     "static analysis could not finish",
+    RuleClassification.EXACT,
     Dict{Symbol, String}(),
     "analysis_incomplete.jl",
     "test_analysis_incomplete.jl",

@@ -2,12 +2,16 @@ rule_id: unsafe-boundary
 origin: [AgentRuleLint]
 level: warn (default when enabled)
 status: not enabled in this config
+classification: heuristic
 
 intent:
 Keep runtime evaluation, metaprogramming escapes, and FFI calls inside reviewed module or path boundaries.
 
 do_not:
-Alias Core.eval to a local name, pass eval/Meta.parse/ccall/invokelatest as values, split strings, Expr(:call,:eval,...), or hide calls outside allow_modules / allow_globs.
+Disguise runtime evaluation, FFI, or unsafe calls, or widen allow_modules / allow_globs to avoid review.
+
+title:
+runtime eval, unsafe_* call, or boundary-escape macro
 anchor_line:
 the `@eval`, `ccall`, `@ccall`, qualified `Base.Meta.parse` / `Core.Meta.parse`,
 `invokelatest`, `unsafe_*` call, value alias (`const E = Core.eval`), value argument

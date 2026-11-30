@@ -69,8 +69,8 @@ function run_silent_catch(fc::FileContext, policy::PolicyBundle)
         end
         dodge = catch_var_dodge_name(site.catch_var)
         msg = dodge ?
-            "catch binding uses a leading-underscore name but does not rethrow or throw" :
-            "catch block swallows exceptions without rethrow or throw on unhandled paths"
+            "catch binding named with a leading underscore is never rethrown" :
+            "no rethrow or throw on an unhandled path"
         _push_silent_catch_violation!(diags, rule, path, source, site, msg)
     end
     return diags
@@ -125,7 +125,8 @@ const SILENT_CATCH_RULE_DEF = RuleDef(
     "Surface try/catch blocks that hide failures instead of rethrowing or throwing on unhandled paths.",
     "Use empty catch bodies, log-only handlers, or partial branches without rethrow to silence errors.",
     "Catch only the expected exception type; rethrow() otherwise.",
-    "catch swallows exceptions",
+    "catch block swallows exceptions",
+    RuleClassification.HEURISTIC,
     Dict{Symbol, String}(
         :warn_counts_as_handling => "false",
         :fix_test =>

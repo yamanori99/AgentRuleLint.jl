@@ -4,6 +4,17 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Rule text lock and classification ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110), [#59](https://github.com/yamanori99/AgentRuleLint.jl/issues/59))
+
+**[CI-breaking]** Built-in `RuleDef` `fix` / `do_not` / `intent` strings and `silent-catch`
+violation messages are rewritten (category-style `do_not`, integrity-rule `fix` text,
+`unsafe-boundary/strict` intent). JSON diagnostics add `classification` (`exact`,
+`heuristic`, `per-row`) from `RuleClassification` on built-in rules. `agentrulelint explain`
+prints `classification` (and `silent-catch` `title`).
+
+Fingerprint v1 includes normalized message text in its payload (part of finding identity
+from 0.1.0 on). Shortening `silent-catch` messages changes fingerprints for those findings.
+
 ### Align built-in default rules with `agentrulelint init` ([#59](https://github.com/yamanori99/AgentRuleLint.jl/issues/59))
 
 **[CI-breaking]** With no `.AgentRuleLint.jl.toml`, `check` now enables `test-integrity`

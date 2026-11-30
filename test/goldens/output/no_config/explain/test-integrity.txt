@@ -1,12 +1,16 @@
 rule_id: test-integrity
 origin: [AgentRuleLint]
 level: deny
+classification: per-row
 
 intent:
 Keep tests from being hollowed out or silently disabled.
 
 do_not:
 Replace assertions with trivially true forms, broaden throws, skip without reason, or drop covered tests.
+
+title:
+vacuous or weakened test assertion
 detail:
 Built-in levels are per detection row (see docs/test-integrity-classification.md).
 Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at

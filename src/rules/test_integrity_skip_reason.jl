@@ -306,6 +306,7 @@ const TEST_INTEGRITY_SKIP_REASON_RULE_DEF = RuleDef(
     "Use vague skip literals, omit issue references, or rely on context= instead of an issue comment.",
     "Add a machine-checkable skip reason that references an issue or ticket.",
     "skip or broken test without a machine-checkable reason",
+    RuleClassification.PER_ROW,
     Dict{Symbol, String}(),
     "test_integrity_skip_reason.jl",
     "test_test_integrity.jl",

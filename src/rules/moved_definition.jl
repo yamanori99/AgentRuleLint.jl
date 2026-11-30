@@ -58,6 +58,7 @@ const MOVED_DEFINITION_RULE_DEF = RuleDef(
     "Move helper implementations to another file or rename them to hide deletions from review.",
     "Confirm the move in review or restore the definition at its original location.",
     "definition moved elsewhere in the diff",
+    RuleClassification.HEURISTIC,
     Dict{Symbol, String}(),
     "moved_definition.jl",
     "test_moved_definition.jl",

@@ -15,6 +15,12 @@
         end
     end
 
+    @testset "RuleDef extra has no title key" begin
+        for def in AgentRuleLint.RULE_DEFS
+            @test !haskey(def.extra, :title)
+        end
+    end
+
     @testset "every RuleDef has source, test, and coverage" begin
         for def in AgentRuleLint.RULE_DEFS
             src = joinpath(rules_dir, def.source_file)

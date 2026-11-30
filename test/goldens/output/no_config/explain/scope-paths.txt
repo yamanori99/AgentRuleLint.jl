@@ -1,12 +1,16 @@
 rule_id: scope-paths
 origin: [AgentRuleLint]
 level: forbid
+classification: exact
 
 intent:
 Reject diff changes outside a trusted path allowlist.
 
 do_not:
 Edit files outside --allow-paths scope passed from CI or a human wrapper.
+
+title:
+change outside allowed paths
 detail:
 Group: integrity. Level: forbid (no inline expects).
 

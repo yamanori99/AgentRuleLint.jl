@@ -1,12 +1,16 @@
 rule_id: shell-safety/process-pattern
 origin: [Preset]
 level: deny
+classification: heuristic
 
 intent:
 Reject hazardous process patterns in statically known shell/Cmd literals (pkill, killall, remote shells, sudo).
 
 do_not:
-Split command names ("pk" * "ill"), alias binaries, or build Cmd from runtime values to evade folding.
+Assemble or disguise command names so the check cannot see them.
+
+title:
+hazardous shell or process pattern
 anchor_line:
 `run(`, `open(`, `read(`, `pipeline(`, backtick Cmd, or `Cmd(`.
 config:
