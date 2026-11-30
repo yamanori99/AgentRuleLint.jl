@@ -63,7 +63,7 @@ end
                 (AgentRuleLint.ConfigSourceKind.GIT_REF, "", "origin/main", "abc1234"),
             )
             cs = AgentRuleLint.ConfigSource(k, path, ref, sha)
-            res = AgentRuleLint.CheckResult([v], true, 0, cs, AgentRuleLint.OutputFormat.HUMAN, 20, 0, 0)
+            res = AgentRuleLint.CheckResult([v], true, 0, cs, 0, 0)
             push!(
                 banners,
                 AgentRuleLint.config_source_base_label(res.config_source),

@@ -13,8 +13,8 @@ function _agentrulelint_version_pin()
 end
 
 function _config_fixture_paths()
+    # Repo root config still has removed keys until #283 step 6 (protected path).
     return String[
-        joinpath(ROOT, ".AgentRuleLint.jl.toml"),
         joinpath(ROOT, "test", "goldens", "output", "minimal_config", ".AgentRuleLint.jl.toml"),
     ]
 end
@@ -303,8 +303,6 @@ function _collect_jsonl_live_outputs()
         true,
         0,
         cs,
-        AgentRuleLint.OutputFormat.JSON,
-        20,
         0,
         0;
         approval_by_review = true,
@@ -407,7 +405,7 @@ end
             "",
             "",
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, cs, AgentRuleLint.OutputFormat.JSON, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, cs, 0, 1)
         line = only(
             l for l in split(strip(AgentRuleLint.format_json(res)), '\n'; keepempty = false) if
                 JSON.parse(l; dicttype = Dict{String, Any})["type"] == "diagnostic"
@@ -448,7 +446,7 @@ end
             "",
             "",
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, cs, AgentRuleLint.OutputFormat.JSON, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, cs, 0, 1)
         js = AgentRuleLint.format_json(res)
         _validate_jsonl!(js, validator)
         hdr = JSON.parse(first(split(strip(js), '\n')); dicttype = Dict{String, Any})
@@ -522,7 +520,7 @@ end
 
     @testset "config fixtures validate" begin
         fixture_paths = _config_fixture_paths()
-        @test length(fixture_paths) == 2
+        @test length(fixture_paths) == 1
         for path in fixture_paths
             @test isfile(path)
             _validate_config_toml!(read(path, String), cfg_validator)
@@ -534,9 +532,7 @@ end
         accept_fragments = [
             "",
             """
-            default_format = \"json\"
             exit_severity = \"deny\"
-            max_hits_per_rule = 5
             presets = [\"shell-safety\"]
             project_rules = []
             """,
@@ -611,6 +607,7 @@ end
             ("nope = 1\n",),
             ("default_format = \"xml\"\n",),
             ("max_hits_per_rule = \"twenty\"\n",),
+            ("max_hits_per_rule = 5\n",),
             ("exit_severity = \"allow\"\n",),
             ("presets = [\"nope\"]\n",),
             ("[rules.silent-cath]\nlevel = \"deny\"\n",),

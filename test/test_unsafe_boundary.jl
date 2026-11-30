@@ -44,7 +44,6 @@
         mods = occursin("allow_modules", extra) ? "" : "allow_modules = []\n"
         return """
         agentrulelint_version = \"$(v)\"
-        default_format = \"human\"
         [rules.expect-audit]
         level = \"forbid\"
         on_allow_rule = \"warn\"
@@ -60,7 +59,6 @@
         mods = occursin("allow_modules", extra) ? "" : "allow_modules = []\n"
         return """
         agentrulelint_version = \"$(v)\"
-        default_format = \"human\"
         presets = [\"unsafe-boundary/strict\"]
         [rules.expect-audit]
         level = \"forbid\"
@@ -188,7 +186,6 @@
                 joinpath(root, ".AgentRuleLint.jl.toml"),
                 """
                 agentrulelint_version = \"$(v)\"
-                default_format = \"human\"
                 presets = [\"unsafe-boundary/strict\"]
                 [rules.expect-audit]
                 level = \"forbid\"
@@ -214,7 +211,6 @@
                 joinpath(root, ".AgentRuleLint.jl.toml"),
                 """
                 agentrulelint_version = \"$(v)\"
-                default_format = \"human\"
                 [rules.expect-audit]
                 level = \"forbid\"
                 on_allow_rule = \"warn\"
@@ -409,7 +405,6 @@
                             v = agentrulelint_version_pin()
                             """
                             agentrulelint_version = \"$(v)\"
-                            default_format = \"human\"
                             presets = [\"unsafe-boundary/strict\"]
                             [rules.expect-audit]
                             level = \"forbid\"

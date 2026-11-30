@@ -301,8 +301,6 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         true,
         exit,
         policy.config_source,
-        policy.default_format,
-        policy.max_hits_per_rule,
         scount,
         vcount;
         ceilings = display_ceilings,

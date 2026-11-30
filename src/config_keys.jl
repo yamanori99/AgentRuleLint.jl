@@ -53,9 +53,7 @@ const PROJECT_RULE_CONFIG_TABLE = [
 
 const TOP_LEVEL_CONFIG_TABLE = [
     ConfigKeyEntry("agentrulelint_version", ConfigValueKind.VERSION_PIN, true),
-    ConfigKeyEntry("default_format", ConfigValueKind.OUTPUT_FORMAT, false),
     ConfigKeyEntry("exit_severity", ConfigValueKind.EXIT_SEVERITY, false),
-    ConfigKeyEntry("max_hits_per_rule", ConfigValueKind.INTEGER, false),
     ConfigKeyEntry("presets", ConfigValueKind.PRESET_LIST, false),
     ConfigKeyEntry("project_rules", ConfigValueKind.PROJECT_RULES, false),
 ]
@@ -77,10 +75,6 @@ end
 
 function config_enum_wire_names(::Type{Level.T})::String
     return join(wire_name.(instances(Level.T)), "|")
-end
-
-function config_enum_wire_names(::Type{OutputFormat.T})::String
-    return join(wire_name.(instances(OutputFormat.T)), "|")
 end
 
 function config_exit_severity_wire_names()::String

@@ -287,10 +287,10 @@ function exit_code_for_error(err)
     return _emit_fail_closed(err, devnull)
 end
 
-function _resolve_emit_format(result::CheckResult, opts)
+function _resolve_emit_format(::CheckResult, opts)
     fmt = opts[:format]
     if fmt === nothing
-        return result.default_format
+        return OutputFormat.HUMAN
     end
     return fmt
 end
@@ -477,7 +477,7 @@ function _print_cli_help(cmd::String)
               report   Emit anonymized JSON for a diagnostic fingerprint.
 
             Options (check and ratchet --write):
-              --format human|json         Output format (default: config default_format; invalid values exit 2)
+              --format human|json         Output format (default: human; invalid values exit 2)
               --config <path>             Alternate config file path
               --config-from <git-ref>     Load $(CONFIG_FILENAME) from a git ref
               --worktree-config           Under --diff, load $(CONFIG_FILENAME) from the working tree
@@ -492,7 +492,7 @@ function _print_cli_help(cmd::String)
               --color auto|always|never     Human ANSI color (default auto; NO_COLOR disables)
               --approval-by-review          Defer protected-paths findings from exit (CLI only; see docs/levels-and-suppression.md)
 
-            Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.
+            Config is fail-closed: unknown keys, rule levels, and preset names error.
             """,
         )
     elseif cmd == "ratchet"

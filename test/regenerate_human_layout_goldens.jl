@@ -46,8 +46,6 @@ function _layout_result(vs; exit_code = 1, approval_by_review = false)
         true,
         exit_code,
         AgentRuleLint.ConfigSource(),
-        AgentRuleLint.OutputFormat.HUMAN,
-        20,
         0,
         length(vs);
         approval_by_review = approval_by_review,
@@ -66,8 +64,6 @@ function human_fixture_result(paths::Vector{String})
         res.complete,
         res.exit_code,
         HUMAN_GOLDEN_CS,
-        res.default_format,
-        res.max_hits_per_rule,
         res.suppressed_count,
         res.violation_count;
         ceilings = res.ceilings,

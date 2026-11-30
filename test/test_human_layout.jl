@@ -36,8 +36,6 @@ function _layout_result(vs; exit_code = 1, approval_by_review = false)
         true,
         exit_code,
         AgentRuleLint.ConfigSource(),
-        AgentRuleLint.OutputFormat.HUMAN,
-        20,
         0,
         length(vs);
         approval_by_review = approval_by_review,

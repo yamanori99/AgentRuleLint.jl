@@ -53,16 +53,17 @@
         @test config_msg("nope = 1\n") ==
             "unknown config key 'nope' in .AgentRuleLint.jl.toml"
         @test config_msg("default_format = \"xml\"\n") ==
-            "unknown default_format 'xml' in .AgentRuleLint.jl.toml (expected human|json)"
-        @test config_msg("max_hits_per_rule = \"twenty\"\n") == "max_hits_per_rule must be an integer"
+            "default_format was removed from .AgentRuleLint.jl.toml (use agentrulelint check --format human|json)"
+        @test config_msg("max_hits_per_rule = \"twenty\"\n") ==
+            "max_hits_per_rule was removed from .AgentRuleLint.jl.toml (not supported)"
+        @test config_msg("max_hits_per_rule = 5\n") ==
+            "max_hits_per_rule was removed from .AgentRuleLint.jl.toml (not supported)"
         @test config_msg("exit_severity = \"allow\"\n") ==
             "unknown exit_severity 'allow' in .AgentRuleLint.jl.toml (expected forbid|deny|warn)"
         @test config_msg("presets = [\"nope\"]\n") == "unknown preset 'nope' in presets"
         @test load_cfg(
             """
-            default_format = \"json\"
             exit_severity = \"deny\"
-            max_hits_per_rule = 5
             presets = [\"shell-safety\"]
             project_rules = []
             """,

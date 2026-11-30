@@ -25,7 +25,7 @@ run_source_mutation(;
             "",
         )
         cs = AgentRuleLint.ConfigSource()
-        res = AgentRuleLint.CheckResult([d], true, 1, cs, AgentRuleLint.OutputFormat.JSON, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, cs, 0, 1)
         js = AgentRuleLint.format_json(res)
         diag = JSON.parse(
             only(

@@ -186,7 +186,7 @@ end
             "intent",
             "do_not"; fix = long_fix,
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), 0, 1)
         out = AgentRuleLint.format_human(res; root = ROOT, output_width = 32)
         lines = filter(!isempty, split(out, '\n'))
         fix_lines = filter(l -> occursin("fix:", l) || occursin("word", l), lines)
@@ -215,7 +215,7 @@ end
                 "",
                 "",
             )
-            res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+            res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), 0, 1)
             plain = IOContext(IOBuffer(), :color => false)
             for cap in (40, 80)
                 out_pipe = AgentRuleLint.format_human(res; root = fixture_root, io = plain, output_width = cap)
@@ -291,7 +291,7 @@ end
             "intent",
             "do_not"; fix = cjk,
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), 0, 1)
         out = AgentRuleLint.format_human(res; root = ROOT, output_width = 24)
         fix_lines = filter(l -> occursin("fix:", l) || occursin("日本語", l), split(out, '\n'))
         @test length(fix_lines) >= 2
@@ -349,7 +349,7 @@ end
             "",
             "",
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), 0, 1)
         loc_needle = "very/long/path/under/test/corpus/example_name.jl:9:9"
         out = AgentRuleLint.format_human(res; root = ROOT, output_width = 80)
         @test occursin(loc_needle, out)
@@ -370,7 +370,7 @@ end
             "i",
             "d",
         )
-        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+        res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(), 0, 1)
         js = AgentRuleLint.format_json(res)
         @test occursin("\"type\":\"header\"", replace(js, " " => ""))
         @test !occursin("…", js)
@@ -407,7 +407,6 @@ end
                 cfg,
                 """
                 agentrulelint_version = \"$(v)\"
-                default_format = \"human\"
                 [rules.expect-audit]
                 level = \"forbid\"
                 on_allow_rule = \"warn\"

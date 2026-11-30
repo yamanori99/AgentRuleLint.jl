@@ -144,19 +144,17 @@ function _parse_on_allow_rule(raw, label::String)
     end
 end
 
-function _parse_default_format(raw, label::String)
-    s = raw isa AbstractString ? strip(String(raw)) : ""
-    throw_if_removed_agent_output_format!(s, "in $label as default_format")
-    try
-        return parse_enum(OutputFormat.T, s)
-    catch err
-        err isa ConfigError || rethrow()
-        if occursin("was removed", err.msg)
-            rethrow()
+function _reject_removed_presentation_keys!(raw::Dict)
+    for key in ("default_format", "max_hits_per_rule")
+        haskey(raw, key) || continue
+        msg = if key == "default_format"
+            "default_format was removed from $CONFIG_FILENAME (use agentrulelint check --format human|json)"
+        else
+            "max_hits_per_rule was removed from $CONFIG_FILENAME (not supported)"
         end
-        valid = config_enum_wire_names(OutputFormat.T)
-        throw(ConfigError("unknown default_format '$raw' in $label (expected $valid)"))
+        throw(ConfigError(msg))
     end
+    return nothing
 end
 
 function _parse_preset_list(raw, label::String)
@@ -612,22 +610,11 @@ function _reject_unknown_top_level!(raw::Dict)
 end
 
 function build_policy(raw::Dict, config_path::String, config_source::ConfigSource)
+    _reject_removed_presentation_keys!(raw)
     _reject_unknown_top_level!(raw)
     ver_raw = _require_string(raw, "agentrulelint_version", CONFIG_FILENAME)
     ver = _parse_version_pin(ver_raw)
     validate_agentrulelint_version!(ver, AGENTRULELINT_VERSION)
-    fmt = if haskey(raw, "default_format")
-        _parse_default_format(raw["default_format"], CONFIG_FILENAME)
-    else
-        OutputFormat.HUMAN
-    end
-    max_hits = if haskey(raw, "max_hits_per_rule")
-        v = raw["max_hits_per_rule"]
-        v isa Integer || throw(ConfigError("max_hits_per_rule must be an integer"))
-        Int(v)
-    else
-        20
-    end
     exit_from_config = haskey(raw, "exit_severity")
     exit_sev = if exit_from_config
         _parse_exit_severity(raw["exit_severity"], CONFIG_FILENAME)
@@ -661,10 +648,8 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     pglobs = merge_agent_instructions_preset_globs(pglobs, raw, rules, presets)
     return PolicyBundle(
         ver,
-        fmt,
         exit_sev,
         exit_src,
-        max_hits,
         presets,
         rules,
         project,
@@ -835,10 +820,8 @@ function default_policy(root::AbstractString)
     cfg = joinpath(abspath(root), CONFIG_FILENAME)
     return PolicyBundle(
         ver,
-        OutputFormat.HUMAN,
         DEFAULT_EXIT_SEVERITY,
         SeveritySource.DEFAULT,
-        20,
         String[],
         rules,
         ProjectRule[],

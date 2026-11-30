@@ -30,7 +30,7 @@ run_source_mutation(;
             fix = "f",
         )
         res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(),
-            AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+            0, 1)
         out = AgentRuleLint.format_human(res; root = dir, io = IOContext(IOBuffer(), :color => false),
             output_width = 120)
         lines = split(out, '\\n'; keepempty = false)

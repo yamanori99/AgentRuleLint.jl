@@ -109,8 +109,6 @@ const _AUDIT_SP = "scope-paths"
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
                 ver_cfg(
                     """
-                    default_format = \"json\"
-
                     [rules.protected-paths]
                     level = \"forbid\"
                     [[rules.protected-paths.paths]]
@@ -276,10 +274,8 @@ const _AUDIT_SP = "scope-paths"
         base = AgentRuleLint.resolve_policy(ROOT)
         policy = AgentRuleLint.PolicyBundle(
             base.agentrulelint_version,
-            base.default_format,
             base.exit_severity,
             base.exit_severity_source,
-            base.max_hits_per_rule,
             base.presets,
             Dict{String, AgentRuleLint.RuleSpec}(),
             base.project_rules,

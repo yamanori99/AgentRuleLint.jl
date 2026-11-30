@@ -178,13 +178,9 @@ function _config_value_kind_schema(kind::ConfigValueKind.T)
         return Dict{String, Any}("type" => "string")
     elseif kind == ConfigValueKind.LEVEL
         return Dict{String, Any}("type" => "string", "enum" => _sorted_wire_names(Level.T))
-    elseif kind == ConfigValueKind.OUTPUT_FORMAT
-        return Dict{String, Any}("type" => "string", "enum" => _sorted_wire_names(OutputFormat.T))
     elseif kind == ConfigValueKind.EXIT_SEVERITY
         vals = [wire_name(x) for x in instances(Level.T) if x != Level.ALLOW]
         return Dict{String, Any}("type" => "string", "enum" => sort(collect(String, vals)))
-    elseif kind == ConfigValueKind.INTEGER
-        return Dict{String, Any}("type" => "integer")
     elseif kind == ConfigValueKind.BOOL
         return Dict{String, Any}("type" => "boolean")
     elseif kind == ConfigValueKind.STRING_ARRAY
