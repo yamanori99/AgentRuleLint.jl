@@ -90,6 +90,7 @@ const INTEGRITY_FORBID_RULES = Set(
         PROTECTED_PATHS_RULE,
         CEILING_RATCHET_RULE,
         SCOPE_PATHS_RULE,
+        "expect-audit",
     ]
 )
 const DEFAULT_PROJECT_TOML_POLICY = "semantic"
@@ -460,6 +461,11 @@ function _suggest_config_rule_id(unknown::AbstractString)
     return sort(hints)[1]
 end
 
+function _config_rule_default_level(id::String)
+    def = get(RULE_DEFS_BY_ID, id, nothing)
+    return def === nothing ? Level.DENY : def.default_level
+end
+
 function _validate_config_rule_id!(id::String, label::String)
     haskey(RULE_DEFS_BY_ID, id) && return
     msg = "unknown rule id '$id' in $label"
@@ -483,7 +489,7 @@ function _load_rules_table(raw::Dict)
         end
         _reject_unknown_keys!(content, rule_config_key_table(id), "rules.$id")
         level = haskey(content, "level") ?
-            _parse_rule_level(content["level"], "rules.$id.level") : Level.DENY
+            _parse_rule_level(content["level"], "rules.$id.level") : _config_rule_default_level(id)
         if id in INTEGRITY_FORBID_RULES && level != Level.FORBID
             throw(
                 ConfigError(
@@ -529,6 +535,9 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     end
     if get(rules, TEST_INTEGRITY_RULE, nothing) === nothing
         rules[TEST_INTEGRITY_RULE] = rule_def_to_spec(TEST_INTEGRITY_RULE_DEF)
+    end
+    if get(rules, "expect-audit", nothing) === nothing
+        rules["expect-audit"] = rule_def_to_spec(EXPECT_AUDIT_RULE_DEF)
     end
     return nothing
 end
