@@ -43,10 +43,11 @@ function format_agent(
             d = all_ds[i]
             snip = snippet_for_violation(root, d)
             loc = format_span_loc(d)
+            msg = escape_human_output_text(d.message)
             if isempty(snip)
-                println(buf, "HIT $loc | ", d.message)
+                println(buf, "HIT $loc | ", msg)
             else
-                excerpt = _agent_hit_excerpt(snip, excerpt_cap)
+                excerpt = _agent_hit_excerpt(escape_human_output_text(snip), excerpt_cap)
                 println(buf, "HIT $loc | ", excerpt)
             end
         end
@@ -60,7 +61,7 @@ function format_agent(
             println(buf, "RULE $rid count=$(length(all_ds))")
             for d in all_ds
                 loc = format_span_loc(d)
-                println(buf, "REVIEW $loc | ", d.message)
+                println(buf, "REVIEW $loc | ", escape_human_output_text(d.message))
             end
             println(buf)
         end

@@ -4,6 +4,19 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Human output: escape control characters in displayed text ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+Paths, excerpts, diff lines, rule messages, and agent `HIT`/`REVIEW` fields now replace
+C0/C1 controls, DEL, LS/PS, and bidi controls with visible escapes (`\n`, `\t`, `\e`,
+`\x7f`, `\u202e`, …). Printable Unicode is unchanged; tab is always shown as `\t`.
+Inline excerpt truncation keeps a closing backtick.
+
+### Human output: location display cap skips needs-approval findings ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+The 200-location human display cap applies only to `must-fix` and `information`
+findings. The `needs-human-approval` section is always printed in full; the
+omitted-count line counts only capped dispositions.
+
 ### **[CI-breaking]** Syntax name resolution for qualified macros, `var"…"`, and quoted properties ([#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125) Part B items 1–4)
 
 Rules that match macro and call names now resolve qualified `Base.@…` forms, `var"…"` callees,
