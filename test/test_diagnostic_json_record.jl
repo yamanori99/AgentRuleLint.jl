@@ -42,10 +42,7 @@ end
     end
     @testset "record fields match golden keys" begin
         golden_keys = _diagnostic_keys_from_golden(_GOLDEN_JSON)
-        record_keys = filter(
-            k -> k != "disposition",
-            String.(fieldnames(AgentRuleLint.DiagnosticRecord)),
-        )
+        record_keys = String.(fieldnames(AgentRuleLint.DiagnosticRecord))
         @test sort(collect(record_keys)) == golden_keys
         span_keys = _span_keys_from_golden(_GOLDEN_JSON)
         @test sort(collect(String.(fieldnames(AgentRuleLint.SpanRecord)))) == span_keys
@@ -53,9 +50,7 @@ end
 
     @testset "golden parity rejects field drift" begin
         golden_keys = Set(_diagnostic_keys_from_golden(_GOLDEN_JSON))
-        record_keys = Set(
-            filter(k -> k != "disposition", String.(fieldnames(AgentRuleLint.DiagnosticRecord))),
-        )
+        record_keys = Set(String.(fieldnames(AgentRuleLint.DiagnosticRecord)))
         @test record_keys == golden_keys
         extra = setdiff(record_keys, golden_keys)
         missing = setdiff(golden_keys, record_keys)

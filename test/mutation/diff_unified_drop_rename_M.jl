@@ -1,7 +1,7 @@
 include("mutation_lib.jl")
-using AgentRuleLint
 
 const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
+const _RENAME_LINE2_EXPECT = "Set([2])"
 
 run_source_mutation(;
     name = "diff unified drop rename path pair",
@@ -9,7 +9,6 @@ run_source_mutation(;
     needle = "append!(args, _git_diff_path_args(path_status, path, old_path))",
     replacement = "push!(args, normalize_path(path))",
     verify = root -> begin
-        cfg_file = repr(AgentRuleLint.CONFIG_FILENAME)
         script = """
         using AgentRuleLint
         dir = mktempdir()
@@ -21,32 +20,24 @@ run_source_mutation(;
                 AgentRuleLint.run_git_cmd(dir, "add", "-A"; cwd = dir)
                 AgentRuleLint.run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", m; cwd = dir)
             end
-            pkg = AgentRuleLint.AGENTRULELINT_VERSION
-            ver = string(pkg.major, ".", pkg.minor)
-            cfg =
-                "agentrulelint_version = \\\"" * ver *
-                "\\\"\\n[[project_rules]]\\nid = \\\"diff-literal\\\"\\nlevel = \\\"deny\\\"\\npaths = [\\\"**\\\"]\\nforbid_literals = [\\\"FORBIDDEN_DIFF_TOKEN\\\"]\\nintent = \\\"\\\"\\ndo_not = \\\"\\\"\\n"
-            write(joinpath(dir, $cfg_file), cfg)
-            write(joinpath(dir,"src.jl"), "x = \\\"FORBIDDEN_DIFF_TOKEN\\\"\\n")
+            write(joinpath(dir, "src.jl"), "a = 1\\nb = 1\\nc = 1\\n")
             commit!("base")
             AgentRuleLint.run_git_cmd(dir, "mv", "src.jl", "dst.jl"; cwd = dir)
-            write(joinpath(dir,"dst.jl"), "x = \\\"FORBIDDEN_DIFF_TOKEN\\\"\\nedit\\n")
-            commit!("edit")
-            try
-                res = AgentRuleLint.check(dir; diff_base="HEAD^")
-                res.exit_code == 1 || exit($_DETECT)
-                any(
-                    d -> d.rule_id == "project/diff-literal" && d.path == "dst.jl" &&
-                        d.span.start_line == 1,
-                    res.violations,
-                ) || exit($_DETECT)
-                exit(0)
-            catch err
-                err isa AgentRuleLint.GitError || rethrow(err)
-                exit($_DETECT)
-            end
+            write(joinpath(dir, "dst.jl"), "a = 1\\nb = 2\\nc = 1\\n")
+            commit!("head")
+            lines = AgentRuleLint.git_diff_changed_lines(
+                dir,
+                "HEAD^",
+                "dst.jl";
+                path_status = 'R',
+                old_path = "src.jl",
+            )
+            lines == $_RENAME_LINE2_EXPECT ? exit(0) : exit($_DETECT)
+        catch err
+            err isa AgentRuleLint.GitError || rethrow(err)
+            exit($_DETECT)
         finally
-            rm(dir, recursive=true, force=true)
+            rm(dir, recursive = true, force = true)
         end
         """
         return mutation_verify_script(root, script; dir = root)

@@ -83,10 +83,9 @@
         end
     end
 
-    @testset "numstat map missing path throws GitError" begin
-        @test_throws AgentRuleLint.GitError r"missing path=missing\.jl" begin
-            AgentRuleLint._numstat_lines_for_path(
-                Dict("other.jl" => "1\t0\tother.jl"),
+    @testset "numstat probe map missing path throws GitError" begin
+        @test_throws AgentRuleLint.GitError r"probe missing path=missing\.jl" begin
+            AgentRuleLint._probe_numstat_line_for_path(
                 Dict("other.jl" => "1\t0\tother.jl"),
                 "missing.jl",
                 true,
@@ -108,16 +107,15 @@
 
     @testset "numstat binary probe fails closed without hunks" begin
         @test_throws AgentRuleLint.GitError r"numstat probe binary" begin
-            AgentRuleLint._changed_lines_from_diff_output("", "", "-\t-\ttarget.jl", "target.jl")
+            AgentRuleLint._changed_lines_from_diff_output("", "-\t-\ttarget.jl", "target.jl")
         end
     end
 
-    @testset "numstat text change without hunks fails closed" begin
-        @test_throws AgentRuleLint.GitError r"without hunks" begin
+    @testset "orphan unified content without hunks fails closed" begin
+        @test_throws AgentRuleLint.GitError r"produced no changed lines for path=target\.jl" begin
             AgentRuleLint._changed_lines_from_diff_output(
+                "+orphan line\n",
                 "",
-                "2\t1\ttarget.jl",
-                "2\t1\ttarget.jl",
                 "target.jl",
             )
         end
@@ -129,7 +127,7 @@
         old mode 100644
         new mode 100755
         """
-        lines = AgentRuleLint._changed_lines_from_diff_output(body, "", "", "target.jl")
+        lines = AgentRuleLint._changed_lines_from_diff_output(body, "", "target.jl")
         @test isempty(lines)
     end
 
@@ -140,7 +138,7 @@
         rename from old.jl
         rename to new.jl
         """
-        lines = AgentRuleLint._changed_lines_from_diff_output(body, "0\t0\tnew.jl", "", "new.jl")
+        lines = AgentRuleLint._changed_lines_from_diff_output(body, "0\t0\tnew.jl\n", "new.jl")
         @test isempty(lines)
     end
 
@@ -416,15 +414,10 @@
         end
     end
 
-    @testset "hunk line counts disagree with numstat throws GitError" begin
-        body = "@@ -10,3 +10,1 @@\n"
+    @testset "hunk line counts disagree with diff content throws GitError" begin
+        body = "@@ -10,3 +10,1 @@\n+a\n"
         @test_throws AgentRuleLint.GitError r"path=target\.jl" begin
-            AgentRuleLint._changed_lines_from_diff_output(
-                body,
-                "2\t3\ttarget.jl",
-                "2\t3\ttarget.jl",
-                "target.jl",
-            )
+            AgentRuleLint._changed_lines_from_diff_output(body, "", "target.jl")
         end
     end
 
