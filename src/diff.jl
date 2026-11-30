@@ -187,7 +187,7 @@ function _parse_unified_hunk_stats(body::AbstractString)
     return (; lines, nhunks, old_sum, new_sum)
 end
 
-"""Count `+`/`-` content lines inside `@@` hunks (exclude `+++`/`---` headers)."""
+"""Count `+`/`-` content lines inside `@@` hunks (lines before the first hunk are skipped)."""
 function _unified_hunk_content_line_totals(body::AbstractString)
     add = 0
     del = 0
@@ -198,8 +198,8 @@ function _unified_hunk_content_line_totals(body::AbstractString)
             continue
         end
         in_hunk || continue
-        startswith(line, "+") && !startswith(line, "+++") && (add += 1; continue)
-        startswith(line, "-") && !startswith(line, "---") && (del += 1; continue)
+        startswith(line, "+") && (add += 1; continue)
+        startswith(line, "-") && (del += 1; continue)
     end
     return add, del
 end
