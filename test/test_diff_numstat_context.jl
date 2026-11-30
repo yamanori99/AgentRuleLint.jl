@@ -6,12 +6,12 @@ const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
         init_git_repo!(dir)
         write(
             joinpath(dir, "expect.jl"),
-            read(joinpath(_NUMSTAT_FIXTURE, "expect_base.jl"), String),
+            read(joinpath(_NUMSTAT_FIXTURE, "expect_base.snapshot"), String),
         )
         git_commit_all!(dir, "base")
         write(
             joinpath(dir, "expect.jl"),
-            read(joinpath(_NUMSTAT_FIXTURE, "expect_head.jl"), String),
+            read(joinpath(_NUMSTAT_FIXTURE, "expect_head.snapshot"), String),
         )
         git_commit_all!(dir, "head")
         return nothing
