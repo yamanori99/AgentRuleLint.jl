@@ -769,7 +769,11 @@ end
 function _test_integrity_suite_incomplete_on_diff(d::Violation, scope::DiffScope)
     !is_analysis_incomplete(d) && return false
     occursin("(test-integrity)", d.message) || return false
-    normalize_path(d.path) != "test/runtests.jl" && return false
+    p = normalize_path(d.path)
+    startswith(p, "test/") || return false
+    st = diff_path_status(scope, p)
+    st in ('A', 'M', 'R', 'C') && return true
+    p != "test/runtests.jl" && return false
     for f in scope.files
         f.status in ('A', 'M', 'R', 'C') || continue
         startswith(normalize_path(f.path), "test/") && return true

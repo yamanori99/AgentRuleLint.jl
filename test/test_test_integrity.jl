@@ -1590,17 +1590,21 @@
                 git_commit_all!(dir, "base")
                 write(joinpath(dir, "test", "case.jl"), _ARL_RAT_SYNTAX_HIDE)
                 git_commit_all!(dir, "head syntax hides assertion")
-                res, contexts = AgentRuleLint.run_check_pipeline(dir; diff_base = "HEAD^1")
-                all_hits = filter(
-                    d -> (d.rule_id == "test-integrity" || d.rule_id == "analysis-incomplete") &&
-                        !d.suppressed,
+                res, _ = AgentRuleLint.run_check_pipeline(dir; diff_base = "HEAD^1")
+                @test res.exit_code != 0
+                case_inc = filter(
+                    d ->
+                        d.rule_id == "analysis-incomplete" &&
+                            d.path == "test/case.jl" &&
+                            occursin("(test-integrity)", d.message) &&
+                            !d.suppressed,
                     res.violations,
                 )
-                incomplete = filter(d -> d.rule_id == "analysis-incomplete", all_hits)
-                ar = ti_assertion_ratchet_hits(all_hits)
-                parse_fail = any(fc -> fc.parse_error !== nothing, contexts)
-                @test !isempty(incomplete) || !isempty(ar) || parse_fail
-                @test !(isempty(incomplete) && isempty(ar) && !parse_fail)
+                @test length(case_inc) == 1
+                @test occursin(
+                    "analysis incomplete: constant-fold budget exceeded in test/case.jl",
+                    only(case_inc).message,
+                )
             finally
                 rm(dir, recursive = true, force = true)
             end

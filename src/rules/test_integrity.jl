@@ -1287,6 +1287,31 @@ function _suite_assertion_counts(
     return (counts, true)
 end
 
+function _push_assertion_ratchet_incomplete_for_contexts!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        root::AbstractString,
+        contexts::Vector{FileContext},
+    )
+    for fc in contexts
+        fc.parse_error === nothing && continue
+        path = normalize_path(fc.parsed.path)
+        !_under_test_tree(path) && continue
+        src = fc.parsed.normalized
+        push_analysis_incomplete!(
+            diags,
+            policy,
+            path,
+            src,
+            1,
+            min(4, ncodeunits(src)),
+            TEST_INTEGRITY_RULE,
+        )
+        return nothing
+    end
+    return _push_assertion_ratchet_incomplete!(diags, policy, root, contexts)
+end
+
 function _push_assertion_ratchet_incomplete!(
         diags::Vector{Violation},
         policy::PolicyBundle,
@@ -1350,7 +1375,7 @@ function _diff_assertion_ratchet!(
         )
     end
     if !base_ok || !head_ok
-        _push_assertion_ratchet_incomplete!(diags, policy, root, contexts)
+        _push_assertion_ratchet_incomplete_for_contexts!(diags, policy, root, contexts)
         return nothing
     end
     base_counts, base_counts_ok = _suite_assertion_counts(
@@ -1374,7 +1399,7 @@ function _diff_assertion_ratchet!(
         fail_closed_parse = true,
     )
     if !base_counts_ok || !head_counts_ok
-        _push_assertion_ratchet_incomplete!(diags, policy, root, contexts)
+        _push_assertion_ratchet_incomplete_for_contexts!(diags, policy, root, contexts)
         return nothing
     end
     base_total = sum(values(base_counts))
