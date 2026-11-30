@@ -4,12 +4,18 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Drop `agent` output format ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+**[CI-breaking]** `--format agent` and `default_format = "agent"` are removed. They exit 2
+with a `ConfigError` naming `human` and `json` (no silent fallback). Coding agents read
+`human`; programs use `json`. The `check_agent.txt` goldens and `format_agent` are gone.
+
 ### Human output: escape control characters in displayed text ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 
-Paths, excerpts, diff lines, rule messages, and agent `HIT`/`REVIEW` fields now replace
-C0/C1 controls, DEL, LS/PS, and bidi controls with visible escapes (`\n`, `\t`, `\e`,
-`\x7f`, `\u202e`, …). Printable Unicode is unchanged; tab is always shown as `\t`.
-Inline excerpt truncation keeps a closing backtick.
+Paths, excerpts, diff lines, and rule messages in `human` now replace C0/C1 controls, DEL,
+LS/PS, LRM/RLM/ALM, and bidi controls with visible escapes (`\n`, `\t`, `\e`, `\x7f`,
+`\u202e`, …). Printable Unicode is unchanged; tab is always shown as `\t`. Inline excerpt
+truncation keeps a closing backtick.
 
 ### Human output: location display cap skips needs-approval findings ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 

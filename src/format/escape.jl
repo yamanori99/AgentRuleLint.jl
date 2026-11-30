@@ -1,6 +1,9 @@
 # Visible escapes for untrusted text in human/agent output (paths, excerpts, diffs).
 
 const _BIDI_CONTROLS = (
+    '\u200e',
+    '\u200f',
+    '\u061c',
     '\u202a',
     '\u202b',
     '\u202c',
@@ -29,8 +32,8 @@ end
 """
     escape_human_output_text(s) -> String
 
-Replace C0/C1 controls, DEL, LS/PS (U+2028/U+2029), and bidi controls with visible
-escapes (`\\n`, `\\t`, `\\e`, `\\x7f`, `\\u202e`, …). Printable Unicode (including CJK
+Replace C0/C1 controls, DEL, LS/PS (U+2028/U+2029), LRM/RLM/ALM, and bidi controls with
+visible escapes (`\\n`, `\\t`, `\\e`, `\\x7f`, `\\u202e`, …). Printable Unicode (including CJK
 and emoji) is unchanged. Tab always becomes `\\t` (not literal tab).
 """
 function escape_human_output_text(s::AbstractString)

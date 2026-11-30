@@ -65,6 +65,9 @@ end
         @test AgentRuleLint.escape_human_output_text("\u2028") == "\\u2028"
         @test AgentRuleLint.escape_human_output_text("\u2029") == "\\u2029"
         @test AgentRuleLint.escape_human_output_text("\u202e") == "\\u202e"
+        @test AgentRuleLint.escape_human_output_text("\u200e") == "\\u200e"
+        @test AgentRuleLint.escape_human_output_text("\u200f") == "\\u200f"
+        @test AgentRuleLint.escape_human_output_text("\u061c") == "\\u061c"
         @test AgentRuleLint.escape_human_output_text("\u2066x\u2069") == "\\u2066x\\u2069"
         @test AgentRuleLint.escape_human_output_text("漢字🙂") == "漢字🙂"
         osc = "\e]8;;https://x.example\e\\"
@@ -80,8 +83,8 @@ end
         d = _layout_violation_esc(path = rel, line = 1, span_col = 8)
         res = _escape_check_result([d])
         out = AgentRuleLint.format_human(res; root = dir, io = io, output_width = 200)
-        @test !occursin('\e', AgentRuleLint.strip_ansi(out))
-        @test occursin("\\e[31m", out) || occursin("\\e", out)
+        @test !occursin('\e', out)
+        @test occursin("`\\e[31mPAS`", out)
         @test isempty(_fake_verdict_prefix_lines(out))
         lines = split(chomp(out), '\n')
         @test startswith(strip(lines[end]), "FAILED (exit")
@@ -177,9 +180,9 @@ end
         finally
             cd(orig)
         end
-        @test code != 0
+        @test code == 1
         printed = read(out_path, String)
-        @test occursin("\\e", printed)
+        @test occursin("evil\\ecli.jl", printed)
         @test isempty(_fake_verdict_prefix_lines(printed))
     end
 end

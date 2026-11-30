@@ -7,12 +7,13 @@ AgentRuleLint.jl. If you are changing AgentRuleLint.jl itself, read
 ## Run it
 
 ```sh
-agentrulelint check --format agent
-agentrulelint check --format agent --diff origin/<base branch>
+agentrulelint check
+agentrulelint check --diff origin/<base branch>
 ```
 
-Use `--diff` for a pull request. Run `agentrulelint explain <rule-id>` to see
-what a rule checks and why.
+Human output is the default (`--format human`). Programs and automation should use
+`--format json`. Use `--diff` for a pull request. Run `agentrulelint explain <rule-id>`
+to see what a rule checks and why.
 
 ## Read the result
 
