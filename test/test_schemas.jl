@@ -540,8 +540,8 @@ end
         @test isfile(REPO_CONFIG_PATH)
         @test isfile(MINIMAL_CONFIG_PATH)
         _validate_config_toml!(read(MINIMAL_CONFIG_PATH, String), cfg_validator)
+        _validate_config_toml!(read(REPO_CONFIG_PATH, String), cfg_validator)
         _validate_config_toml!(AgentRuleLint.render_init_config(), cfg_validator)
-        _expect_config_schema_reject!(read(REPO_CONFIG_PATH, String), cfg_validator)
     end
 
     @testset "loader pin accept cases validate" begin
