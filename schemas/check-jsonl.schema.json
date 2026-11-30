@@ -265,7 +265,7 @@
   },
   "$id": "https://github.com/yamanori99/AgentRuleLint.jl/schemas/check-jsonl.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "One JSON object per line from `agentrulelint check --format=json`. Fields marked unstable may change in 0.1.0-DEV without a major bump.",
+  "description": "One JSON object per line from `agentrulelint check --format=json`. Fields marked unstable may change in 0.1.0-rc1 without a major bump.",
   "items": {
     "oneOf": [
       {
