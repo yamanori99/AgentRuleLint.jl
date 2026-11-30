@@ -117,6 +117,10 @@ function _temp_corpus_root(; config_text::Union{Nothing, AbstractString} = nothi
     if config_text !== nothing
         write(joinpath(tmp, ".AgentRuleLint.jl.toml"), config_text)
     end
+    AgentRuleLint.git_run_scope() do
+        init_git_repo!(tmp)
+        git_commit_all!(tmp, "golden")
+    end
     return tmp
 end
 
