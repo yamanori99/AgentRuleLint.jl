@@ -7,7 +7,7 @@ run_source_mutation(;
     replacement = "    lines = String[\"malformed expect comment: malformed expect\"]",
     verify = root -> mutation_verify_driver(
         root,
-        "test/test_expect_mutation_single_message.jl";
+        "test/mutation_verify_expect_single_message.jl";
         dir = root,
     ),
 )

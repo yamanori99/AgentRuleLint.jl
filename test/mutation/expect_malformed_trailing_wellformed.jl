@@ -11,7 +11,7 @@ run_source_mutation(;
     """,
     verify = root -> mutation_verify_driver(
         root,
-        "test/test_expect_mutation_trailing_wellformed.jl";
+        "test/mutation_verify_expect_trailing_wellformed.jl";
         dir = root,
     ),
 )

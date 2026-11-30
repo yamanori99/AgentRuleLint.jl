@@ -16,7 +16,7 @@ run_source_mutation(;
     """,
     verify = root -> mutation_verify_driver(
         root,
-        "test/test_expect_mutation_fix_without_reason.jl";
+        "test/mutation_verify_expect_fix_without_reason.jl";
         dir = root,
     ),
 )

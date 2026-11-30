@@ -158,4 +158,21 @@ end
         @test isempty(used)
         @test !diags[1].suppressed
     end
+
+    @testset "mutation verify helpers are not Pkg.test files" begin
+        verify_files = String[
+            "mutation_verify_expect_trailing_wellformed.jl",
+            "mutation_verify_expect_single_message.jl",
+            "mutation_verify_expect_fix_without_reason.jl",
+        ]
+        include(joinpath(@__DIR__, "shard_select.jl"))
+        discovered = discover_pkg_test_names(@__DIR__)
+        for fname in verify_files
+            path = joinpath(@__DIR__, fname)
+            @test isfile(path)
+            @test !startswith(fname, "test_")
+            stem = fname[1:(end - 3)]
+            @test !(stem in discovered)
+        end
+    end
 end
