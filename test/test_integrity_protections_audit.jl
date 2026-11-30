@@ -109,6 +109,7 @@ const _AUDIT_SP = "scope-paths"
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
                 ver_cfg(
                     """
+                    exit_severity = \"deny\"
                     [rules.protected-paths]
                     level = \"forbid\"
                     [[rules.protected-paths.paths]]
@@ -117,7 +118,7 @@ const _AUDIT_SP = "scope-paths"
                     """,
                 ),
             )
-            git_commit_all!(dir, "config format change")
+            git_commit_all!(dir, "config exit_severity change")
             res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
             hits = pp_hits(res)
             @test length(hits) == 1
