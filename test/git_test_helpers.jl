@@ -25,6 +25,14 @@ function init_git_repo!(dir::AbstractString)
     return nothing
 end
 
+"""Initialize git and commit so plain `check` can list files (#158)."""
+function prepare_plain_check_root!(dir::AbstractString)
+    dir = abspath(String(dir))
+    isdir(joinpath(dir, ".git")) || init_git_repo!(dir)
+    git_commit_all!(dir, "fixture")
+    return dir
+end
+
 function git_commit_all!(dir::AbstractString, msg::AbstractString)
     dir = abspath(String(dir))
     _git.run_git_cmd(dir, "add", "-A"; cwd = dir)

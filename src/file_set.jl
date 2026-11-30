@@ -49,6 +49,16 @@ function git_untracked_not_ignored_files(root::AbstractString)
     return _parse_git_ls_files_z(bytes)
 end
 
+function _tracked_set_or_empty(root::AbstractString)
+    try
+        return Set(git_tracked_files(root))
+    catch err
+        err isa InterruptException && rethrow()
+        err isa GitError && return Set{String}()
+        rethrow()
+    end
+end
+
 function _classify_lint_paths(
         root::AbstractString,
         paths::Vector{String},
@@ -92,7 +102,7 @@ function _git_diff_entries_plus_untracked(root::AbstractString, base::AbstractSt
         push!(in_diff, p)
     end
     entries = unique(entries)
-    return sort(collect(entries); by = x -> (x[2], String(x[1])))
+    return sort(collect(entries); by = x -> (x[2], x[1]))
 end
 
 """Would-be-committed paths for `--diff` (includes new untracked files as added)."""
