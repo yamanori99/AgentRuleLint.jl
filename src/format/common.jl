@@ -33,13 +33,15 @@ end
 
 function format_span_loc(d::Violation)
     sl = d.span
-    return "$(d.path):$(sl.start_line):$(sl.start_col)-$(sl.end_line):$(sl.end_col)"
+    path = escape_human_output_text(d.path)
+    return "$(path):$(sl.start_line):$(sl.start_col)-$(sl.end_line):$(sl.end_col)"
 end
 
 function format_human_loc(d::Violation)
-    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && return d.path
+    path = escape_human_output_text(d.path)
+    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && return path
     sl = d.span
-    return "$(d.path):$(sl.start_line):$(sl.start_col)"
+    return "$(path):$(sl.start_line):$(sl.start_col)"
 end
 
 function source_line_at(root::AbstractString, d::Violation)
@@ -173,7 +175,7 @@ function println_human_code_gutter(buf::IO, width::Int, root::AbstractString, d:
         cols === nothing && return nothing
         sc, ec = cols
         win = human_snippet_window(line, sc, ec, budget)
-        println(buf, string(HUMAN_CODE_PREFIX, win.excerpt))
+        println(buf, string(HUMAN_CODE_PREFIX, escape_human_output_text(win.excerpt)))
         !isempty(win.underline) && println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline))
         return nothing
     end
@@ -182,14 +184,14 @@ function println_human_code_gutter(buf::IO, width::Int, root::AbstractString, d:
     if !isempty(start_line)
         sc, ec = _human_cols_on_line(span, span.start_line, length(start_line))::Tuple{Int, Int}
         win = human_snippet_window(start_line, sc, ec, budget; multiline_continues = true)
-        println(buf, string(HUMAN_CODE_PREFIX, win.excerpt))
+        println(buf, string(HUMAN_CODE_PREFIX, escape_human_output_text(win.excerpt)))
         !isempty(win.underline) && println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline))
     end
     span.end_line > span.start_line && println(buf, HUMAN_MULTILINE_CONNECTOR)
     if !isempty(end_line) && span.end_line > span.start_line
         sc, ec = _human_cols_on_line(span, span.end_line, length(end_line))::Tuple{Int, Int}
         win = human_snippet_window(end_line, sc, ec, budget)
-        println(buf, string(HUMAN_CODE_PREFIX, win.excerpt))
+        println(buf, string(HUMAN_CODE_PREFIX, escape_human_output_text(win.excerpt)))
         !isempty(win.underline) && println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline))
     end
     return nothing

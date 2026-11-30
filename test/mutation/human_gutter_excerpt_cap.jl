@@ -68,7 +68,7 @@ run_source_mutation(;
 run_source_mutation(;
     name = "human inline excerpt budget uncapped",
     rel_path = "src/format/human.jl",
-    needle = "return loc_part * \" `\" * _truncate_chars(snip, budget, with_ellipsis = true) * \"`\"",
+    needle = "return _human_backtick_excerpt_line(loc_part, snip, width)",
     replacement = "return loc_part * \" `\" * snip * \"`\"",
     verify = root -> begin
         script = """
