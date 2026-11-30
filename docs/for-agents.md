@@ -13,7 +13,8 @@ agentrulelint check --diff origin/<base branch>
 
 Human output is the default (`--format human`). Programs and automation should use
 `--format json`. Use `--diff` for a pull request. Run `agentrulelint explain <rule-id>`
-to see what a rule checks and why.
+to see what a rule checks and why. Without a config file, the built-in rule set
+matches `agentrulelint init` (including `test-integrity`).
 
 ## Read the result
 

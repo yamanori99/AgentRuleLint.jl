@@ -184,6 +184,9 @@ RULE = "protected-paths"
         body = AgentRuleLint.render_init_config()
         @test occursin("presets = [\"agent-instructions\"]", body)
         @test occursin("agent instruction", body)
+        for id in AgentRuleLint.DEFAULT_ACTIVE_BUILTIN_RULE_IDS
+            @test occursin("[rules.$id]", body)
+        end
     end
 
     @testset "unknown preset name still rejected" begin

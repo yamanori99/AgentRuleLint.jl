@@ -11,6 +11,32 @@ dropped when the anchor line is off the changed-line set. Non-literal top-level 
 `@testset` driver entries are compared by normalized source text so their removal is reported
 in `--diff` mode.
 
+### Align built-in default rules with `agentrulelint init` ([#59](https://github.com/yamanori99/AgentRuleLint.jl/issues/59))
+
+**[CI-breaking]** With no `.AgentRuleLint.jl.toml`, `check` now enables `test-integrity`
+at the same level as an explicit `[rules.test-integrity]` table (vacuous assertions,
+`test/runtests.jl` include removals, and related findings). Projects that relied on
+missing config to skip test integrity must add `level = "allow"` or fix the tests.
+`agentrulelint init` now writes every built-in rule that is on by default, including
+`expect-audit`, `silent-catch`, `manifest-sync`, and `test-integrity`, at each rule's
+built-in default level (unchanged opt-in rules and `scope-paths` with `--allow-paths`).
+
+### **[CI-breaking]** test-integrity: assertion-count ratchet in diff mode ([#180](https://github.com/yamanori99/AgentRuleLint.jl/issues/180))
+
+`check --diff` compares `@test` and `@test_throws` counts across all test files
+reachable from `test/runtests.jl` via literal `include`s (driver reachability from
+#202 plus nested literal includes). Vacuous `@test` conditions are excluded
+(same rules as the forbid trivial-true row). When the head total is below base,
+one `deny` finding lists base and head totals and per-file drops; disposition is
+`needs-human-approval` (see `docs/review-findings.md`). Unreachable suite
+graphs fail closed via `analysis-incomplete`. No effect without `--diff`.
+
+### `check` boolean keywords ([#223](https://github.com/yamanori99/AgentRuleLint.jl/issues/223))
+
+Non-`Bool` `approval_by_review` and `worktree_config` values now exit **2** with
+`ConfigError` instead of crashing with an internal error. `true` / `false` behaviour
+is unchanged.
+
 ### JSON diagnostics require `disposition` ([#261](https://github.com/yamanori99/AgentRuleLint.jl/issues/261))
 
 **[CI-breaking]** Every `diagnostic` record in `check --format json` now includes
@@ -29,7 +55,6 @@ closed, exit 2, no directory walk). Local `check --diff` now includes untracked,
 files as added. Human and JSON output report tracked and untracked file counts on the
 provenance line and in the JSON `summary` record (`null` when path-scoped checks cannot classify
 tracked vs untracked).
-
 ### Drop `agent` output format ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 
 **[CI-breaking]** `--format agent` and `default_format = "agent"` are removed. They exit 2
