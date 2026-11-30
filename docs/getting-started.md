@@ -46,14 +46,13 @@ error. The default threshold is `warn`, so a warning also exits 1.
 
 ## Existing findings
 
-In a project that already has findings, record the current counts first:
+Plain `check` reports every finding, including those that were there before
+you started. In a project that already has findings, run the linter on pull
+requests with `check --diff`, which checks only the changed lines.
 
-```sh
-agentrulelint ratchet --write
-```
-
-This writes `.agentrulelint/ceilings.toml`. Counts may go down freely. A
-higher count is reported, because the ceilings file is protected.
+`agentrulelint ratchet --write` records the current counts in
+`.agentrulelint/ceilings.toml`. The ceilings do not accept findings. They make
+`check` report any change in a count, up or down, until the file is updated.
 
 Run `agentrulelint explain <rule-id>` to see what a rule checks and why.
 
