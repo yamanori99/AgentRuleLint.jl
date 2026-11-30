@@ -40,38 +40,51 @@ function parse_expect_body(body::AbstractString)
         return (; _MALFORMED_EXPECT..., message = "empty expect")
     m_ok = match(r"^(\S+)\s+reason=\"([^\"]+)\"$", rest)
     if m_ok !== nothing
-        reason = String(m_ok.captures[2])
-        isempty(strip(reason)) &&
-            return (;
-            _MALFORMED_EXPECT..., message = _malformed_expect_message(
-                "reason is empty; say why this finding is expected",
-            ),
-        )
-        return (
-            status = :ok,
-            rule_ref = String(m_ok.captures[1]),
-            reason = reason,
-            message = "",
-        )
+        rule_cap = m_ok.captures[1]
+        reason_cap = m_ok.captures[2]
+        if rule_cap !== nothing && reason_cap !== nothing
+            reason = String(reason_cap)
+            if isempty(strip(reason))
+                return (;
+                    _MALFORMED_EXPECT..., message = _malformed_expect_message(
+                        "reason is empty; say why this finding is expected",
+                    ),
+                )
+            end
+            return (
+                status = :ok,
+                rule_ref = String(rule_cap),
+                reason = reason,
+                message = "",
+            )
+        end
     end
     m_empty = match(r"^(\S+)\s+reason=\"(.*)\"\s*$", rest)
-    if m_empty !== nothing && isempty(strip(String(m_empty.captures[2])))
-        return (;
-            _MALFORMED_EXPECT..., message = _malformed_expect_message(
-                "reason is empty; say why this finding is expected",
-            ),
-        )
+    if m_empty !== nothing
+        empty_cap = m_empty.captures[2]
+        if empty_cap !== nothing && isempty(strip(String(empty_cap)))
+            return (;
+                _MALFORMED_EXPECT..., message = _malformed_expect_message(
+                    "reason is empty; say why this finding is expected",
+                ),
+            )
+        end
     end
     m_trail = match(r"^(\S+)\s+reason=\"([^\"]+)\"\s+(.+)$", rest)
     if m_trail !== nothing
-        tail = strip(String(m_trail.captures[3]))
-        return (;
-            _MALFORMED_EXPECT..., message = _malformed_expect_message(
-                "unexpected text after reason: $tail";
-                rule_ref = m_trail.captures[1],
-                reason = m_trail.captures[2],
-            ),
-        )
+        trail_rule = m_trail.captures[1]
+        trail_reason = m_trail.captures[2]
+        trail_tail = m_trail.captures[3]
+        if trail_rule !== nothing && trail_reason !== nothing && trail_tail !== nothing
+            tail = strip(String(trail_tail))
+            return (;
+                _MALFORMED_EXPECT..., message = _malformed_expect_message(
+                    "unexpected text after reason: $tail";
+                    rule_ref = trail_rule,
+                    reason = trail_reason,
+                ),
+            )
+        end
     end
     startswith(rest, "reason=") &&
         return (;
