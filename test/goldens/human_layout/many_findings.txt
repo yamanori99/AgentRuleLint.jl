@@ -603,6 +603,7 @@ Must fix:
         test/corpus/cap_94.jl:1:1
   test-integrity (1): hit 95
   fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+
 ... (5 finding locations omitted; display cap 200)
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
 Explain one finding: agentrulelint explain test-integrity
