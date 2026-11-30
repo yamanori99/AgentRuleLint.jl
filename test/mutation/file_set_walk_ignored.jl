@@ -5,7 +5,8 @@ run_source_mutation(;
     rel_path = "src/runner.jl",
     needle = "    return git_plain_lint_file_set(root, project_regexes)",
     replacement = raw"""    out = String[]
-    for (dir, _, files) in walkdir(root)
+    for (dir, dirs, files) in walkdir(root)
+        filter!(d -> d != ".git", dirs)
         for f in files
             rel = normalize_path(relpath(joinpath(dir, f), root))
             selected_for_lint(rel, project_regexes) || continue

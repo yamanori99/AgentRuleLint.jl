@@ -15,7 +15,7 @@ AgentRuleLint.git_run_scope() do
             d -> endswith(d.rule_id, "diff-literal") && d.path == "scratch.jl",
             res.violations,
         )
-        exit(ok ? 42 : 0)
+        exit(ok ? 0 : 42)
     finally
         rm(dir, recursive = true, force = true)
     end

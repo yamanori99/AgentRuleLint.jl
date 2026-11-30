@@ -13,7 +13,7 @@ AgentRuleLint.git_run_scope() do
         write(joinpath(dir, "ignored.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")
         res = AgentRuleLint.check(dir)
         ok = !any(d -> endswith(d.rule_id, "diff-literal") && d.path == "ignored.jl", res.violations)
-        exit(ok ? 42 : 0)
+        exit(ok ? 0 : 42)
     finally
         rm(dir, recursive = true, force = true)
     end

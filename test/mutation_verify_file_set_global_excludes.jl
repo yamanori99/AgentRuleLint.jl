@@ -18,7 +18,7 @@ AgentRuleLint.git_run_scope() do
             res = AgentRuleLint.check(dir)
             any(d -> endswith(d.rule_id, "diff-literal") && d.path == "bare.jl", res.violations)
         end
-        exit(ok ? 42 : 0)
+        exit(ok ? 0 : 42)
     finally
         rm(home, recursive = true, force = true)
         rm(dir, recursive = true, force = true)
