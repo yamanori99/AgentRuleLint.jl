@@ -1,6 +1,7 @@
 rule_id: expect-audit
 origin: [AgentRuleLint]
 level: forbid
+classification: exact
 
 intent:
 Keep suppression comments auditable and fail-closed.

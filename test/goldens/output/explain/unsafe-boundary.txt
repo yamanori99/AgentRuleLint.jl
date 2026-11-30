@@ -1,6 +1,7 @@
 rule_id: unsafe-boundary
 origin: [AgentRuleLint]
 level: warn
+classification: heuristic
 
 intent:
 Keep runtime evaluation and FFI inside reviewed boundaries in this package.
