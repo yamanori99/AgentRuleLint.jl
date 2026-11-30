@@ -19,14 +19,12 @@ const PAGES = [
     "Getting started" => "getting-started.md",
     "Guide" => [
         "levels-and-suppression.md",
-        "review-findings.md",
         "ci.md",
     ],
     "For coding agents" => "for-agents.md",
     "Reference" => [
         "rules.md",
         "cli.md",
-        "json-output.md",
         "schema-contract.md",
     ],
     "Development" => [

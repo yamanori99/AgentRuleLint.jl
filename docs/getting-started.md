@@ -2,7 +2,9 @@
 
 ## Requirements
 
-The linter runs on Julia 1.13 or later, on macOS or Linux. The project being
+The linter runs on Julia 1.13 or later, on macOS or Linux. On Windows it exits
+with status 2 ([#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99)).
+The project being
 checked may support older Julia versions. Files are parsed at the lowest
 version allowed by `[compat] julia` in its `Project.toml`.
 
@@ -33,7 +35,8 @@ agentrulelint check
 agentrulelint check --diff origin/main
 ```
 
-`check` lints the whole project. `check --diff` lints only the changes since
+`check` lints tracked files, including those that match `.gitignore`, and
+untracked files that are not ignored. `check --diff` lints only the changes since
 the given ref, and reads the rules from that ref, so a change cannot relax the
 rules that judge it.
 
@@ -51,6 +54,8 @@ agentrulelint ratchet --write
 
 This writes `.agentrulelint/ceilings.toml`. Counts may go down freely. A
 higher count is reported, because the ceilings file is protected.
+
+Run `agentrulelint explain <rule-id>` to see what a rule checks and why.
 
 ## Next
 
