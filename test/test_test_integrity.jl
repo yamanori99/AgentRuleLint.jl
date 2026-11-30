@@ -1539,8 +1539,8 @@
                 hits = ti_diff_hits(dir)
                 @test any(
                     d ->
-                        occursin("removed from test/runtests.jl", d.message) &&
-                            occursin("joinpath", d.message),
+                    occursin("removed from test/runtests.jl", d.message) &&
+                        occursin("joinpath", d.message),
                     hits,
                 )
             finally
@@ -1576,8 +1576,8 @@
                 hits = ti_diff_hits(dir)
                 @test any(
                     d ->
-                        occursin("removed from test/runtests.jl", d.message) &&
-                            occursin("@testset", d.message),
+                    occursin("removed from test/runtests.jl", d.message) &&
+                        occursin("@testset", d.message),
                     hits,
                 )
             finally

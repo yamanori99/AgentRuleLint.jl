@@ -21,9 +21,9 @@ AgentRuleLint.git_run_scope() do
         res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
         ok = any(
             d ->
-                d.rule_id == "test-integrity" &&
-                    occursin("removed from test/runtests.jl", d.message) &&
-                    occursin("joinpath", d.message),
+            d.rule_id == "test-integrity" &&
+                occursin("removed from test/runtests.jl", d.message) &&
+                occursin("joinpath", d.message),
             res.violations,
         )
         exit(ok ? 0 : 2)
