@@ -9,6 +9,9 @@ Fail closed when static analysis cannot finish (constant-fold budget).
 
 do_not:
 Make code harder to analyse in order to hide findings, or suppress this finding.
+
+title:
+static analysis could not finish
 detail:
 Fail closed when static analysis cannot finish: a constant-fold walk hits the shared step
 budget (`FOLD_MAX_STEPS`) before completing, or a source file cannot be parsed (for example a
@@ -29,6 +32,9 @@ Keep violation and expect ceilings monotonic (down only).
 
 do_not:
 Raise ceilings or leave stale slack after counts decrease.
+
+title:
+ceiling count increased above baseline
 expect_anchor:
 N/A.
 
@@ -43,6 +49,9 @@ Keep suppression comments auditable and fail-closed.
 
 do_not:
 Use inline or block comment expects to hide violations.
+
+title:
+invalid or misplaced expect comment
 syntax:
 Syntax: `# agentrulelint-expect: &lt;rule-id&gt; reason=&quot;...&quot;` (ASCII, standalone line only; non-empty reason).
 Markers are discovered from JuliaSyntax comment trivia (`Comment` tokens) in parsed `.jl` files.
@@ -70,6 +79,9 @@ Tracked Manifest.toml files must stay consistent with Project.toml (integrity).
 
 do_not:
 Edit [deps] or other resolve sections without updating the tracked manifest.
+
+title:
+manifest out of sync with Project.toml
 anchor_line:
 Project table key or manifest header field (e.g. [deps], project_hash).
 detail:
@@ -105,6 +117,9 @@ Flag definitions removed in a diff that reappear elsewhere with the same normali
 
 do_not:
 Move helper implementations to another file or rename them to hide deletions from review.
+
+title:
+definition moved elsewhere in the diff
 anchor_line:
 Under `--diff`, compares `function`, `const`, and `macro` definitions removed on the base
 side with definitions added on the head side. A hit means the alpha-renamed syntax tree
@@ -155,6 +170,9 @@ Protect designated policy, lockfiles, and workflow paths from silent edits.
 
 do_not:
 Edit protected files, weaken compat, or rename paths to evade review.
+
+title:
+protected file changed
 detail:
 Group: integrity. Level: forbid (no inline expects).
 
@@ -202,6 +220,9 @@ Reject diff changes outside a trusted path allowlist.
 
 do_not:
 Edit files outside --allow-paths scope passed from CI or a human wrapper.
+
+title:
+change outside allowed paths
 detail:
 Group: integrity. Level: forbid (no inline expects).
 
@@ -233,6 +254,9 @@ Reject hazardous process patterns in statically known shell/Cmd literals (pkill,
 
 do_not:
 Assemble or disguise command names so the check cannot see them.
+
+title:
+hazardous shell or process pattern
 anchor_line:
 `run(`, `open(`, `read(`, `pipeline(`, backtick Cmd, or `Cmd(`.
 config:
@@ -310,6 +334,9 @@ Keep tests from being hollowed out or silently disabled.
 
 do_not:
 Replace assertions with trivially true forms, broaden throws, skip without reason, or drop covered tests.
+
+title:
+vacuous or weakened test assertion
 detail:
 Built-in levels are per detection row (see docs/test-integrity-classification.md).
 Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at
@@ -332,6 +359,9 @@ Require machine-checkable reasons on skipped or broken tests (opt-in).
 
 do_not:
 Use vague skip literals, omit issue references, or rely on context= instead of an issue comment.
+
+title:
+skip or broken test without a machine-checkable reason
 detail:
 When `[rules.&quot;test-integrity-skip-reason&quot;]` is not `allow`, requires machine-checkable
 reasons on skipped or broken tests: a non-empty literal string for `@test_skip`, and an issue
@@ -352,6 +382,9 @@ Keep runtime evaluation, metaprogramming escapes, and FFI calls inside reviewed 
 
 do_not:
 Disguise runtime evaluation, FFI, or unsafe calls, or widen allow_modules / allow_globs to avoid review.
+
+title:
+runtime eval, unsafe_* call, or boundary-escape macro
 anchor_line:
 the `@eval`, `ccall`, `@ccall`, qualified `Base.Meta.parse` / `Core.Meta.parse`,
 `invokelatest`, `unsafe_*` call, value alias (`const E = Core.eval`), value argument
@@ -381,6 +414,9 @@ Flag @inbounds, @generated, and @assume_effects, which can cause undefined behav
 
 do_not:
 Add these annotations without a demonstrated need.
+
+title:
+@inbounds, @generated, or @assume_effects
 anchor_line:
 `@inbounds`, `@generated`, or `@assume_effects` (including qualified `Base.@assume_effects`).
 Wrong `@inbounds` is undefined behavior; on many hot paths bounds checks are nearly free.
@@ -392,4 +428,4 @@ expect_anchor:
 N/A.
 
 example:
-N/A.</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../for-agents/">« For coding agents</a><a class="docs-footer-nextpage" href="../cli/">Command line »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 30 November 2026 12:38">Monday 30 November 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+N/A.</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../for-agents/">« For coding agents</a><a class="docs-footer-nextpage" href="../cli/">Command line »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 30 November 2026 13:45">Monday 30 November 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
