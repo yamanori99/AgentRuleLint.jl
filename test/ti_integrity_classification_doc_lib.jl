@@ -141,6 +141,17 @@ function _ti_class_collect_rule_diag_templates(src_path::AbstractString)
                         push!(msgs, tpl)
                     end
                 end
+            elseif callee == "_push_test_integrity_file!"
+                args = _ti_class_call_positional_args(node, pos)
+                if length(args) >= 5
+                    msg_node, msg_pos = args[5]
+                    if string(_TI_CLASS_ARL.syntax_kind(msg_node)) != "::"
+                        tpl = _ti_class_msg_template_from_arg(msg_node, src, msg_pos)
+                        tpl === nothing &&
+                            error("expected string literal message in $callee at byte $pos")
+                        push!(msgs, tpl)
+                    end
+                end
             elseif callee == "_tir_push!"
                 args = _ti_class_call_positional_args(node, pos)
                 if length(args) >= 7
