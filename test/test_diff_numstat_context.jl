@@ -1,6 +1,6 @@
-@testset "diff numstat -U0 context alignment" begin
-    const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
+const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
 
+@testset "diff numstat -U0 context alignment" begin
     function materialize_numstat_context_repo!(dir::AbstractString)
         dir = abspath(String(dir))
         init_git_repo!(dir)
