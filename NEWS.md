@@ -2,6 +2,8 @@
 
 CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://github.com/yamanori99/AgentRuleLint.jl/issues/65).
 
+## Unreleased (0.1.0-DEV)
+
 ## 0.1.0-rc1
 
 First release candidate for 0.1.0.
@@ -17,7 +19,7 @@ exit **2** instead of partial runs or internal errors.
 Rules use `forbid` / `deny` / `warn` / `allow` levels. Findings carry `must-fix`,
 `needs-human-approval`, or `information` dispositions; JSON diagnostics always include
 `disposition`. CLI-only `--approval-by-review` separates protected-path findings from
-exit. See `docs/levels-and-suppression.md` and `docs/review-findings.md`.
+exit. See `docs/levels-and-suppression.md`.
 
 ### RuleClassification ([#280](https://github.com/yamanori99/AgentRuleLint.jl/pull/280))
 
@@ -43,19 +45,6 @@ job (fail closed when protected-paths findings are not deferred).
 
 User guide and rule reference built with Documenter.jl (`docs/`).
 
-### Known limitations
-
-- **Config spec may change in 0.1.0 ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283)).** Rule behavior and
-  enablement will be split; preset contents will be frozen; default levels when `level`
-  is omitted will change; presentation keys (`default_format`, `max_hits_per_rule`) will
-  be removed. rc1 configs may need rewrites before 0.1.0.
-- **`check --diff` ceiling-ratchet miscounts ([#290](https://github.com/yamanori99/AgentRuleLint.jl/issues/290)).** Count and
-  direction can be wrong in diff mode. Repositories with existing findings should run
-  plain `check` first. Ceilings record counts; they do not waive findings.
-- **Windows unsupported ([#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99)).** Repository inspection commands
-  exit **2** on Windows; full support is not in this release.
-
-## Unreleased (0.1.0-DEV)
 
 ### test-integrity: `--diff` runtests removal fail-open gaps ([#271](https://github.com/yamanori99/AgentRuleLint.jl/issues/271), [#272](https://github.com/yamanori99/AgentRuleLint.jl/issues/272))
 
@@ -512,3 +501,16 @@ field stays on one line and long text is truncated at a fixed cap. Piped or
 redirected `human` output likewise does not wrap (`COLUMNS` is ignored). Interactive
 TTY `human` still wraps at the terminal width (capped at 80). Exit codes and
 violation counts are unchanged.
+
+
+### Known limitations
+
+- **Config spec may change in 0.1.0 ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283)).** Rule behavior and
+  enablement will be split; preset contents will be frozen; default levels when `level`
+  is omitted will change; presentation keys (`default_format`, `max_hits_per_rule`) will
+  be removed. rc1 configs may need rewrites before 0.1.0.
+- **`check --diff` ceiling-ratchet miscounts ([#290](https://github.com/yamanori99/AgentRuleLint.jl/issues/290)).** Count and
+  direction can be wrong in diff mode. Repositories with existing findings should start with `check --diff`. Ceilings record counts; they do not waive findings.
+- **Windows unsupported ([#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99)).** Repository inspection commands
+  exit **2** on Windows; full support is not in this release.
+
