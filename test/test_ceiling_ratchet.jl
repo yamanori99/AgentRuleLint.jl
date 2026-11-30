@@ -35,6 +35,7 @@
                 "hit.jl" = 0
                 """,
             )
+            prepare_plain_check_root!(dir)
             res = AgentRuleLint.check(dir)
             ratchet_hits = filter(
                 d -> d.rule_id == "ceiling-ratchet" && d.path == "hit.jl",
@@ -62,6 +63,7 @@
                 "hit.jl" = 1
                 """,
             )
+            prepare_plain_check_root!(dir)
             res = AgentRuleLint.check(dir)
             ratchet_hits = filter(
                 d -> d.rule_id == "ceiling-ratchet" && d.path == "hit.jl",
@@ -92,6 +94,7 @@
                 "hit.jl" = 0
                 """,
             )
+            prepare_plain_check_root!(dir)
             res = AgentRuleLint.check(dir)
             hits = filter(
                 d -> d.rule_id == "ceiling-ratchet" && occursin("expect count increased", d.message),
@@ -292,6 +295,7 @@
             write(joinpath(dir, "a.jl"), "1\n")
             write_ceilings!(dir, "bad_top = 1\n")
             err = try
+                prepare_plain_check_root!(dir)
                 AgentRuleLint.check(dir)
                 nothing
             catch e
@@ -308,6 +312,7 @@
                 """,
             )
             err2 = try
+                prepare_plain_check_root!(dir)
                 AgentRuleLint.check(dir)
                 nothing
             catch e
@@ -324,6 +329,7 @@
                 """,
             )
             err3 = try
+                prepare_plain_check_root!(dir)
                 AgentRuleLint.check(dir)
                 nothing
             catch e

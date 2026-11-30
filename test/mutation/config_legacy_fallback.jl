@@ -19,9 +19,28 @@ run_source_mutation(;
         legacy = repr(AgentRuleLint.LEGACY_CONFIG_FILENAME)
         script = """
         using AgentRuleLint
+        function _mutation_git_init!(dir)
+            AgentRuleLint.run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
+            AgentRuleLint.run_git_cmd(dir, "config", "user.email", "mutation@test"; cwd = dir)
+            AgentRuleLint.run_git_cmd(dir, "config", "user.name", "mutation"; cwd = dir)
+            AgentRuleLint.run_git_cmd(dir, "add", "-A"; cwd = dir)
+            AgentRuleLint.run_git_cmd(
+                dir,
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-q",
+                "-m",
+                "init",
+                "--allow-empty";
+                cwd = dir,
+            )
+            return nothing
+        end
         tmp = mktempdir()
         try
             write(joinpath(tmp, $legacy), "agentrulelint_version = \\\"0.1\\\"\\n")
+            _mutation_git_init!(tmp)
             try
                 AgentRuleLint.check(tmp)
                 exit($_DETECT)

@@ -43,6 +43,7 @@
             do_not = \"\"
             """
             write(joinpath(root, ".AgentRuleLint.jl.toml"), cfg)
+            prepare_plain_check_root!(root)
             res = AgentRuleLint.check(root)
             hits = filter(d -> d.rule_id == "project/glob-star" && !d.suppressed, res.violations)
             paths = unique(d.path for d in hits)

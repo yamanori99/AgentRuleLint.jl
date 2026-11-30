@@ -16,6 +16,20 @@ function discover_files(
         diff_base = nothing,
         project_regexes = Regex[],
     )
+    return discover_lint_file_set(
+        root;
+        paths = paths,
+        diff_base = diff_base,
+        project_regexes = project_regexes,
+    ).paths
+end
+
+function discover_lint_file_set(
+        root::AbstractString;
+        paths = String[],
+        diff_base = nothing,
+        project_regexes = Regex[],
+    )
     root = abspath(String(root))
     if !isempty(paths)
         out = String[]
@@ -36,31 +50,16 @@ function discover_files(
                 end
             end
         end
-        return sort(unique(out))
-    end
-    if diff_base !== nothing
-        entries = git_diff_name_status(root, diff_base)
-        out = String[]
-        for (st, p) in entries
-            st == 'D' && continue
-            selected_for_lint(p, project_regexes) || continue
-            push!(out, p)
+        rels = sort(unique(out))
+        tracked_set, counts_known = _tracked_set_for_classify(root)
+        if !counts_known
+            return LintFileSet(rels, nothing, nothing, 0)
         end
-        return sort(unique(out))
+        _, n_tracked, n_untracked = _classify_lint_paths(root, rels, tracked_set, project_regexes)
+        return LintFileSet(rels, n_tracked, n_untracked, 0)
     end
-    out = String[]
-    for (dir, _, files) in walkdir(root)
-        for f in files
-            rel = normalize_path(relpath(joinpath(dir, f), root))
-            selected_for_lint(rel, project_regexes) || continue
-            push!(out, rel)
-        end
-    end
-    out = sort(unique(out))
-    if isempty(paths) && diff_base === nothing
-        filter!(p -> !startswith(p, "test/fixtures/"), out)
-    end
-    return out
+    diff_base !== nothing && return git_diff_lint_file_set(root, diff_base, project_regexes)
+    return git_plain_lint_file_set(root, project_regexes)
 end
 
 # All scanned targets must be valid UTF-8 (`isvalid(String, bytes)`); invalid bytes
@@ -127,7 +126,8 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         validate_allow_paths_kw(get(kwargs, :allow_paths, nothing), diff_base)
     diff_scope = diff_base === nothing ? nothing : build_diff_scope(root, diff_base)
     project_regexes = project_rule_path_regexes(policy)
-    rel_files = discover_files(root; paths = paths_kw, diff_base = diff_base, project_regexes = project_regexes)
+    lint_set = discover_lint_file_set(root; paths = paths_kw, diff_base = diff_base, project_regexes = project_regexes)
+    rel_files = lint_set.paths
     validate_user_lint_paths!(root, user_paths_given, rel_files)
 
     contexts = FileContext[build_file_context(root, rel, parse_syntax) for rel in rel_files]
@@ -319,6 +319,9 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         syntax_version = format_syntax_version(parse_syntax),
         syntax_version_source = syntax_source,
         approval_by_review = approval_by_review,
+        files_tracked_checked = lint_set.tracked_count,
+        files_untracked_checked = lint_set.untracked_count,
+        files_skipped_not_in_worktree = lint_set.skipped_not_in_worktree,
     )
     return result, contexts
 end
