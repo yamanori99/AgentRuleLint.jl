@@ -101,15 +101,7 @@ function _fold_atom(
 end
 
 function _call_callee_name(node::GreenNode, src::AbstractString, pos::Int)
-    ch = children(node)
-    ch === nothing && return ""
-    kids, _ = _child_positions(node, pos)
-    for (c, cp) in kids
-        syntax_is_trivia(c) && continue
-        is_leaf(c) || return ""
-        return _identifier_name(c, src, cp)
-    end
-    return ""
+    return syntax_call_callee_name(node, src, pos)
 end
 
 function _fold_children_strings(

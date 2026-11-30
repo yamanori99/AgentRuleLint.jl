@@ -1,4 +1,4 @@
-AGENTRULELINT FAIL v<VERSION> base=.AgentRuleLint.jl.toml pos=utf8-codepoint-1based git=<GIT>@<GIT_VERSION> violations=118 rules=6
+AGENTRULELINT FAIL v<VERSION> base=.AgentRuleLint.jl.toml pos=utf8-codepoint-1based git=<GIT>@<GIT_VERSION> violations=139 rules=6
 
 RULE [AgentRuleLint] analysis-incomplete level=forbid count=2 ceiling=-
 intent: Fail closed when static analysis cannot finish (constant-fold budget).
@@ -76,9 +76,11 @@ HIT test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1-3:7 | try
 HIT test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1-3:7 | try
 ... (+20 omitted)
 
-RULE [AgentRuleLint] test-integrity level=forbid count=15 ceiling=-
+RULE [AgentRuleLint] test-integrity level=forbid count=17 ceiling=-
 intent: Block hollow or weakened tests that always pass or shrink CI coverage.
 do_not: Trivially true @test expressions, broad @test_throws Exception/ErrorException, extra @test_skip/@test_broken in a diff, removed test includes or testsets, early exit() in the suite driver, or looser isapprox/≈ tolerances vs base.
+HIT test/corpus/name_resolution_test_macros.jl:1:1-1:10 | @test true
+HIT test/corpus/name_resolution_test_macros.jl:2:1-2:15 | @var"test" true
 HIT test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12-8:28 | @test err isa Any
 HIT test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12-8:28 | @test err === err
 HIT test/corpus/test_integrity_const_fold.jl:2:1-2:15 | @test ALWAYS_OK
@@ -95,28 +97,28 @@ HIT test/corpus/test_integrity_vacuous_exact.jl:13:1-13:14 | @test T <: Any
 HIT test/corpus/test_integrity_vacuous_exact.jl:17:1-17:13 | @test x === x
 HIT test/corpus/test_integrity_vacuous_exact.jl:18:1-18:16 | @test !(x !== x)
 
-RULE [AgentRuleLint] unsafe-boundary level=warn count=21 ceiling=-
+RULE [AgentRuleLint] unsafe-boundary level=warn count=40 ceiling=-
 intent: Keep runtime evaluation and FFI inside reviewed boundaries in this package.
 do_not: Add allow_globs or allow_modules rather than hiding eval, ccall, or unsafe_* calls.
+HIT test/corpus/name_resolution_calls.jl:2:13-2:19 | eval(x)
+HIT test/corpus/name_resolution_calls.jl:3:13-3:24 | var"eval"(x)
+HIT test/corpus/name_resolution_calls.jl:4:13-4:30 | Core.eval(Main, x)
+HIT test/corpus/name_resolution_calls.jl:5:13-5:35 | Core.var"eval"(Main, x)
+HIT test/corpus/name_resolution_calls.jl:6:13-6:31 | Core.:eval(Main, x)
+HIT test/corpus/name_resolution_calls.jl:7:12-7:43 | Base.:(invokelatest)(println, 1)
+HIT test/corpus/name_resolution_calls.jl:8:13-8:26 | unsafe_load(p)
+HIT test/corpus/name_resolution_calls.jl:9:13-9:31 | var"unsafe_load"(p)
+HIT test/corpus/name_resolution_macros.jl:2:12-2:42 | @assume_effects :foldable 1 + 1
+HIT test/corpus/name_resolution_macros.jl:3:12-3:47 | Base.@assume_effects :foldable 1 + 1
+HIT test/corpus/name_resolution_macros.jl:4:16-4:29 | @inbounds A[i]
+HIT test/corpus/name_resolution_macros.jl:5:16-5:34 | Base.@inbounds A[i]
+HIT test/corpus/name_resolution_macros.jl:6:13-6:20 | @eval $x
+HIT test/corpus/name_resolution_macros.jl:7:13-7:25 | Base.@eval $x
+HIT test/corpus/name_resolution_macros.jl:8:13-8:25 | @var"eval" $x
+HIT test/corpus/name_resolution_macros.jl:9:16-9:34 | @var"inbounds" A[i]
+HIT test/corpus/name_resolution_macros.jl:10:5-10:27 | @generated f9(x) = :(x)
+HIT test/corpus/name_resolution_macros.jl:11:5-11:33 | @var"generated" g10(x) = :(x)
 HIT test/corpus/silent_catch_capture_assert_in_eval.jl:8:5-8:38 | @eval @test err isa ErrorException
 HIT test/corpus/unsafe_allow_module.jl:3:5-3:28 | ccall(:getpid, Cint, ())
-HIT test/corpus/unsafe_assume_effects_macro.jl:2:5-2:35 | @assume_effects :foldable foo()
-HIT test/corpus/unsafe_ccall.jl:2:5-2:35 | ccall(:exit, Cvoid, (Cint,), 0)
-HIT test/corpus/unsafe_default_kwarg.jl:2:20-2:33 | unsafe_load(p)
-HIT test/corpus/unsafe_eval_runtime.jl:2:12-2:18 | eval(x)
-HIT test/corpus/unsafe_evasion_const_eval.jl:1:11-1:19 | Core.eval
-HIT test/corpus/unsafe_evasion_const_eval.jl:4:12-4:15 | E(x)
-HIT test/corpus/unsafe_evasion_const_eval.jl:8:12-8:26 | @eval $(esc(x))
-HIT test/corpus/unsafe_inbounds.jl:2:5-2:25 | @inbounds return A[i]
-HIT test/corpus/unsafe_indirect_eval.jl:2:9-2:29 | getfield(Base, :eval)
-HIT test/corpus/unsafe_intrinsic_call.jl:2:12-2:25 | unsafe_load(p)
-HIT test/corpus/unsafe_meta_parse.jl:2:12-2:24 | Meta.parse(s)
-HIT test/corpus/unsafe_qualified_names.jl:2:5-2:36 | Base.invokelatest(println, "hi")
-HIT test/corpus/unsafe_qualified_names.jl:3:5-3:26 | Base.Meta.parse("1+1")
-HIT test/corpus/unsafe_qualified_names.jl:4:5-4:24 | Core.Meta.parse("x")
-HIT test/corpus/unsafe_qualified_names.jl:5:12-5:35 | Base.unsafe_load(C_NULL)
-HIT test/corpus/unsafe_value_alias.jl:1:11-1:19 | Core.eval
-HIT test/corpus/unsafe_value_alias.jl:4:12-4:15 | E(x)
-HIT test/corpus/unsafe_value_alias.jl:8:9-8:20 | invokelatest
-... (+1 omitted)
+... (+20 omitted)
 

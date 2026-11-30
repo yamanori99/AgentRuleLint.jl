@@ -14,8 +14,12 @@ the `@eval`, `ccall`, `@ccall`, qualified `Base.Meta.parse` / `Core.Meta.parse`,
 intent_detail:
 keep runtime `eval`, parsing, FFI, and unsafe intrinsics inside configured
 `allow_modules` or `allow_globs`. Top-level `@eval` of static literal / quote sequences only
-is excluded (no runtime interpolation or bare identifiers). Remaining gaps: `Expr` escapes
-and renames that do not match the tracked value-alias pattern.
+is excluded (no runtime interpolation or bare identifiers). Qualified `Base.@eval`,
+`var"…"` callees, `Core.:eval`, and `@var"…"` macro spellings are resolved from the syntax tree.
+Remaining gaps: items 5–7 in [#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125)
+(string-literal escapes, additional shell-safety spellings, folded interpolation in
+`forbid_literals`), plus `Expr` escapes and renames that do not match the tracked value-alias
+pattern.
 config:
 [rules.unsafe-boundary] with optional `allow_modules`, `allow_globs`.
 expect_anchor:

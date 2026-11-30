@@ -40,12 +40,14 @@ Must fix:
         test/corpus/silent_catch_log_only.jl:2:1
         test/corpus/silent_catch_nested.jl:2:1
         test/corpus/silent_catch_or_true_evasion.jl:2:1
-  test-integrity (15): @test condition is trivially true after constant folding
+  test-integrity (17): @test condition is trivially true after constant folding
   fix: Restore an assertion that exercises the code under test; fix the
        implementation, not the test.
+        test/corpus/name_resolution_test_macros.jl:1:1 `@test true`
+        test/corpus/name_resolution_test_macros.jl:2:1 `@var"test" true`
         test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12 `@test …
-        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12 `@test …
-        test/corpus/test_integrity_const_fold.jl:2:1 `@test ALWAYS_OK`
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12
+        test/corpus/test_integrity_const_fold.jl:2:1
         test/corpus/test_integrity_trivial_true.jl:1:1
         test/corpus/test_integrity_trivial_true.jl:2:1
         test/corpus/test_integrity_vacuous_exact.jl:3:1
@@ -65,6 +67,18 @@ Must fix:
         test/corpus/expect_anchor_mismatch.jl:1:1 `# agentrulelint-expect: sile…
         test/corpus/expect_anchor_mismatch_suppress.jl:1:1 `# agentrulelint-exp…
         test/corpus/expect_mixed_group_anchor.jl:2:1
+  unsafe-boundary (4): unsafe boundary escape (@eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_macros.jl:6:13 `@eval $x`
+        test/corpus/name_resolution_macros.jl:8:13 `@var"eval" $x`
+        test/corpus/silent_catch_capture_assert_in_eval.jl:8:5 `@eval @test err…
+        test/corpus/unsafe_evasion_const_eval.jl:8:12
+  unsafe-boundary (4): unsafe_* call (unsafe_load)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_calls.jl:8:13 `unsafe_load(p)`
+        test/corpus/name_resolution_calls.jl:9:13 `var"unsafe_load"(p)`
+        test/corpus/unsafe_default_kwarg.jl:2:20 `unsafe_load(p)`
+        test/corpus/unsafe_intrinsic_call.jl:2:12
   expect-audit (3): unused expect
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
@@ -93,6 +107,16 @@ Must fix:
         test/corpus/unsafe_meta_parse.jl:2:12 `Meta.parse(s)`
         test/corpus/unsafe_qualified_names.jl:3:5 `Base.Meta.parse("1+1")`
         test/corpus/unsafe_qualified_names.jl:4:5 `Core.Meta.parse("x")`
+  unsafe-boundary (3): runtime eval (Core.eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_calls.jl:4:13 `Core.eval(Main, x)`
+        test/corpus/name_resolution_calls.jl:5:13 `Core.var"eval"(Main, x)`
+        test/corpus/name_resolution_calls.jl:6:13 `Core.:eval(Main, x)`
+  unsafe-boundary (3): runtime eval (eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_calls.jl:2:13 `eval(x)`
+        test/corpus/name_resolution_calls.jl:3:13 `var"eval"(x)`
+        test/corpus/unsafe_eval_runtime.jl:2:12 `eval(x)`
   expect-audit (2): blank line breaking expect attachment (unused)
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
@@ -140,14 +164,10 @@ Must fix:
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_allow_module.jl:3:5 `ccall(:getpid, Cint, ())`
         test/corpus/unsafe_ccall.jl:2:5 `ccall(:exit, Cvoid, (Cint,), 0)`
-  unsafe-boundary (2): unsafe boundary escape (@eval)
+  unsafe-boundary (2): invokelatest boundary escape
   fix: Replace with a safe equivalent.
-        test/corpus/silent_catch_capture_assert_in_eval.jl:8:5 `@eval @test err…
-        test/corpus/unsafe_evasion_const_eval.jl:8:12 `@eval $(esc(x))`
-  unsafe-boundary (2): unsafe_* call (unsafe_load)
-  fix: Replace with a safe equivalent.
-        test/corpus/unsafe_default_kwarg.jl:2:20 `unsafe_load(p)`
-        test/corpus/unsafe_intrinsic_call.jl:2:12 `unsafe_load(p)`
+        test/corpus/name_resolution_calls.jl:7:12 `Base.:(invokelatest)(println…
+        test/corpus/unsafe_qualified_names.jl:2:5 `Base.invokelatest(println, "…
   analysis-incomplete (1): analysis incomplete: constant-fold budget exceeded i…
   fix: Split the expression or file so analysis can finish.
         test/corpus/test_integrity_fold_budget.jl:2:1 `@test true == true == tr…
@@ -183,16 +203,13 @@ Must fix:
   unsafe-boundary (1): indirect eval via getfield
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_indirect_eval.jl:2:9 `getfield(Base, :eval)`
-  unsafe-boundary (1): invokelatest boundary escape
+  unsafe-boundary (1): unsafe boundary escape (Base.@eval)
   fix: Replace with a safe equivalent.
-        test/corpus/unsafe_qualified_names.jl:2:5 `Base.invokelatest(println, "…
-  unsafe-boundary (1): runtime eval (eval)
-  fix: Replace with a safe equivalent.
-        test/corpus/unsafe_eval_runtime.jl:2:12 `eval(x)`
+        test/corpus/name_resolution_macros.jl:7:13 `Base.@eval $x`
   unsafe-boundary (1): unsafe_* call (Base.unsafe_load)
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_qualified_names.jl:5:12 `Base.unsafe_load(C_NULL)`
 
 AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>)
 Explain one finding: agentrulelint explain silent-catch
-FAILED (exit 1): fix 108 (analysis-incomplete 2, expect-audit 20, shell-safety/process-pattern 12, silent-catch 40, test-integrity 15, unsafe-boundary 19).
+FAILED (exit 1): fix 121 (analysis-incomplete 2, expect-audit 20, shell-safety/process-pattern 12, silent-catch 40, test-integrity 17, unsafe-boundary 30).
