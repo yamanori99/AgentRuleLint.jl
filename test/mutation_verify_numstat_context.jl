@@ -1,4 +1,4 @@
-using Test, AgentRuleLint
+using AgentRuleLint
 
 const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
 
@@ -34,18 +34,22 @@ function _materialize_fixture_repo(dir::AbstractString)
     return dir
 end
 
-dir = mktempdir()
-try
-    _materialize_fixture_repo(dir)
+function _numstat_context_mismatch_detected()::Bool
+    dir = mktempdir()
     try
+        _materialize_fixture_repo(dir)
         AgentRuleLint.git_diff_changed_lines(dir, "HEAD^1", "expect.jl")
-        exit(0)
+        return false
     catch err
-        err isa AgentRuleLint.GitError || rethrow(err)
-        occursin("disagree with numstat", err.msg) || rethrow(err)
-        occursin("path=expect.jl", err.msg) || rethrow(err)
-        exit(42)
+        err isa InterruptException && rethrow()
+        if err isa AgentRuleLint.GitError
+            return occursin("disagree with numstat", err.msg) &&
+                occursin("path=expect.jl", err.msg)
+        end
+        rethrow()
+    finally
+        rm(dir, recursive = true, force = true)
     end
-finally
-    rm(dir, recursive = true, force = true)
 end
+
+exit(_numstat_context_mismatch_detected() ? 42 : 0)
