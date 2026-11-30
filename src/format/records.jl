@@ -54,9 +54,9 @@ end
 struct SummaryRecord
     complete::Bool
     exit_code::Int
+    files_skipped_not_in_worktree::Int
     files_tracked::Union{Nothing, Int}
     files_untracked::Union{Nothing, Int}
-    files_skipped_not_in_worktree::Int
     rules::Int
     suppressed::Int
     threshold::Level.T
@@ -75,9 +75,9 @@ function SummaryRecord(result::CheckResult)
     return SummaryRecord(
         result.complete,
         result.exit_code,
+        result.files_skipped_not_in_worktree,
         result.files_tracked_checked,
         result.files_untracked_checked,
-        result.files_skipped_not_in_worktree,
         n_rules,
         result.suppressed_count,
         result.exit_severity,
