@@ -147,7 +147,7 @@ end
         out = AgentRuleLint.format_human(res; root = ROOT, io = io)
         _assert_layout_golden("mixed_dispositions.txt", out)
         @test occursin("Must fix:", out)
-        @test occursin("Needs owner approval:", out)
+        @test occursin("Needs approval:", out)
         @test occursin("Do not edit protected files", out)
         tail = join(split(strip(out), '\n')[max(1, end - 2):end], '\n')
         @test occursin("FAILED (exit", tail)

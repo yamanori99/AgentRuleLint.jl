@@ -61,7 +61,7 @@
                     root = dir,
                     io = IOContext(IOBuffer(), :color => false),
                 )
-                @test occursin("Needs owner approval", text)
+                @test occursin("Needs approval", text)
                 hits = protected_hits(r)
                 @test all(
                     d -> d.disposition == AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL,

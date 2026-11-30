@@ -127,7 +127,7 @@ end
         )
         res = _escape_check_result(vs)
         out = AgentRuleLint.format_human(res; root = ROOT, io = io)
-        @test occursin("Needs owner approval:", out)
+        @test occursin("Needs approval:", out)
         @test occursin("owned/secret.txt", out)
         @test occursin("-old", out)
         @test occursin("+new", out)

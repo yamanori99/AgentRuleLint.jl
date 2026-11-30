@@ -1,4 +1,4 @@
-Needs owner approval:
+Needs approval:
   (ask the owner; do not edit these files to clear the finding)
 
   protected-paths (1): protected file changed

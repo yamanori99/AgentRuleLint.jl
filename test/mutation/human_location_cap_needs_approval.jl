@@ -47,7 +47,7 @@ run_source_mutation(;
         res = AgentRuleLint.CheckResult(vs, true, 1, AgentRuleLint.ConfigSource(),
             AgentRuleLint.OutputFormat.HUMAN, 20, 0, length(vs))
         out = AgentRuleLint.format_human(res; root = pwd(), io = IOContext(IOBuffer(), :color => false))
-        occursin("Needs owner approval:", out) && occursin("secret.txt", out) ? exit(0) : exit($_DETECT)
+        occursin("Needs approval:", out) && occursin("secret.txt", out) ? exit(0) : exit($_DETECT)
         """
         return mutation_verify_script(root, script; dir = root)
     end,

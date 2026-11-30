@@ -72,7 +72,7 @@ end
 
 function human_disposition_title(disp::FindingDisposition.T)
     disp == FindingDisposition.MUST_FIX && return "Must fix:"
-    disp == FindingDisposition.NEEDS_HUMAN_APPROVAL && return "Needs owner approval:"
+    disp == FindingDisposition.NEEDS_HUMAN_APPROVAL && return "Needs approval:"
     disp == FindingDisposition.INFORMATION && return "Information:"
     throw(InternalError("internal: unknown disposition $disp"))
 end
