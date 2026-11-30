@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Rules · AgentRuleLint.jl</title><meta name="title" content="Rules · AgentRuleLint.jl"/><meta property="og:title" content="Rules · AgentRuleLint.jl"/><meta property="twitter:title" content="Rules · AgentRuleLint.jl"/><meta name="description" content="Documentation for AgentRuleLint.jl."/><meta property="og:description" content="Documentation for AgentRuleLint.jl."/><meta property="twitter:description" content="Documentation for AgentRuleLint.jl."/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">AgentRuleLint.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><a class="tocitem" href="../getting-started/">Getting started</a></li><li><span class="tocitem">Guide</span><ul><li><a class="tocitem" href="../levels-and-suppression/">Rule levels and suppression</a></li><li><a class="tocitem" href="../ci/">CI with GitHub Actions</a></li></ul></li><li><a class="tocitem" href="../for-agents/">For coding agents</a></li><li><span class="tocitem">Reference</span><ul><li class="is-active"><a class="tocitem" href>Rules</a><ul class="internal"><li><a class="tocitem" href="#analysis-incomplete"><span><code>analysis-incomplete</code></span></a></li><li><a class="tocitem" href="#ceiling-ratchet"><span><code>ceiling-ratchet</code></span></a></li><li><a class="tocitem" href="#expect-audit"><span><code>expect-audit</code></span></a></li><li><a class="tocitem" href="#manifest-sync"><span><code>manifest-sync</code></span></a></li><li><a class="tocitem" href="#moved-definition"><span><code>moved-definition</code></span></a></li><li><a class="tocitem" href="#protected-paths"><span><code>protected-paths</code></span></a></li><li><a class="tocitem" href="#scope-paths"><span><code>scope-paths</code></span></a></li><li><a class="tocitem" href="#shell-safety/process-pattern"><span><code>shell-safety/process-pattern</code></span></a></li><li><a class="tocitem" href="#silent-catch"><span><code>silent-catch</code></span></a></li><li><a class="tocitem" href="#test-integrity"><span><code>test-integrity</code></span></a></li><li><a class="tocitem" href="#test-integrity-skip-reason"><span><code>test-integrity-skip-reason</code></span></a></li><li><a class="tocitem" href="#unsafe-boundary"><span><code>unsafe-boundary</code></span></a></li><li><a class="tocitem" href="#unsafe-boundary/strict"><span><code>unsafe-boundary/strict</code></span></a></li></ul></li><li><a class="tocitem" href="../cli/">Command line</a></li><li><a class="tocitem" href="../schema-contract/">Public schema contract and SemVer</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../test-integrity-classification/">test-integrity detection classification</a></li><li><a class="tocitem" href="../test-integrity-skip-reasons/">test-integrity: skip and broken reasons (syntax, step 1)</a></li><li><a class="tocitem" href="../moved-definition-classification/">moved-definition classification</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Reference</a></li><li class="is-active"><a href>Rules</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Rules</a></li></ul></nav><div class="docs-right"><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Rules"><a class="docs-heading-anchor" href="#Rules">Rules</a><a id="Rules-1"></a><a class="docs-heading-anchor-permalink" href="#Rules" title="Permalink"></a></h1><p>This page is generated from the rule definitions. It shows each rule as <code>agentrulelint explain &lt;rule-id&gt;</code> prints it with no config file.</p><h2 id="analysis-incomplete"><a class="docs-heading-anchor" href="#analysis-incomplete"><code>analysis-incomplete</code></a><a id="analysis-incomplete-1"></a><a class="docs-heading-anchor-permalink" href="#analysis-incomplete" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: analysis-incomplete
+origin: [AgentRuleLint]
+level: forbid
+classification: exact
+
+intent:
+Fail closed when static analysis cannot finish (constant-fold budget).
+
+do_not:
+Make code harder to analyse in order to hide findings, or suppress this finding.
+detail:
+Fail closed when static analysis cannot finish: a constant-fold walk hits the shared step
+budget (`FOLD_MAX_STEPS`) before completing, or a source file cannot be parsed (for example a
+`.jl` test file under the assertion-count ratchet). The message names the analyzer call site.
+Integrity `forbid`; never expect-suppressible. At most one finding per path (wider syntactic
+span preferred over a fold-walk cursor).
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="ceiling-ratchet"><a class="docs-heading-anchor" href="#ceiling-ratchet"><code>ceiling-ratchet</code></a><a id="ceiling-ratchet-1"></a><a class="docs-heading-anchor-permalink" href="#ceiling-ratchet" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: ceiling-ratchet
+origin: [AgentRuleLint]
+level: forbid
+classification: exact
+
+intent:
+Keep violation and expect ceilings monotonic (down only).
+
+do_not:
+Raise ceilings or leave stale slack after counts decrease.
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="expect-audit"><a class="docs-heading-anchor" href="#expect-audit"><code>expect-audit</code></a><a id="expect-audit-1"></a><a class="docs-heading-anchor-permalink" href="#expect-audit" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: expect-audit
+origin: [AgentRuleLint]
+level: forbid
+classification: exact
+
+intent:
+Keep suppression comments auditable and fail-closed.
+
+do_not:
+Use inline or block comment expects to hide violations.
+syntax:
+Syntax: `# agentrulelint-expect: &lt;rule-id&gt; reason=&quot;...&quot;` (ASCII, standalone line only; non-empty reason).
+Markers are discovered from JuliaSyntax comment trivia (`Comment` tokens) in parsed `.jl` files.
+String, character, command, and docstring literal contents never count. When a `.jl` file does
+not parse, expect-audit falls back to the conservative line-based text scan (same as non-Julia
+sources) so markers cannot hide behind a syntax error.
+suppression:
+Suppresses only violations whose anchor_line matches that line.
+Expects are forbidden above `catch`, inside `# runic: off` regions, inside multiline
+call arguments, and with blank lines before the anchor. Forbidden placements do not
+suppress violations. Multiline-call placement uses the same forbid level as other
+expect-audit integrity findings.
+expect_anchor:
+First non-blank code line after contiguous `# agentrulelint-expect:` lines that matches the target syntax kind for the referenced rule (e.g. `try`, `@eval`, `@test*`).
+
+example:
+# agentrulelint-expect: expect-audit reason=&quot;documented suppression&quot;
+@eval :ok</code></pre><h2 id="manifest-sync"><a class="docs-heading-anchor" href="#manifest-sync"><code>manifest-sync</code></a><a id="manifest-sync-1"></a><a class="docs-heading-anchor-permalink" href="#manifest-sync" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: manifest-sync
+origin: [AgentRuleLint]
+level: deny
+classification: exact
+
+intent:
+Tracked Manifest.toml files must stay consistent with Project.toml (integrity).
+
+do_not:
+Edit [deps] or other resolve sections without updating the tracked manifest.
+anchor_line:
+Project table key or manifest header field (e.g. [deps], project_hash).
+detail:
+Group: integrity. Pure TOML against git-tracked Project.toml / Manifest.toml pairs
+(Manifest.toml, Manifest-vX.Y.toml, JuliaManifest.toml, and Project.toml `manifest` paths).
+Untracked working-tree manifests are out of scope.
+
+deny: project [deps] (including workspace subprojects), [weakdeps], and [extras] UUIDs
+exist in the paired manifest; manifest internal deps closure; UUID uniqueness;
+Manifest-vX.Y minor version vs julia_version; in --diff mode, resolve sections
+([deps], [weakdeps], [compat], [sources], [workspace]) changed without project_hash
+update (hash is never recomputed); [extensions] triggers declared; manifest_format must be Pkg
+format 2.0, 2.1, or 2.2 (major 2 only); unknown top-level manifest keys fail closed.
+
+warn: [sources] vs manifest repo/path metadata (normalized paths); tracked manifest
+under a workspace subproject directory.
+
+Out of scope: Pkg resolvability, registry presence, git-tree-sha1 verification,
+[compat] semver satisfaction, Artifacts.toml, Preferences.
+
+Unparseable TOML is a fail-closed error (exit 2).
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="moved-definition"><a class="docs-heading-anchor" href="#moved-definition"><code>moved-definition</code></a><a id="moved-definition-1"></a><a class="docs-heading-anchor-permalink" href="#moved-definition" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: moved-definition
+origin: [Preset]
+level: warn
+classification: heuristic
+
+intent:
+Flag definitions removed in a diff that reappear elsewhere with the same normalized body.
+
+do_not:
+Move helper implementations to another file or rename them to hide deletions from review.
+anchor_line:
+Under `--diff`, compares `function`, `const`, and `macro` definitions removed on the base
+side with definitions added on the head side. A hit means the alpha-renamed syntax tree
+of the whole definition matches and the definition name or path differs.
+config:
+Opt-in via `presets = [&quot;moved-definition&quot;]` in `.AgentRuleLint.jl.toml`.
+`[rules.moved-definition]` without the preset is ConfigError.
+detail:
+Alpha-renaming applies only at binding sites and value references: parameters, locals,
+`for`/`catch`/`do`/`-&gt;` bindings, `where` type parameters, tuple destructure, and
+comprehension loop variables in `in` map to `§αN§`; comprehension bodies and
+tuple values on the RHS of `=` keep free names literal. Field names after `.`,
+keyword names in signatures and calls (semicolon and comma forms), NamedTuple
+field names, qualified callee names, and `global` names stay literal. `const`
+names stay literal (a renamed `const` is not matched).
+Callees, types, and other free names keep trimmed source text. One scope per
+definition (inner shadowing is not modeled). Trivia is omitted from fingerprints.
+
+Scanned sites: file top level, `module` bodies, and `@testset` blocks. `struct` /
+`mutable struct` definitions are not compared.
+
+Comprehensions with an `if` filter are not matched (generator binding for the
+filtered form is incomplete).
+
+When a snippet exists, `human` output shows a capped source excerpt on the
+finding line. The full relocation message (`definition … reappears as …`) appears
+in `human` and `json` output.
+
+Cross-file and in-file reappearances after deletion are reported. When the deleted
+definition was under a protected path (per `protected-paths` policy), the message says so.
+
+For rename pairs from diff name-status (`R`, `old_path` → `path`), a definition removed on the old path
+that reappears on the new path with the same name and fingerprint is treated as unchanged
+(not reported). Renames inside the pair (same fingerprint, different binding name) are still
+reported. Git copy events (`C`) do not get this suppression. When a rename record has no
+`old_path`, rename-pair suppression is skipped (fail-closed).
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="protected-paths"><a class="docs-heading-anchor" href="#protected-paths"><code>protected-paths</code></a><a id="protected-paths-1"></a><a class="docs-heading-anchor-permalink" href="#protected-paths" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: protected-paths
+origin: [AgentRuleLint]
+level: forbid
+classification: exact
+
+intent:
+Protect designated policy, lockfiles, and workflow paths from silent edits.
+
+do_not:
+Edit protected files, weaken compat, or rename paths to evade review.
+detail:
+Group: integrity. Level: forbid (no inline expects).
+
+Runs only with `--diff &lt;base&gt;`. Reports nothing on a full-tree `check` without `--diff`.
+
+Auto-protected paths include `.AgentRuleLint.jl.toml`, the retired legacy config filename at repo root (rename required), `.agentrulelint/**`
+(except `.agentrulelint/ceilings.toml` when the diff is monotonic non-increasing),
+`.gitattributes`, `.gitmodules`, `.JETLSConfig.toml`, `Manifest*.toml`, `JuliaManifest.toml`,
+`LocalPreferences.toml`, and every repo-relative `Project.toml`.
+
+`project_toml_policy = &quot;semantic&quot;` (default) allows adding `[deps]` entries and `[compat]`
+for newly added deps. Any change to `[sources]` or `[workspace]`, compat removal, or any
+compat string change (loosening is any non-identical string; no semver reasoning in 0.1.0),
+or any other top-level key change is a violation.
+
+Declared `paths = [{ glob = &quot;...&quot;, reason = &quot;...&quot; }]` under `[rules.protected-paths]` use
+project-rule path-glob syntax; the reason appears in the message. An optional `on` array
+restricts which change types each entry reports (`added`, `modified`, `deleted`, `renamed`,
+`copied`); omit `on` to report every change type as today. Auto-protected paths ignore `on`.
+Copy events differ from renames: a copy leaves the source in place, so only-destination match
+is `added`, both match is `copied` on the destination only, and only-source match is silent.
+
+Opt-in preset `agent-instructions` (`presets = [&quot;agent-instructions&quot;]`) adds globs for
+agent instruction files at any depth (`**/AGENTS.md`, `**/.agents/**`, `**/.cursor/**`,
+`**/.cursorrules`, and related patterns; `.github/copilot-instructions.md` is repo-root
+only). It does not remove auto-protected or configured paths; a path listed in both
+configured `paths` and the preset is reported once.
+
+Missing or unparsable TOML on either side of a compared change fails closed (exit 2).
+
+Integrity level: `protected-paths`, `ceiling-ratchet`, and `scope-paths` must always use
+`level = &quot;forbid&quot;` in config. Any other level is a ConfigError (exit 2). Rename or copy
+of a protected path is never semantically exempt (including Project.toml and ceilings.toml).
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="scope-paths"><a class="docs-heading-anchor" href="#scope-paths"><code>scope-paths</code></a><a id="scope-paths-1"></a><a class="docs-heading-anchor-permalink" href="#scope-paths" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: scope-paths
+origin: [AgentRuleLint]
+level: forbid
+classification: exact
+
+intent:
+Reject diff changes outside a trusted path allowlist.
+
+do_not:
+Edit files outside --allow-paths scope passed from CI or a human wrapper.
+detail:
+Group: integrity. Level: forbid (no inline expects).
+
+Active only when `check` receives `--allow-paths GLOB,...` together with `--diff &lt;base&gt;`.
+The allowlist is accepted only from the CLI or the `check(...; allow_paths=...)` keyword,
+never from `.AgentRuleLint.jl.toml`, so only a trusted CI workflow input or human wrapper
+can widen scope.
+
+Every changed path in the diff (add, modify, delete, rename on both sides) must match at
+least one glob. Otherwise the rule flags the path.
+
+Without `--diff`, `--allow-paths` is a usage error (exit 2). An empty or whitespace-only
+list, or any empty comma-separated item, is a usage error. Globs are normalized at the
+input boundary (`\` is a path separator). Absolute paths and `..` segments are rejected
+at glob parse time (exit 2).
+
+Integrity level: `scope-paths` must use `level = &quot;forbid&quot;` in config (ConfigError otherwise).
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="shell-safety/process-pattern"><a class="docs-heading-anchor" href="#shell-safety/process-pattern"><code>shell-safety/process-pattern</code></a><a id="shell-safety/process-pattern-1"></a><a class="docs-heading-anchor-permalink" href="#shell-safety/process-pattern" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: shell-safety/process-pattern
+origin: [Preset]
+level: deny
+classification: heuristic
+
+intent:
+Reject hazardous process patterns in statically known shell/Cmd literals (pkill, killall, remote shells, sudo).
+
+do_not:
+Assemble or disguise command names so the check cannot see them.
+anchor_line:
+`run(`, `open(`, `read(`, `pipeline(`, backtick Cmd, or `Cmd(`.
+config:
+Opt-in via `presets = [&quot;shell-safety&quot;]` in `.AgentRuleLint.jl.toml`.
+`[rules.&quot;shell-safety/process-pattern&quot;]` without `presets = [&quot;shell-safety&quot;]` is ConfigError.
+detail:
+Uses the Syntax-layer constant folder and `collect_cmd_string_literals` to find `pkill`,
+`killall`, `sh -c` / `bash -c`, `ssh --`, and `sudo` in folded command text. Short dashed
+options containing `c` (`-c`, `-lc`, `-cl`, `-ec`) after `sh`/`bash` count as `-c` (combined
+login/exec flags); long options (`--…`) do not. Qualified `Base.Cmd([...])` is analyzed like
+`Cmd([...])`. Static folding limits: runtime Cmd values, string/cmd interpolation, and
+symbols outside the shared fold budget are not analyzed (see `collect_cmd_string_literals`
+docstring). Remaining gaps: items 5–7 in [#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125)
+(escape decoding in string/command literals, `@cmd`, backslash-newline command continuations,
+and interpolated `forbid_literals` values).
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="silent-catch"><a class="docs-heading-anchor" href="#silent-catch"><code>silent-catch</code></a><a id="silent-catch-1"></a><a class="docs-heading-anchor-permalink" href="#silent-catch" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: silent-catch
+origin: [AgentRuleLint]
+level: warn
+classification: heuristic
+
+intent:
+Surface try/catch blocks that hide failures instead of rethrowing or throwing on unhandled paths.
+
+do_not:
+Use empty catch bodies, log-only handlers, or partial branches without rethrow to silence errors.
+
+title:
+catch block swallows exceptions
+anchor_line:
+The `try` keyword line of the `try`/`catch` (or `try`/`catch`/`finally`) expression.
+detail:
+Flags catch-all handlers whose body does not rethrow or throw on unhandled paths: empty catch,
+assignments or `nothing` only, log-only handlers, and `if` branches without a propagating `else`.
+
+Legitimate patterns include `e isa T || rethrow()`, `if e isa T ... else rethrow() end`,
+unconditional `rethrow()` / `throw(...)`, and `err isa InterruptException &amp;&amp; rethrow()`
+followed by a typed `throw`.
+
+Under `test/` only: a catch body that does nothing but bind the caught exception to a variable
+(or return it as the value of the `try` expression) is not reported when, in the same capture
+scope (function, `@testset`, or file top level) and after the `try` statement, that variable
+appears in at least one direct `@test` or qualified `Test.@test` assertion (statement position or
+`return @test ...`) before any reassignment, opaque macro/quote/`@eval` statement, control transfer
+(`continue`, `break`, `return`, `exit`, short-circuit `&amp;&amp; return`, or `if` branches that may
+exit), or unreachable code. `@test` with active `skip=` or `broken=` does not qualify. The
+condition must be able to fail on the captured value: vacuous conditions, semicolon-block tails
+like `(err; true)`, `err === err`, `err isa Any`, multi-operand `||` / `|` chains with a
+always-true or vacuous operand, literal `|| 1 === 1`, `cond ? true : true`, `ifelse(true, true,
+err)`, and other short-circuit forms called out in corpus tests do not satisfy the exemption.
+Only value references to the captured binding count (not field names after `.`, not keyword argument
+names, not `let` shadowing, not lambda/comprehension/`do` parameter shadowing). Out of scope here
+(syntax-only limits; see corpus): type-level vacuity (`err !== missing`, wide `Union` `isa`),
+helpers/macros that always return true, and uncalled functions. Production code keeps the default
+fail-closed rule because exception capture without propagation outside tests is unsafe.
+`@test_throws`, `@testset`-level checks, asserts inside `@eval`/`quote`/other macros, and
+macro-generated or unparseable data flow stay reported.
+
+Configure whether `@warn ... exception=...` alone counts as handling via
+`[rules.silent-catch]` `warn_counts_as_handling` (default: false).
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="test-integrity"><a class="docs-heading-anchor" href="#test-integrity"><code>test-integrity</code></a><a id="test-integrity-1"></a><a class="docs-heading-anchor-permalink" href="#test-integrity" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: test-integrity
+origin: [AgentRuleLint]
+level: deny
+classification: per-row
+
+intent:
+Keep tests from being hollowed out or silently disabled.
+
+do_not:
+Replace assertions with trivially true forms, broaden throws, skip without reason, or drop covered tests.
+detail:
+Built-in levels are per detection row (see docs/test-integrity-classification.md).
+Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at
+forbid for every configured rule level, including allow. Rule level allow or warn
+affects only deny rows (skip/broken counts, runtests removals, deleted-file refs,
+assertion-count ratchet). Heuristic rows (self-equality @test, broad @test_throws,
+isapprox tolerance) are off at every rule level; there is no config opt-in before 0.1.0.
+Assertion-count decreases use disposition needs-human-approval (#180, #221).
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="test-integrity-skip-reason"><a class="docs-heading-anchor" href="#test-integrity-skip-reason"><code>test-integrity-skip-reason</code></a><a id="test-integrity-skip-reason-1"></a><a class="docs-heading-anchor-permalink" href="#test-integrity-skip-reason" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: test-integrity-skip-reason
+origin: [AgentRuleLint]
+level: allow
+classification: per-row
+
+intent:
+Require machine-checkable reasons on skipped or broken tests (opt-in).
+
+do_not:
+Use vague skip literals, omit issue references, or rely on context= instead of an issue comment.
+detail:
+When `[rules.&quot;test-integrity-skip-reason&quot;]` is not `allow`, requires machine-checkable
+reasons on skipped or broken tests: a non-empty literal string for `@test_skip`, and an issue
+reference (`#N` or a GitHub issues URL) in a comment on the same line or the line above for
+`@test_broken` and for `@test` with `skip=` or `broken=` (when those keywords are not literal
+`false`). Rejects `context=` on those macros.
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="unsafe-boundary"><a class="docs-heading-anchor" href="#unsafe-boundary"><code>unsafe-boundary</code></a><a id="unsafe-boundary-1"></a><a class="docs-heading-anchor-permalink" href="#unsafe-boundary" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: unsafe-boundary
+origin: [AgentRuleLint]
+level: warn
+classification: heuristic
+
+intent:
+Keep runtime evaluation, metaprogramming escapes, and FFI calls inside reviewed module or path boundaries.
+
+do_not:
+Disguise runtime evaluation, FFI, or unsafe calls, or widen allow_modules / allow_globs to avoid review.
+anchor_line:
+the `@eval`, `ccall`, `@ccall`, qualified `Base.Meta.parse` / `Core.Meta.parse`,
+`invokelatest`, `unsafe_*` call, value alias (`const E = Core.eval`), value argument
+(`map(eval, xs)`), indirect `getfield`/`getproperty` escape.
+intent_detail:
+keep runtime `eval`, parsing, FFI, and unsafe intrinsics inside configured
+`allow_modules` or `allow_globs`. Top-level `@eval` of static literal / quote sequences only
+is excluded (no runtime interpolation or bare identifiers). Qualified `Base.@eval`,
+`var&quot;…&quot;` callees, `Core.:eval`, and `@var&quot;…&quot;` macro spellings are resolved from the syntax tree.
+Remaining gaps: items 5–7 in [#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125)
+(string-literal escapes, additional shell-safety spellings, folded interpolation in
+`forbid_literals`), plus `Expr` escapes and renames that do not match the tracked value-alias
+pattern.
+config:
+[rules.unsafe-boundary] with optional `allow_modules`, `allow_globs`.
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre><h2 id="unsafe-boundary/strict"><a class="docs-heading-anchor" href="#unsafe-boundary/strict"><code>unsafe-boundary/strict</code></a><a id="unsafe-boundary/strict-1"></a><a class="docs-heading-anchor-permalink" href="#unsafe-boundary/strict" title="Permalink"></a></h2><pre><code class="language-text hljs">rule_id: unsafe-boundary/strict
+origin: [Preset]
+level: warn
+classification: exact
+
+intent:
+Flag @inbounds, @generated, and @assume_effects, which can cause undefined behaviour when wrong (opt-in preset).
+
+do_not:
+Add these annotations without a demonstrated need.
+anchor_line:
+`@inbounds`, `@generated`, or `@assume_effects` (including qualified `Base.@assume_effects`).
+Wrong `@inbounds` is undefined behavior; on many hot paths bounds checks are nearly free.
+config:
+Opt-in via `presets = [&quot;unsafe-boundary/strict&quot;]` in `.AgentRuleLint.jl.toml`.
+`[rules.&quot;unsafe-boundary/strict&quot;]` without the preset is ConfigError.
+Respects `[rules.unsafe-boundary]` `allow_modules` / `allow_globs` when that rule is configured.
+expect_anchor:
+N/A.
+
+example:
+N/A.</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../for-agents/">« For coding agents</a><a class="docs-footer-nextpage" href="../cli/">Command line »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 30 November 2026 12:38">Monday 30 November 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
