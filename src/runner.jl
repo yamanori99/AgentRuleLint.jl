@@ -53,10 +53,10 @@ function discover_lint_file_set(
         rels = sort(unique(out))
         tracked_set, counts_known = _tracked_set_for_classify(root)
         if !counts_known
-            return LintFileSet(rels, nothing, nothing)
+            return LintFileSet(rels, nothing, nothing, 0)
         end
         _, n_tracked, n_untracked = _classify_lint_paths(root, rels, tracked_set, project_regexes)
-        return LintFileSet(rels, n_tracked, n_untracked)
+        return LintFileSet(rels, n_tracked, n_untracked, 0)
     end
     diff_base !== nothing && return git_diff_lint_file_set(root, diff_base, project_regexes)
     return git_plain_lint_file_set(root, project_regexes)
@@ -321,6 +321,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         approval_by_review = approval_by_review,
         files_tracked_checked = lint_set.tracked_count,
         files_untracked_checked = lint_set.untracked_count,
+        files_skipped_not_in_worktree = lint_set.skipped_not_in_worktree,
     )
     return result, contexts
 end

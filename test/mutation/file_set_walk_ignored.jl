@@ -17,7 +17,7 @@ run_source_mutation(;
     filter!(p -> !startswith(p, "test/fixtures/"), out)
     tracked_set = Set(git_tracked_files(root))
     _, n_tracked, n_untracked = _classify_lint_paths(root, out, tracked_set, project_regexes)
-    return LintFileSet(out, n_tracked, n_untracked)""",
+    return LintFileSet(out, n_tracked, n_untracked, 0)""",
     replace_count = 1,
     verify = root -> begin
         cmd = _julia_project_cmd(root, "test/mutation_verify_file_set_ignored.jl")

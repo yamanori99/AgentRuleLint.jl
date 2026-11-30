@@ -112,7 +112,7 @@ function human_policy_banner(result::CheckResult, version::AbstractString)
     files_s = if result.files_tracked_checked === nothing || result.files_untracked_checked === nothing
         ""
     else
-        ", files: $(result.files_tracked_checked) tracked, $(result.files_untracked_checked) untracked"
+        ", files: $(result.files_tracked_checked) tracked, $(result.files_untracked_checked) untracked, $(result.files_skipped_not_in_worktree) skipped (not in worktree)"
     end
     return "AgentRuleLint v$version ($base, pos: utf8-line-col$git_s$files_s)"
 end

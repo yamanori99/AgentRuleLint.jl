@@ -194,6 +194,9 @@
           "minimum": 0,
           "type": "integer"
         },
+        "files_skipped_not_in_worktree": {
+          "type": "integer"
+        },
         "files_tracked": {
           "type": [
             "integer",
@@ -240,6 +243,7 @@
       "required": [
         "complete",
         "exit_code",
+        "files_skipped_not_in_worktree",
         "rules",
         "suppressed",
         "threshold",

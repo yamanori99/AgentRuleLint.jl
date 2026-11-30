@@ -129,13 +129,17 @@ end
             write(joinpath(dir, "u.jl"), "y = 2\n")
             res = AgentRuleLint.check(dir)
             human = AgentRuleLint.format_human(res; root = dir)
-            @test occursin("files: $(res.files_tracked_checked) tracked, $(res.files_untracked_checked) untracked", human)
+            @test occursin(
+                "files: $(res.files_tracked_checked) tracked, $(res.files_untracked_checked) untracked, $(res.files_skipped_not_in_worktree) skipped (not in worktree)",
+                human,
+            )
             json = AgentRuleLint.format_json(res)
             summary_line = last(split(strip(json), '\n'; keepempty = false))
             summary = JSON.parse(summary_line)
             @test summary["type"] == "summary"
             @test summary["files_tracked"] == res.files_tracked_checked
             @test summary["files_untracked"] == res.files_untracked_checked
+            @test summary["files_skipped_not_in_worktree"] == res.files_skipped_not_in_worktree
             full = AgentRuleLint.output_schema()
             line_validator = Schema(
                 Dict(
@@ -160,6 +164,7 @@ end
             res = AgentRuleLint.check(ROOT)
             @test res.files_tracked_checked == set.tracked_count
             @test res.files_untracked_checked == set.untracked_count
+            @test res.files_skipped_not_in_worktree == set.skipped_not_in_worktree
             @test res.files_tracked_checked !== nothing && res.files_tracked_checked > 0
             if isempty(AgentRuleLint.git_untracked_not_ignored_files(ROOT))
                 @test res.files_untracked_checked == 0
@@ -210,6 +215,7 @@ end
                 # Intent: gitlink has no readable file at that path; skip (no crash, no silent lint).
                 @test "vendor" ∉ set.paths
                 res = AgentRuleLint.check(dir)
+                @test res.files_skipped_not_in_worktree == 1
                 @test res.exit_code in (0, 1, 2)
             finally
                 rm(dir, recursive = true, force = true)
@@ -229,6 +235,8 @@ end
                 set = AgentRuleLint.discover_lint_file_set(dir; project_regexes = rx)
                 # Intent: index lists gone.jl; worktree missing -> skip. Main walkdir never listed it.
                 @test "gone.jl" ∉ set.paths
+                res = AgentRuleLint.check(dir)
+                @test res.files_skipped_not_in_worktree == 1
             finally
                 rm(dir, recursive = true, force = true)
             end
@@ -269,6 +277,8 @@ end
                 set = AgentRuleLint.discover_lint_file_set(dir; project_regexes = rx)
                 @test "in_cone/hit.jl" ∈ set.paths
                 @test "out_cone/miss.jl" ∉ set.paths
+                res = AgentRuleLint.check(dir)
+                @test res.files_skipped_not_in_worktree == 1
             finally
                 rm(dir, recursive = true, force = true)
             end

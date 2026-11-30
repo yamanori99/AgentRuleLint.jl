@@ -144,6 +144,7 @@ struct CheckResult
     approval_by_review::Bool
     files_tracked_checked::Union{Nothing, Int}
     files_untracked_checked::Union{Nothing, Int}
+    files_skipped_not_in_worktree::Int
 
     function CheckResult(
             violations::Vector{Violation},
@@ -170,6 +171,7 @@ struct CheckResult
             approval_by_review::Bool = false,
             files_tracked_checked::Union{Nothing, Int} = nothing,
             files_untracked_checked::Union{Nothing, Int} = nothing,
+            files_skipped_not_in_worktree::Int = 0,
         )
         _check_below_threshold_invariant(below_threshold_count, below_threshold_level, below_threshold_mixed)
         return new(
@@ -197,6 +199,7 @@ struct CheckResult
             approval_by_review,
             files_tracked_checked,
             files_untracked_checked,
+            files_skipped_not_in_worktree,
         )
     end
 end

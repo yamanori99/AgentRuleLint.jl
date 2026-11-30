@@ -6,19 +6,23 @@ struct LintFileSet
     paths::Vector{String}
     tracked_count::Union{Nothing, Int}
     untracked_count::Union{Nothing, Int}
+    skipped_not_in_worktree::Int
 end
 
-"""Keep paths `git ls-files` may name with no readable regular file in the worktree (skipped)."""
+"""Split git-listed paths from those with no readable file or symlink in the worktree."""
 function _filter_paths_readable_in_worktree(root::AbstractString, paths::Vector{String})
     root = abspath(String(root))
     out = String[]
+    skipped = 0
     for p in paths
         ap = joinpath(root, p)
         if isfile(ap) || islink(ap)
             push!(out, p)
+        else
+            skipped += 1
         end
     end
-    return out
+    return out, skipped
 end
 
 function _parse_git_ls_files_z(bytes::AbstractVector{UInt8})
@@ -103,9 +107,9 @@ function git_plain_lint_file_set(root::AbstractString, project_regexes::Vector{R
     tracked_set = Set(tracked)
     combined = sort(unique(vcat(tracked, untracked)))
     filter!(p -> !startswith(p, "test/fixtures/"), combined)
-    combined = _filter_paths_readable_in_worktree(root, combined)
+    combined, n_skipped = _filter_paths_readable_in_worktree(root, combined)
     paths, n_tracked, n_untracked = _classify_lint_paths(root, combined, tracked_set, project_regexes)
-    return LintFileSet(paths, n_tracked, n_untracked)
+    return LintFileSet(paths, n_tracked, n_untracked, n_skipped)
 end
 
 function _git_diff_entries_plus_untracked(root::AbstractString, base::AbstractString)
@@ -127,9 +131,9 @@ function git_diff_lint_file_set(root::AbstractString, base::AbstractString, proj
     tracked = git_tracked_files(root)
     tracked_set = Set(tracked)
     combined = String[p for (st, p) in _git_diff_entries_plus_untracked(root, base) if st != 'D']
-    combined = _filter_paths_readable_in_worktree(root, combined)
+    combined, n_skipped = _filter_paths_readable_in_worktree(root, combined)
     paths, n_tracked, n_untracked = _classify_lint_paths(root, combined, tracked_set, project_regexes)
-    return LintFileSet(paths, n_tracked, n_untracked)
+    return LintFileSet(paths, n_tracked, n_untracked, n_skipped)
 end
 
 function git_diff_path_events_with_untracked(root::AbstractString, base::AbstractString)
