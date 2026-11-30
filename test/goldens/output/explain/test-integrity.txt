@@ -12,9 +12,10 @@ detail:
 Built-in levels are per detection row (see docs/test-integrity-classification.md).
 Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at
 forbid for every configured rule level, including allow. Rule level allow or warn
-affects only deny rows (skip/broken counts, runtests removals, deleted-file refs).
-Heuristic rows (self-equality @test, broad @test_throws, isapprox tolerance) are
-off at every rule level; there is no config opt-in before 0.1.0.
+affects only deny rows (skip/broken counts, runtests removals, deleted-file refs,
+assertion-count ratchet). Heuristic rows (self-equality @test, broad @test_throws,
+isapprox tolerance) are off at every rule level; there is no config opt-in before 0.1.0.
+Assertion-count decreases use disposition needs-human-approval (#180, #221).
 expect_anchor:
 N/A.
 

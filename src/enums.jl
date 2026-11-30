@@ -42,6 +42,7 @@ end
     BROAD_THROWS
     HEURISTIC_SELF_EQ
     TOL_LOOSENED
+    ASSERTION_COUNT_DECREASED
 end
 
 """How a finding participates in exit status when review preconditions are met."""

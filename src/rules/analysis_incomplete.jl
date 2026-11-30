@@ -2,9 +2,14 @@
 # (e.g. constant-fold step budget). Integrity forbid; never expect-suppressible.
 
 const ANALYSIS_INCOMPLETE_MSG_PREFIX = "analysis incomplete: constant-fold budget exceeded"
+const ANALYSIS_INCOMPLETE_UNPARSED_PREFIX = "analysis incomplete:"
 
 function analysis_incomplete_message(path::AbstractString, analyzer::AbstractString)
     return "$ANALYSIS_INCOMPLETE_MSG_PREFIX in $path ($analyzer)"
+end
+
+function analysis_incomplete_unparsed_message(path::AbstractString, analyzer::AbstractString)
+    return "$ANALYSIS_INCOMPLETE_UNPARSED_PREFIX $path could not be parsed, so its assertions were not counted ($analyzer)"
 end
 
 function is_analysis_incomplete(d::Violation)
@@ -26,14 +31,14 @@ end
 `analyzer` names the folding call site (e.g. `project/<id>`, `test-integrity`,
 `shell-safety/process-pattern`). Skips if `diags` already has a finding for `path`.
 """
-function push_analysis_incomplete!(
+function _push_analysis_incomplete_violation!(
         diags::Vector{Violation},
         policy::PolicyBundle,
         path::String,
         source::AbstractString,
         byte_start::Int,
         byte_end::Int,
-        analyzer::AbstractString,
+        message::AbstractString,
     )
     any(d -> is_analysis_incomplete(d) && d.path == path, diags) && return nothing
     intent, do_not = _analysis_incomplete_docs(policy)
@@ -50,12 +55,53 @@ function push_analysis_incomplete!(
             "",
             ExpectStatus.NONE,
             false,
-            analysis_incomplete_message(path, analyzer),
+            String(message),
             intent,
             do_not,
         ),
     )
     return nothing
+end
+
+function push_analysis_incomplete!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        path::String,
+        source::AbstractString,
+        byte_start::Int,
+        byte_end::Int,
+        analyzer::AbstractString,
+    )
+    return _push_analysis_incomplete_violation!(
+        diags,
+        policy,
+        path,
+        source,
+        byte_start,
+        byte_end,
+        analysis_incomplete_message(path, analyzer),
+    )
+end
+
+"""Fail closed when a test file cannot be parsed (assertion counting / ratchet cannot proceed)."""
+function push_analysis_incomplete_unparsed!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        path::String,
+        source::AbstractString,
+        byte_start::Int,
+        byte_end::Int,
+        analyzer::AbstractString,
+    )
+    return _push_analysis_incomplete_violation!(
+        diags,
+        policy,
+        path,
+        source,
+        byte_start,
+        byte_end,
+        analysis_incomplete_unparsed_message(path, analyzer),
+    )
 end
 
 """Approximate source coverage of `sp` (same-line column width, else multi-line).
@@ -112,13 +158,11 @@ function dedupe_analysis_incomplete!(diags::Vector{Violation})
 end
 
 const _ANALYSIS_INCOMPLETE_EXPLAIN_DETAIL = """
-Emitted when a constant-fold walk hits the shared step budget (`FOLD_MAX_STEPS`)
-before finishing. Call sites include project-rule literal folding, shell-safety Cmd
-folding, and test-integrity `@test` value folding. The finding is integrity
-`forbid` and cannot be suppressed with `# agentrulelint-expect:`. At most one
-finding is reported per file (wider syntactic span preferred over a fold-walk
-point cursor); the message names the analyzer. Fix by simplifying the expression
-(shorter concatenations or `@test` chains) so static folding can finish.
+Fail closed when static analysis cannot finish: a constant-fold walk hits the shared step
+budget (`FOLD_MAX_STEPS`) before completing, or a source file cannot be parsed (for example a
+`.jl` test file under the assertion-count ratchet). The message names the analyzer call site.
+Integrity `forbid`; never expect-suppressible. At most one finding per path (wider syntactic
+span preferred over a fold-walk cursor).
 """
 
 function analysis_incomplete_explain_extra()

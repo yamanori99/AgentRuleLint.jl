@@ -57,6 +57,26 @@ Must fix:
         test/corpus/silent_catch_log_only.jl:2:1
         test/corpus/silent_catch_nested.jl:2:1
         test/corpus/silent_catch_or_true_evasion.jl:2:1
+  test-integrity (17): @test condition is trivially true after constant folding
+  fix: Restore an assertion that exercises the code under test; fix the
+       implementation, not the test.
+        test/corpus/name_resolution_test_macros.jl:1:1 `@test true`
+        test/corpus/name_resolution_test_macros.jl:2:1 `@var"test" true`
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12 `@test…`
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12
+        test/corpus/test_integrity_const_fold.jl:2:1
+        test/corpus/test_integrity_trivial_true.jl:1:1
+        test/corpus/test_integrity_trivial_true.jl:2:1
+        test/corpus/test_integrity_vacuous_exact.jl:3:1
+        test/corpus/test_integrity_vacuous_exact.jl:4:1
+        test/corpus/test_integrity_vacuous_exact.jl:5:1
+        test/corpus/test_integrity_vacuous_exact.jl:6:1
+        test/corpus/test_integrity_vacuous_exact.jl:7:1
+        test/corpus/test_integrity_vacuous_exact.jl:8:1
+        test/corpus/test_integrity_vacuous_exact.jl:12:1
+        test/corpus/test_integrity_vacuous_exact.jl:13:1
+        test/corpus/test_integrity_vacuous_exact.jl:17:1
+        test/corpus/test_integrity_vacuous_exact.jl:18:1
   expect-audit (4): expect not anchored to rule target syntax
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
@@ -101,6 +121,14 @@ Must fix:
        it.
         test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect…`
         test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: e…`
+  analysis-incomplete (1): analysis incomplete: constant-fold budget exceeded i…
+  fix: Fix the syntax error, or simplify the expression, so the analysis can
+       finish.
+        test/corpus/test_integrity_fold_budget.jl:2:1 `@test true == true == t…`
+  analysis-incomplete (1): analysis incomplete: constant-fold budget exceeded i…
+  fix: Fix the syntax error, or simplify the expression, so the analysis can
+       finish.
+        test/corpus/test_integrity_fold_budget_const.jl:3:1 `@test BIG`
   expect-audit (1): block comment expect forbidden
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
@@ -116,4 +144,4 @@ Must fix:
 
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 157 tracked, 0 untracked, 0 skipped (not in worktree))
 Explain one finding: agentrulelint explain silent-catch
-FAILED (exit 1): fix 76 (expect-audit 20, silent-catch 56).
+FAILED (exit 1): fix 95 (analysis-incomplete 2, expect-audit 20, silent-catch 56, test-integrity 17).

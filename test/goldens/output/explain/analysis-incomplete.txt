@@ -9,13 +9,11 @@ Fail closed when static analysis cannot finish (constant-fold budget).
 do_not:
 Make code harder to analyse in order to hide findings, or suppress this finding.
 detail:
-Emitted when a constant-fold walk hits the shared step budget (`FOLD_MAX_STEPS`)
-before finishing. Call sites include project-rule literal folding, shell-safety Cmd
-folding, and test-integrity `@test` value folding. The finding is integrity
-`forbid` and cannot be suppressed with `# agentrulelint-expect:`. At most one
-finding is reported per file (wider syntactic span preferred over a fold-walk
-point cursor); the message names the analyzer. Fix by simplifying the expression
-(shorter concatenations or `@test` chains) so static folding can finish.
+Fail closed when static analysis cannot finish: a constant-fold walk hits the shared step
+budget (`FOLD_MAX_STEPS`) before completing, or a source file cannot be parsed (for example a
+`.jl` test file under the assertion-count ratchet). The message names the analyzer call site.
+Integrity `forbid`; never expect-suppressible. At most one finding per path (wider syntactic
+span preferred over a fold-walk cursor).
 expect_anchor:
 N/A.
 

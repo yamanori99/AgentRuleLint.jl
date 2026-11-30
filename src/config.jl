@@ -24,10 +24,46 @@ function reject_legacy_config_at_ref!(root::AbstractString, commit_sha::Abstract
     return nothing
 end
 
+"""Built-in rule ids enabled with no config file and in `agentrulelint init` output."""
+const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
+    "analysis-incomplete",
+    "ceiling-ratchet",
+    "protected-paths",
+    "expect-audit",
+    "silent-catch",
+    "test-integrity",
+    "manifest-sync",
+)
+
+function _init_rule_table_key(id::AbstractString)::String
+    return occursin('/', id) ? "[rules.\"$id\"]" : "[rules.$id]"
+end
+
+function _append_init_rule_table!(io::IO, spec::RuleSpec)
+    println(io, _init_rule_table_key(spec.id))
+    println(io, "level = \"$(wire_name(spec.level))\"")
+    if spec.id == "silent-catch"
+        w = get(spec.extra, :warn_counts_as_handling, "false")
+        println(io, "warn_counts_as_handling = $w")
+    end
+    println(io)
+    return nothing
+end
+
+function default_active_builtin_rules()::Dict{String, RuleSpec}
+    rules = Dict{String, RuleSpec}()
+    for id in DEFAULT_ACTIVE_BUILTIN_RULE_IDS
+        rules[id] = rule_def_to_spec(RULE_DEFS_BY_ID[id])
+    end
+    return rules
+end
+
 function render_init_config()::String
     ver = AGENTRULELINT_VERSION
     pin = "$(ver.major).$(ver.minor)"
-    return string(
+    io = IOBuffer()
+    print(
+        io,
         CONFIG_FILE_HEADER,
         """
         agentrulelint_version = \"$pin\"
@@ -35,10 +71,12 @@ function render_init_config()::String
         # Opt-in: protect agent instruction files (AGENTS.md, .cursor/**, etc.) from silent edits.
         presets = [\"$AGENT_INSTRUCTIONS_PRESET\"]
 
-        [rules.protected-paths]
-        level = \"forbid\"
         """,
     )
+    for id in DEFAULT_ACTIVE_BUILTIN_RULE_IDS
+        _append_init_rule_table!(io, rule_def_to_spec(RULE_DEFS_BY_ID[id]))
+    end
+    return String(take!(io))
 end
 
 const PROTECTED_PATH_CHANGE_TYPES = Set(["added", "modified", "deleted", "renamed", "copied"])
@@ -792,14 +830,7 @@ end
 
 function default_policy(root::AbstractString)
     ver = AGENTRULELINT_VERSION
-    rules = Dict{String, RuleSpec}(
-        ANALYSIS_INCOMPLETE_RULE => rule_def_to_spec(ANALYSIS_INCOMPLETE_RULE_DEF),
-        EXPECT_AUDIT_ID => rule_def_to_spec(EXPECT_AUDIT_RULE_DEF),
-        SILENT_CATCH_ID => rule_def_to_spec(SILENT_CATCH_RULE_DEF),
-        CEILING_RATCHET_RULE => rule_def_to_spec(CEILING_RATCHET_RULE_DEF),
-        MANIFEST_SYNC_RULE => rule_def_to_spec(MANIFEST_SYNC_RULE_DEF),
-        PROTECTED_PATHS_RULE => rule_def_to_spec(PROTECTED_PATHS_RULE_DEF),
-    )
+    rules = default_active_builtin_rules()
     cs = ConfigSource(ConfigSourceKind.BUILTIN, "", "", "")
     cfg = joinpath(abspath(root), CONFIG_FILENAME)
     return PolicyBundle(
