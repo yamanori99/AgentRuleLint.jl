@@ -19,9 +19,12 @@ AgentRuleLint.git_run_scope() do
         git_commit_all!(dir, "head syntax hides assertion")
         res, contexts = AgentRuleLint.run_check_pipeline(dir; diff_base = "HEAD^1")
         incomplete = filter(
-            d -> d.rule_id == "analysis-incomplete" &&
-                occursin("(test-integrity)", d.message) &&
-                !d.suppressed,
+            d ->
+                d.rule_id == "analysis-incomplete" &&
+                    d.path == "test/case.jl" &&
+                    occursin("analysis incomplete: constant-fold budget exceeded in test/case.jl", d.message) &&
+                    occursin("(test-integrity)", d.message) &&
+                    !d.suppressed,
             res.violations,
         )
         exit(isempty(incomplete) ? 42 : 0)
