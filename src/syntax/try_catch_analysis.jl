@@ -794,7 +794,7 @@ end
 function _stmt_exhausts_linear_reachability(stmt::GreenNode, sp::Int, src::AbstractString)
     kind(stmt) == KReturn && return true
     if kind(stmt) == KCall
-        leaf = _callee_leaf_name(stmt, sp, src)
+        leaf = _callee_leaf_name(stmt, src, sp)
         return leaf == "throw" || leaf == "error"
     end
     return false
