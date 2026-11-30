@@ -63,6 +63,7 @@ const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
         end
     end
 
+    # Regression: `build_diff_scope` on this fixture failed on `origin/main` @ 6d49ed2 (pre-#267).
     @testset "hunk content cross-check on fixture repo" begin
         dir = abspath(mktempdir())
         try

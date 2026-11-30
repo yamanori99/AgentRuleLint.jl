@@ -558,8 +558,7 @@ function _changed_lines_from_diff_output(
     end
     _diff_mode_only_metadata(body) && return lines
     _diff_pure_rename_copy_metadata(body) && return lines
-    (add > 0 || del > 0) &&
-        throw(GitError("git diff content lines without hunks for path=$(path) (fail closed)"))
+    # Orphan `+`/`-` without `@@` hunks: hunk-only counters stay zero; use metadata scan.
     _diff_has_content_delta(body) &&
         throw(GitError("git diff produced no changed lines for path=$(path) (fail closed)"))
     return lines

@@ -111,8 +111,8 @@
         end
     end
 
-    @testset "content lines without hunks fails closed" begin
-        @test_throws AgentRuleLint.GitError r"fail closed" begin
+    @testset "orphan unified content without hunks fails closed" begin
+        @test_throws AgentRuleLint.GitError r"produced no changed lines for path=target\.jl" begin
             AgentRuleLint._changed_lines_from_diff_output(
                 "+orphan line\n",
                 "",
