@@ -135,12 +135,6 @@ If your project runs AgentRuleLint.jl in CI, you can show it with a badge. Pick 
 [![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
 ```
 
-[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=for-the-badge)](https://github.com/yamanori99/AgentRuleLint.jl)
-
-```markdown
-[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=for-the-badge)](https://github.com/yamanori99/AgentRuleLint.jl)
-```
-
 ## More
 
 [NEWS.md](NEWS.md) lists changes, including those that can break CI. Questions
