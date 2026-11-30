@@ -461,7 +461,7 @@ end
 Diff-scoped enforcement only. Without a diff base the caller should not invoke this.
 """
 function enforce_protected_paths(root::AbstractString, base::AbstractString, policy::PolicyBundle)
-    get(policy.rules, PROTECTED_PATHS_RULE, nothing) === nothing && return Violation[]
+    _protected_paths_spec(policy)
     events = git_diff_path_events(root, base)
     out = Violation[]
     for ev in events
