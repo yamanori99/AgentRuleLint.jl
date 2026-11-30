@@ -447,8 +447,8 @@
                     res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
                     ratchet_hits = filter(
                         d ->
-                            d.rule_id == "ceiling-ratchet" && d.path == "hit.jl" &&
-                                occursin("violation count", d.message),
+                        d.rule_id == "ceiling-ratchet" && d.path == "hit.jl" &&
+                            occursin("violation count", d.message),
                         res.violations,
                     )
                     @test any(d -> occursin("violation count increased", d.message) && occursin("actual=3", d.message), ratchet_hits)

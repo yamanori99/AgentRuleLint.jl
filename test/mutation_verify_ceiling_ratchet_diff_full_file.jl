@@ -43,9 +43,9 @@ AgentRuleLint.git_run_scope() do
         res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
         bad = any(
             d ->
-                d.rule_id == "ceiling-ratchet" &&
-                    occursin("violation count decreased", d.message) &&
-                    occursin("actual=1", d.message),
+            d.rule_id == "ceiling-ratchet" &&
+                occursin("violation count decreased", d.message) &&
+                occursin("actual=1", d.message),
             res.violations,
         )
         exit(bad ? 42 : 0)
