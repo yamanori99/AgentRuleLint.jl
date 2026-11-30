@@ -261,8 +261,9 @@ end
 
 function schema_overrides(::Type{ExplainListRuleRecord})
     preset_enum = sort(collect(String, keys(PRESET_RULE_TABLE_IDS)))
+    preset_key = only(filter(==(Symbol("preset")), fieldnames(ExplainListRuleRecord)))
     return Dict(
-        :preset => Dict{String, Any}(
+        preset_key => Dict{String, Any}(
             "type" => ["string", "null"],
             "description" => "Preset that activates this rule, or null when none.",
             "enum" => vcat(preset_enum, [nothing]),
