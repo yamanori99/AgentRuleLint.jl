@@ -11,11 +11,22 @@ run_source_mutation(;
     verify = root -> begin
         script = """
         using AgentRuleLint
+        function _mutation_git_init!(dir)
+            cd(dir) do
+                run(`git init -q -b main`)
+                run(`git config user.email mutation@test`)
+                run(`git config user.name mutation`)
+                run(`git add -A`)
+                run(`git -c commit.gpgsign=false commit -q -m init --allow-empty`)
+            end
+            return nothing
+        end
         tmp = mktempdir()
         try
             pkg = AgentRuleLint.AGENTRULELINT_VERSION
             pin = string("=", pkg.major, ".", pkg.minor, ".", pkg.patch)
             write(joinpath(tmp, ".AgentRuleLint.jl.toml"), "agentrulelint_version = \\\"\$(pin)\\\"\\n")
+            _mutation_git_init!(tmp)
             try
                 AgentRuleLint.check(tmp)
                 exit($_DETECT)

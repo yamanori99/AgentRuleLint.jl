@@ -19,9 +19,20 @@ run_source_mutation(;
         legacy = repr(AgentRuleLint.LEGACY_CONFIG_FILENAME)
         script = """
         using AgentRuleLint
+        function _mutation_git_init!(dir)
+            cd(dir) do
+                run(`git init -q -b main`)
+                run(`git config user.email mutation@test`)
+                run(`git config user.name mutation`)
+                run(`git add -A`)
+                run(`git -c commit.gpgsign=false commit -q -m init --allow-empty`)
+            end
+            return nothing
+        end
         tmp = mktempdir()
         try
             write(joinpath(tmp, $legacy), "agentrulelint_version = \\\"0.1\\\"\\n")
+            _mutation_git_init!(tmp)
             try
                 AgentRuleLint.check(tmp)
                 exit($_DETECT)
