@@ -4,15 +4,15 @@ run_source_mutation(;
     name = "diff rename numstat skip bypass",
     rel_path = "src/diff.jl",
     needle = """
-    if stats.nhunks > 0
-        if stats.new_sum != add || stats.old_sum != del
-""",
+        if stats.nhunks > 0
+            if stats.new_sum != add || stats.old_sum != del
+    """,
     replacement = """
-    if stats.nhunks > 0
-        if add == 0 && del == 0
-            # mutated: skip hunk cross-check when numstat-shaped add/del are zero
-        elseif stats.new_sum != add || stats.old_sum != del
-""",
+        if stats.nhunks > 0
+            if add == 0 && del == 0
+                # mutated: skip hunk cross-check when numstat-shaped add/del are zero
+            elseif stats.new_sum != add || stats.old_sum != del
+    """,
     verify = root -> begin
         script = raw"""
         using AgentRuleLint

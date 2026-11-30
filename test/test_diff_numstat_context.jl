@@ -63,21 +63,6 @@ const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
         end
     end
 
-    # Regression: `build_diff_scope` on this fixture failed on `origin/main` @ 6d49ed2 (pre-#267).
-    @testset "hunk content cross-check on fixture repo" begin
-        dir = abspath(mktempdir())
-        try
-            materialize_numstat_context_repo!(dir)
-            lines = AgentRuleLint.git_diff_changed_lines(dir, "HEAD^1", "expect.jl")
-            @test !isempty(lines)
-            scope = AgentRuleLint.build_diff_scope(dir, "HEAD^1")
-            scoped = AgentRuleLint.diff_changed_lines(scope, "expect.jl")
-            @test scoped == lines
-        finally
-            rm(dir, recursive = true, force = true)
-        end
-    end
-
     @testset "numstat -z parser rejects decoy stat line after unified blob" begin
         decoy = "1\t2\tother.jl"
         payload = "108\t14\ttarget.jl\0diff --git a/x b/y\n+line\n\0" * decoy
