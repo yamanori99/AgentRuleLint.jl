@@ -1,11 +1,12 @@
-Needs owner approval:
+Needs approval:
   (ask the owner; do not edit these files to clear the finding)
 
-  protected-paths (1): protected; changed lines 2 (+1 -1)
+  protected-paths (1): protected file changed
         .JETLSConfig.toml:1:1 (+1 -1)
           @@ -1,2 +1,2 @@
           -line2
           +changed
+          (3 more hunks)
 
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
 Explain one finding: agentrulelint explain protected-paths

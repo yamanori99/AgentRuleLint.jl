@@ -8,6 +8,9 @@ Keep git-tracked manifests aligned with Project.toml resolve sections and worksp
 
 do_not:
 Change [deps], [compat], [sources], or [workspace] without updating the paired manifest and project_hash.
+
+title:
+manifest out of sync with Project.toml
 anchor_line:
 Project table key or manifest header field (e.g. [deps], project_hash).
 detail:

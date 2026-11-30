@@ -36,7 +36,7 @@ function protected_paths_section(text::AbstractString)
     out = String[]
     grab = false
     for line in lines
-        if startswith(AgentRuleLint.strip_ansi(line), "Needs owner approval:")
+        if startswith(AgentRuleLint.strip_ansi(line), "Needs approval:")
             grab = true
             continue
         end

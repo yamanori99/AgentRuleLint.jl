@@ -8,6 +8,9 @@ Keep suppression comments auditable and fail-closed.
 
 do_not:
 Use inline or block comment expects to hide violations.
+
+title:
+invalid or misplaced expect comment
 syntax:
 Syntax: `# agentrulelint-expect: <rule-id> reason="..."` (ASCII, standalone line only; non-empty reason).
 Markers are discovered from JuliaSyntax comment trivia (`Comment` tokens) in parsed `.jl` files.

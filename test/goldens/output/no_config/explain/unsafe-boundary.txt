@@ -9,6 +9,9 @@ Keep runtime evaluation, metaprogramming escapes, and FFI calls inside reviewed 
 
 do_not:
 Disguise runtime evaluation, FFI, or unsafe calls, or widen allow_modules / allow_globs to avoid review.
+
+title:
+runtime eval, unsafe_* call, or boundary-escape macro
 anchor_line:
 the `@eval`, `ccall`, `@ccall`, qualified `Base.Meta.parse` / `Core.Meta.parse`,
 `invokelatest`, `unsafe_*` call, value alias (`const E = Core.eval`), value argument

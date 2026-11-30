@@ -516,6 +516,7 @@ const PROTECTED_PATHS_RULE_DEF = RuleDef(
     "Protect designated policy, lockfiles, and workflow paths from silent edits.",
     "Edit protected files, weaken compat, or rename paths to evade review.",
     "Revert the change, or leave it for the owner to approve.",
+    "protected file changed",
     RuleClassification.EXACT,
     Dict{Symbol, String}(),
     "protected_paths.jl",

@@ -8,6 +8,9 @@ Keep runtime evaluation and FFI inside reviewed boundaries in this package.
 
 do_not:
 Add allow_globs or allow_modules rather than hiding eval, ccall, or unsafe_* calls.
+
+title:
+runtime eval, unsafe_* call, or boundary-escape macro
 anchor_line:
 the `@eval`, `ccall`, `@ccall`, qualified `Base.Meta.parse` / `Core.Meta.parse`,
 `invokelatest`, `unsafe_*` call, value alias (`const E = Core.eval`), value argument

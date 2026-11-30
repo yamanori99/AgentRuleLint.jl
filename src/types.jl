@@ -278,6 +278,7 @@ struct RuleDef
     intent::String
     do_not::String
     fix::String
+    title::String
     classification::RuleClassification.T
     extra::Dict{Symbol, String}
     source_file::String

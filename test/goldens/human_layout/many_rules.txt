@@ -1,12 +1,14 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  expect-audit (1): unused expect
+  expect-audit (1): invalid or misplaced expect comment
   fix: Place the expect on its anchor line with a non-empty reason, or remove it.
         test/corpus/y.jl:1:1
-  silent-catch (1): swallow
+          unused expect
+  silent-catch (1): catch block swallows exceptions
   fix: Catch only the expected exception type; rethrow() otherwise.
         src/a.jl:1:1
+          swallow
 
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
 Explain one finding: agentrulelint explain expect-audit

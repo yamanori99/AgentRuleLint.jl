@@ -176,6 +176,7 @@ const ANALYSIS_INCOMPLETE_RULE_DEF = RuleDef(
     "Fail closed when static analysis cannot finish (constant-fold budget).",
     "Make code harder to analyse in order to hide findings, or suppress this finding.",
     "Fix the syntax error, or simplify the expression, so the analysis can finish.",
+    "static analysis could not finish",
     RuleClassification.EXACT,
     Dict{Symbol, String}(),
     "analysis_incomplete.jl",

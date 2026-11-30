@@ -8,6 +8,9 @@ Surface try/catch blocks that hide failures instead of rethrowing or throwing on
 
 do_not:
 Use empty catch bodies, log-only handlers, or partial branches without rethrow to silence errors.
+
+title:
+catch block swallows exceptions
 anchor_line:
 The `try` keyword line of the `try`/`catch` (or `try`/`catch`/`finally`) expression.
 detail:

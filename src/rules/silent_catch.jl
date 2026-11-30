@@ -125,9 +125,9 @@ const SILENT_CATCH_RULE_DEF = RuleDef(
     "Surface try/catch blocks that hide failures instead of rethrowing or throwing on unhandled paths.",
     "Use empty catch bodies, log-only handlers, or partial branches without rethrow to silence errors.",
     "Catch only the expected exception type; rethrow() otherwise.",
+    "catch block swallows exceptions",
     RuleClassification.HEURISTIC,
     Dict{Symbol, String}(
-        :title => "catch block swallows exceptions",
         :warn_counts_as_handling => "false",
         :fix_test =>
             "Assert the exception with @test_throws ExceptionType r\"message\" expr (Julia 1.13 three-argument form); keep every existing message check.",

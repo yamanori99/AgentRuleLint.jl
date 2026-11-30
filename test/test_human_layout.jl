@@ -147,27 +147,73 @@ end
         out = AgentRuleLint.format_human(res; root = ROOT, io = io)
         _assert_layout_golden("mixed_dispositions.txt", out)
         @test occursin("Must fix:", out)
-        @test occursin("Needs owner approval:", out)
+        @test occursin("Needs approval:", out)
         @test occursin("Do not edit protected files", out)
         tail = join(split(strip(out), '\n')[max(1, end - 2):end], '\n')
         @test occursin("FAILED (exit", tail)
         @test occursin("protected-paths", tail)
     end
 
-    @testset "excerpt cap three per rule group" begin
+    @testset "excerpt on every finding line" begin
         paths = (
             joinpath("test", "corpus", "split_string.jl"),
             joinpath("test", "corpus", "block_expect.jl"),
             joinpath("test", "corpus", "expect_blank_line.jl"),
             joinpath("test", "corpus", "expect_anchor_mismatch.jl"),
         )
-        vs = [_layout_violation(path = p, line = 1, message = "same") for p in paths]
+        vs = [_layout_violation(path = p, line = 1, message = "detail $p") for p in paths]
         res = _layout_result(vs)
         out = AgentRuleLint.format_human(res; root = ROOT, io = io)
         loc_lines = filter(l -> startswith(l, "        test/corpus/"), split(out, '\n'; keepempty = false))
         @test length(loc_lines) == 4
         with_ticks = count(l -> occursin('`', l), loc_lines)
-        @test with_ticks == 3
+        @test with_ticks == 4
+        rule_headers = filter(l -> startswith(l, "  test-integrity ("), split(out, '\n'; keepempty = false))
+        @test length(rule_headers) == 1
+    end
+
+    @testset "one group per rule when details differ" begin
+        vs = [
+            _layout_violation(
+                rule_id = "unsafe-boundary",
+                fix = "Replace with a safe equivalent.",
+                message = "runtime eval (eval)",
+                path = "src/a.jl",
+                line = 1,
+            ),
+            _layout_violation(
+                rule_id = "unsafe-boundary",
+                fix = "Replace with a safe equivalent.",
+                message = "runtime eval (Core.eval)",
+                path = "src/b.jl",
+                line = 2,
+            ),
+            _layout_violation(
+                rule_id = "unsafe-boundary",
+                fix = "Replace with a safe equivalent.",
+                message = "unsafe_* call (unsafe_load)",
+                path = "src/c.jl",
+                line = 3,
+            ),
+            _layout_violation(
+                rule_id = "unsafe-boundary",
+                fix = "Replace with a safe equivalent.",
+                message = "unsafe boundary escape (@inbounds)",
+                path = "src/d.jl",
+                line = 4,
+            ),
+        ]
+        res = _layout_result(vs)
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io)
+        headers = filter(l -> startswith(l, "  unsafe-boundary ("), split(out, '\n'; keepempty = false))
+        @test length(headers) == 1
+        @test occursin("unsafe-boundary (4): runtime eval, unsafe_* call, or boundary-escape macro", out)
+        @test occursin("runtime eval (eval)", out)
+        @test occursin("runtime eval (Core.eval)", out)
+        @test occursin("unsafe_* call (unsafe_load)", out)
+        @test occursin("unsafe boundary escape (@inbounds)", out)
+        fix_lines = count(l -> startswith(l, "  fix:"), split(out, '\n'; keepempty = false))
+        @test fix_lines == 1
     end
 
     @testset "approval by review only" begin
@@ -198,7 +244,7 @@ end
         preview = "@@ -1,2 +1,2 @@\n-line2\n+changed"
         d = _layout_violation(
             rule_id = "protected-paths",
-            message = "protected; changed lines 2 (+1 -1)",
+            message = "protected; changed lines 2 (+1 -1), +3 more",
             disposition = AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL,
             fix = "",
             path = ".JETLSConfig.toml",
@@ -209,6 +255,22 @@ end
         _assert_layout_golden("protected_diff.txt", out)
         @test occursin("@@", out)
         @test occursin("+changed", out)
+        @test occursin("(3 more hunks)", out)
+    end
+
+    @testset "malformed expect multiline detail" begin
+        res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus", "expect_empty_reason.jl")])
+        out = AgentRuleLint.format_human(res; root = ROOT, io = io, output_width = 120)
+        @test occursin("reason is empty", out)
+        @test occursin("accepted form:", out)
+        @test !occursin("malformed expect comment: reason…", out)
+        lines = split(out, '\n'; keepempty = false)
+        prob = filter(l -> occursin("malformed expect comment:", l), lines)
+        acc = filter(l -> occursin("accepted form:", l), lines)
+        @test length(prob) >= 1 && length(acc) >= 1
+        @test startswith(first(prob), "          ")
+        @test startswith(first(acc), "          ")
+        @test prob != acc
     end
 end
 

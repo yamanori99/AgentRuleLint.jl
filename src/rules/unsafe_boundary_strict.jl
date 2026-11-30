@@ -23,6 +23,7 @@ const UNSAFE_BOUNDARY_STRICT_RULE_DEF = RuleDef(
     "Flag @inbounds, @generated, and @assume_effects, which can cause undefined behaviour when wrong (opt-in preset).",
     "Add these annotations without a demonstrated need.",
     "Remove the annotation unless it is required and justified.",
+    "@inbounds, @generated, or @assume_effects",
     RuleClassification.EXACT,
     Dict{Symbol, String}(),
     "unsafe_boundary_strict.jl",

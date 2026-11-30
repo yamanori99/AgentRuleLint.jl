@@ -8,6 +8,9 @@ Protect designated policy, lockfiles, and workflow paths from silent edits.
 
 do_not:
 Edit protected files, weaken compat, or rename paths to evade review.
+
+title:
+protected file changed
 detail:
 Group: integrity. Level: forbid (no inline expects).
 

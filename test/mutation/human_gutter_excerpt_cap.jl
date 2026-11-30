@@ -22,50 +22,6 @@ run_source_mutation(;
 )
 
 run_source_mutation(;
-    name = "human excerpt cap not enforced",
-    rel_path = "src/format/grouping.jl",
-    needle = "const HUMAN_EXCERPT_CAP = 3",
-    replacement = "const HUMAN_EXCERPT_CAP = typemax(Int)",
-    verify = root -> begin
-        script = """
-        using AgentRuleLint
-        root = normpath(joinpath(dirname(pathof(AgentRuleLint)), ".."))
-        paths = [
-            joinpath("test", "corpus", "split_string.jl"),
-            joinpath("test", "corpus", "block_expect.jl"),
-            joinpath("test", "corpus", "expect_blank_line.jl"),
-            joinpath("test", "corpus", "expect_anchor_mismatch.jl"),
-        ]
-        vs = AgentRuleLint.Violation[]
-        for p in paths
-            push!(vs, AgentRuleLint.Violation(
-                "test-integrity",
-                AgentRuleLint.Origin.AGENTRULELINT,
-                AgentRuleLint.Level.DENY,
-                p,
-                AgentRuleLint.Span(1, 1, 1, 5),
-                1,
-                "",
-                AgentRuleLint.ExpectStatus.NONE,
-                false,
-                "same",
-                "intent",
-                "do_not",
-                AgentRuleLint.FindingDisposition.MUST_FIX,
-            ))
-        end
-        res = AgentRuleLint.CheckResult(vs, true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 4)
-        io = IOContext(IOBuffer(), :color => false)
-        out = AgentRuleLint.format_human(res; root = root, io = io, output_width = 140)
-        loc_lines = filter(l -> startswith(l, "        test/corpus/"), split(out, '\\n'; keepempty = false))
-        with_ticks = count(l -> occursin('`', l), loc_lines)
-        with_ticks > 3 ? exit($_DETECT) : exit(0)
-        """
-        return mutation_verify_script(root, script; dir = root)
-    end,
-)
-
-run_source_mutation(;
     name = "human inline excerpt budget uncapped",
     rel_path = "src/format/human.jl",
     needle = "return _human_backtick_excerpt_line(loc_part, snip, width)",
@@ -80,7 +36,7 @@ run_source_mutation(;
         isempty(hits) && exit(3)
         d = first(hits)
         cap = 80
-        line = AgentRuleLint._human_finding_line(root, d, true, cap)
+        line = AgentRuleLint._human_finding_line(root, d, "", cap)
         AgentRuleLint.visible_textwidth(line) > 200 ? exit($_DETECT) : exit(0)
         """
         return mutation_verify_script(root, script; dir = root)

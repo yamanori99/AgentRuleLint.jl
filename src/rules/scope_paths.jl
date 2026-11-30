@@ -131,6 +131,7 @@ const SCOPE_PATHS_RULE_DEF = RuleDef(
     "Reject diff changes outside a trusted path allowlist.",
     "Edit files outside --allow-paths scope passed from CI or a human wrapper.",
     "Revert changes outside the allowed paths, or ask whoever set --allow-paths to widen it.",
+    "change outside allowed paths",
     RuleClassification.EXACT,
     Dict{Symbol, String}(),
     "scope_paths.jl",

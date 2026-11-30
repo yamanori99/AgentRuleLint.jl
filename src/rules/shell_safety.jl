@@ -82,6 +82,7 @@ const SHELL_SAFETY_RULE_DEF = RuleDef(
     "Reject hazardous process patterns in statically known shell/Cmd literals (pkill, killall, remote shells, sudo).",
     "Assemble or disguise command names so the check cannot see them.",
     "Target the exact process; do not escalate privileges or run remote or opaque shells.",
+    "hazardous shell or process pattern",
     RuleClassification.HEURISTIC,
     Dict{Symbol, String}(),
     "shell_safety.jl",

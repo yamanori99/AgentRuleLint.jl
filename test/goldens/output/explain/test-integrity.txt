@@ -8,6 +8,9 @@ Block hollow or weakened tests that always pass or shrink CI coverage.
 
 do_not:
 Weaken, skip, or remove tests so they pass without exercising the code.
+
+title:
+vacuous or weakened test assertion
 detail:
 Built-in levels are per detection row (see docs/test-integrity-classification.md).
 Forbid rows (trivial @test, exit in the driver, deleted test/runtests.jl) stay at

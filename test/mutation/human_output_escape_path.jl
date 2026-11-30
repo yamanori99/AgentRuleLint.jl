@@ -29,8 +29,8 @@ run_source_mutation(;
         res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(),
             AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
         out = AgentRuleLint.format_human(res; root = pwd(), io = IOContext(IOBuffer(), :color => false))
-        findings = filter(l -> startswith(l, "        "), split(out, '\\n'; keepempty = false))
-        (length(findings) == 1 && occursin("\\\\n", only(findings))) ? exit(0) : exit($_DETECT)
+        loc_lines = filter(l -> startswith(l, "        ") && !startswith(l, "          "), split(out, '\\n'; keepempty = false))
+        (length(loc_lines) == 1 && occursin("\\\\n", only(loc_lines))) ? exit(0) : exit($_DETECT)
         """
         return mutation_verify_script(root, script; dir = root)
     end,

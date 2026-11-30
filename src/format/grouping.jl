@@ -1,4 +1,3 @@
-const HUMAN_EXCERPT_CAP = 3
 const HUMAN_LOCATION_CAP_TOTAL = 200
 
 const _HUMAN_DISPOSITION_ORDER = (
@@ -9,7 +8,7 @@ const _HUMAN_DISPOSITION_ORDER = (
 
 struct HumanRuleGroup
     rule_id::String
-    message::String
+    title::String
     fix::String
     findings::Vector{Violation}
 end
@@ -23,11 +22,27 @@ function _human_disposition_sort_key(d::Violation)
     return (d.path, d.span.start_line, d.span.start_col, d.span.end_line, d.span.end_col)
 end
 
-function _human_rule_group_key(rule_id::String, message::String)
-    return (rule_id, message)
+function _human_rule_group_key(rule_id::String, fix::String)
+    return (rule_id, fix)
 end
 
-"""Group active violations by disposition, then by (rule_id, message). Policy-free."""
+"""Built-in rule one-line title for human group headers; project rules use `rule_id`."""
+function human_rule_title(rule_id::String)
+    def = get(RULE_DEFS_BY_ID, rule_id, nothing)
+    def === nothing && return rule_id
+    return isempty(def.title) ? rule_id : def.title
+end
+
+"""Per-finding detail for human layout (not parsed from `message`)."""
+function human_finding_detail(d::Violation, title::AbstractString)
+    d.rule_id == PROTECTED_PATHS_RULE && return ""
+    msg = strip(d.message)
+    isempty(msg) && return ""
+    msg == title && return ""
+    return msg
+end
+
+"""Group active violations by disposition, then by (rule_id, fix). Policy-free."""
 function group_human_findings(violations::Vector{Violation})::Vector{HumanDispositionSection}
     by_disp = Dict{FindingDisposition.T, Vector{Violation}}()
     for d in violations
@@ -39,21 +54,17 @@ function group_human_findings(violations::Vector{Violation})::Vector{HumanDispos
         vs = get(by_disp, disp, nothing)
         vs === nothing && continue
         isempty(vs) && continue
-        by_rule_msg = Dict{Tuple{String, String}, Vector{Violation}}()
+        by_rule_fix = Dict{Tuple{String, String}, Vector{Violation}}()
         for d in vs
-            key = _human_rule_group_key(d.rule_id, d.message)
-            push!(get!(by_rule_msg, key, Violation[]), d)
+            key = _human_rule_group_key(d.rule_id, d.fix)
+            push!(get!(by_rule_fix, key, Violation[]), d)
         end
         groups = HumanRuleGroup[]
-        for ((rule_id, message), ds) in by_rule_msg
+        for ((rule_id, fix), ds) in by_rule_fix
             sort!(ds; by = _human_disposition_sort_key)
-            fix = ""
-            for d in ds
-                !isempty(d.fix) && (fix = d.fix; break)
-            end
-            push!(groups, HumanRuleGroup(rule_id, message, fix, ds))
+            push!(groups, HumanRuleGroup(rule_id, human_rule_title(rule_id), fix, ds))
         end
-        sort!(groups; by = g -> (-length(g.findings), g.rule_id, g.message))
+        sort!(groups; by = g -> (-length(g.findings), g.rule_id, g.fix))
         push!(out, HumanDispositionSection(disp, groups))
     end
     return out
@@ -61,7 +72,7 @@ end
 
 function human_disposition_title(disp::FindingDisposition.T)
     disp == FindingDisposition.MUST_FIX && return "Must fix:"
-    disp == FindingDisposition.NEEDS_HUMAN_APPROVAL && return "Needs owner approval:"
+    disp == FindingDisposition.NEEDS_HUMAN_APPROVAL && return "Needs approval:"
     disp == FindingDisposition.INFORMATION && return "Information:"
     throw(InternalError("internal: unknown disposition $disp"))
 end
@@ -150,4 +161,11 @@ function _protected_stats_suffix(message::AbstractString)
     m = match(r"\(\+(\d+) -(\d+)\)", message)
     m === nothing && return ""
     return " (+$(m.captures[1]) -$(m.captures[2]))"
+end
+
+function _protected_more_hunks_suffix(message::AbstractString)
+    m = match(r", \+(\d+) more", message)
+    m === nothing && return ""
+    n = m.captures[1]
+    return "($n more hunks)"
 end

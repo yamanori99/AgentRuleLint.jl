@@ -8,6 +8,9 @@ Keep violation and expect ceilings monotonic (down only).
 
 do_not:
 Raise ceilings or leave stale slack after counts decrease.
+
+title:
+ceiling count increased above baseline
 expect_anchor:
 N/A.
 

@@ -223,11 +223,18 @@ end
                     AgentRuleLint.format_human(res; root = fixture_root, io = plain, output_width = cap)
                 end
                 @test out_pipe == out_cols
-                findings = filter(l -> occursin('`', AgentRuleLint.strip_ansi(l)), split(out_pipe, '\n'; keepempty = false))
-                @test !isempty(findings)
-                finding = first(findings)
+                body_lines = filter(
+                    l -> startswith(AgentRuleLint.strip_ansi(l), "        "),
+                    split(out_pipe, '\n'; keepempty = false),
+                )
+                @test !isempty(body_lines)
+                finding = first(body_lines)
                 @test startswith(AgentRuleLint.strip_ansi(finding), "        ")
                 @test textwidth(AgentRuleLint.strip_ansi(finding)) <= cap
+                if cap >= 80
+                    excerpt_lines = filter(l -> occursin('`', AgentRuleLint.strip_ansi(l)), body_lines)
+                    @test !isempty(excerpt_lines)
+                end
             end
         finally
             rm(fixture_root, recursive = true, force = true)
@@ -301,6 +308,30 @@ end
         line2 = AgentRuleLint.truncate_quoted_line("> ", only_cjk, 8)
         @test textwidth(line2) <= 8
         @test endswith(strip(line2), "…")
+    end
+
+    @testset "width 80 snippets and full detail lines" begin
+        res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus")])
+        plain = IOContext(IOBuffer(), :color => false)
+        out = AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = 80)
+        lines = split(out, '\n'; keepempty = false)
+        for d in res.violations
+            d.suppressed && continue
+            raw = AgentRuleLint.snippet_for_violation(ROOT, d)
+            isempty(raw) && continue
+            loc = AgentRuleLint.format_human_loc(d)
+            loc_hits = filter(l -> occursin(loc, l) && startswith(l, "        "), lines)
+            isempty(loc_hits) && continue
+            @test any(l -> occursin('`', l), loc_hits)
+        end
+        for l in lines
+            startswith(l, "          ") || continue
+            body = l[11:end]
+            startswith(body, "@@") && continue
+            (startswith(body, "+") || startswith(body, "-")) && continue
+            occursin(" more hunks)", body) && continue
+            @test !endswith(strip(l), "…")
+        end
     end
 
     @testset "locations are not truncated" begin

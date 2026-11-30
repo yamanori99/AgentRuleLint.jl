@@ -534,6 +534,7 @@ const UNSAFE_BOUNDARY_RULE_DEF = RuleDef(
     "Keep runtime evaluation, metaprogramming escapes, and FFI calls inside reviewed module or path boundaries.",
     "Disguise runtime evaluation, FFI, or unsafe calls, or widen allow_modules / allow_globs to avoid review.",
     "Replace with a safe equivalent.",
+    "runtime eval, unsafe_* call, or boundary-escape macro",
     RuleClassification.HEURISTIC,
     Dict{Symbol, String}(),
     "unsafe_boundary.jl",

@@ -8,6 +8,9 @@ Reject hazardous process patterns in statically known shell/Cmd literals (pkill,
 
 do_not:
 Assemble or disguise command names so the check cannot see them.
+
+title:
+hazardous shell or process pattern
 anchor_line:
 `run(`, `open(`, `read(`, `pipeline(`, backtick Cmd, or `Cmd(`.
 config:

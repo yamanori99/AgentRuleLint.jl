@@ -111,7 +111,7 @@ function format_explain_rule(spec::RuleSpec; enabled::Bool = true)
 
     do_not:
     $(spec.do_not)"""
-    title = get(spec.extra, :title, "")
+    title = def === nothing ? "" : def.title
     !isempty(title) && (body *= "\n\ntitle:\n$title")
     body *= _explain_optional_block("anchor_line", anchor_line)
     body *= _explain_optional_block("syntax", syntax)
