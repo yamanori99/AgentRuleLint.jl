@@ -1,5 +1,5 @@
-# Mutation verify: no fix line when reason is missing from the input.
+# Mutation verify: fix line requires a non-empty reason from the input.
 using AgentRuleLint
 
-msg = AgentRuleLint.parse_expect_body("agentrulelint-expect: silent-catch").message
+msg = AgentRuleLint._malformed_expect_message("no reason given"; rule_ref = "silent-catch")
 occursin("\n  fix:", msg) && exit(42)

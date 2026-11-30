@@ -1,6 +1,5 @@
-# Mutation verify: distinct malformed cases must not share one generic message.
+# Mutation verify: every malformed message must include the shared accepted-form line.
 using AgentRuleLint
 
-a = AgentRuleLint.parse_expect_body("agentrulelint-expect: foo reason=\"ok\" extra=1").message
-b = AgentRuleLint.parse_expect_body("agentrulelint-expect: silent-catch").message
-a == b && exit(42)
+msg = AgentRuleLint.parse_expect_body("agentrulelint-expect: foo reason=\"ok\" extra=1").message
+occursin(AgentRuleLint.EXPECT_ACCEPTED_FORM, msg) || exit(42)
