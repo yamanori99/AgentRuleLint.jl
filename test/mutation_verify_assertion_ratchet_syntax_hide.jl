@@ -18,14 +18,13 @@ AgentRuleLint.git_run_scope() do
         write(joinpath(dir, "test", "case.jl"), _HIDE_BAD)
         git_commit_all!(dir, "head syntax hides assertion")
         res, contexts = AgentRuleLint.run_check_pipeline(dir; diff_base = "HEAD^1")
-        incomplete = filter(d -> d.rule_id == "analysis-incomplete" && !d.suppressed, res.violations)
-        ratchet = filter(
-            d -> d.rule_id == "test-integrity" && occursin("assertion count decreased", d.message),
+        incomplete = filter(
+            d -> d.rule_id == "analysis-incomplete" &&
+                occursin("(test-integrity)", d.message) &&
+                !d.suppressed,
             res.violations,
         )
-        parse_fail = any(fc -> fc.parse_error !== nothing, contexts)
-        silent_pass = isempty(incomplete) && isempty(ratchet) && !parse_fail
-        exit(silent_pass ? 42 : 0)
+        exit(isempty(incomplete) ? 42 : 0)
     finally
         rm(dir, recursive = true, force = true)
     end

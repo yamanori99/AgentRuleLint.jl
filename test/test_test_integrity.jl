@@ -1446,8 +1446,8 @@
     end
 
     @testset "diff: assertion count ratchet (#180)" begin
-        const _ARL_RAT_TWO = "v = 1\n@test v == 1\nw = 2\n@test w == 2\n"
-        const _ARL_RAT_ONE = "v = 1\n@test v == 1\n"
+        _ARL_RAT_TWO = "v = 1\n@test v == 1\nw = 2\n@test w == 2\n"
+        _ARL_RAT_ONE = "v = 1\n@test v == 1\n"
 
         @testset "hits" begin
             for (name, setup!) in (
@@ -1579,8 +1579,7 @@
         end
 
         @testset "head syntax error hiding @test is fail-closed (#180)" begin
-            const _ARL_RAT_SYNTAX_HIDE =
-                "v = 1\n@test v == 1\n>>>>\nw = 2\n@test w == 2\n"
+            _ARL_RAT_SYNTAX_HIDE = "v = 1\n@test v == 1\n>>>>\nw = 2\n@test w == 2\n"
             dir = abspath(mktempdir())
             try
                 init_git_repo!(dir)

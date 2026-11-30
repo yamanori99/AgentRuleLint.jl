@@ -1083,8 +1083,18 @@ function _read_suite_test_file(
     end
     fc = _context_for_path(contexts, norm)
     if fc !== nothing
-        fc.tree === nothing && return nothing
-        return (fc.parsed.normalized, fc.tree)
+        if fc.tree !== nothing
+            return (fc.parsed.normalized, fc.tree)
+        end
+        fail_closed_parse || return nothing
+        tree = _parse_suite_source(
+            fc.parsed.normalized,
+            norm,
+            syntax_version;
+            fail_closed_parse = true,
+        )
+        tree === nothing && return nothing
+        return (fc.parsed.normalized, tree)
     end
     ap = joinpath(abspath(root), norm)
     isfile(ap) || return nothing
