@@ -1,12 +1,13 @@
 include("mutation_lib.jl")
 
 const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
+const _RENAME_LINE2_EXPECT = "Set([2])"
 
 run_source_mutation(;
     name = "diff unified drop rename path pair",
     rel_path = "src/diff.jl",
-    needle = "return [o, p]",
-    replacement = "return [o]",
+    needle = "append!(args, _git_diff_path_args(path_status, path, old_path))",
+    replacement = "push!(args, normalize_path(path))",
     verify = root -> begin
         script = """
         using AgentRuleLint
@@ -19,10 +20,10 @@ run_source_mutation(;
                 AgentRuleLint.run_git_cmd(dir, "add", "-A"; cwd = dir)
                 AgentRuleLint.run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", m; cwd = dir)
             end
-            write(joinpath(dir, "src.jl"), "x = 1\\n")
+            write(joinpath(dir, "src.jl"), "a = 1\\nb = 1\\nc = 1\\n")
             commit!("base")
             AgentRuleLint.run_git_cmd(dir, "mv", "src.jl", "dst.jl"; cwd = dir)
-            write(joinpath(dir, "dst.jl"), "x = 2\\n")
+            write(joinpath(dir, "dst.jl"), "a = 1\\nb = 2\\nc = 1\\n")
             commit!("head")
             lines = AgentRuleLint.git_diff_changed_lines(
                 dir,
@@ -31,7 +32,7 @@ run_source_mutation(;
                 path_status = 'R',
                 old_path = "src.jl",
             )
-            isempty(lines) ? exit($_DETECT) : exit(0)
+            lines == $_RENAME_LINE2_EXPECT ? exit(0) : exit($_DETECT)
         catch err
             err isa AgentRuleLint.GitError || rethrow(err)
             exit($_DETECT)
