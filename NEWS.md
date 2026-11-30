@@ -4,6 +4,21 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Config rule table `level` defaults ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283))
+
+**[CI-breaking]** Omitting `level` in a `[rules.<id>]` table now uses each rule's
+`RuleDef` default instead of always defaulting to `deny`. For example,
+`[rules.silent-catch]` without `level` resolves to `warn`.
+
+**[CI-breaking]** `expect-audit` stays enabled when its table is omitted; its
+effective level remains `forbid`. Setting `rules.expect-audit.level` below
+`forbid` is a `ConfigError` (exit 2).
+
+**[CI-breaking]** A `[rules.<id>]` table without `level` is a `ConfigError` when
+the rule's `RuleDef` default is `allow` (today: `test-integrity-skip-reason`), or
+for `[rules.test-integrity]` (built-in detection levels vary by row). Set
+`rules.<id>.level` explicitly.
+
 ### test-integrity: `--diff` runtests removal fail-open gaps ([#271](https://github.com/yamanori99/AgentRuleLint.jl/issues/271), [#272](https://github.com/yamanori99/AgentRuleLint.jl/issues/272))
 
 Whole-file `test-integrity` findings (including `test/runtests.jl` entry removals) are no longer

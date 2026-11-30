@@ -257,14 +257,12 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
                 end
                 @test load_cfg(frag) isa AgentRuleLint.PolicyBundle
             end
-            level_line = id == "protected-paths" ? "level = \"forbid\"\n" : ""
+            integrity = id in AgentRuleLint.INTEGRITY_FORBID_RULES
+            level_line = integrity ? "level = \"forbid\"\n" : ""
             for common in AgentRuleLint.RULE_COMMON_CONFIG_TABLE
                 if common.key == "level"
-                    if id == "protected-paths"
-                        @test load_cfg("[rules.$id]\nlevel = \"forbid\"\n") isa AgentRuleLint.PolicyBundle
-                    else
-                        @test load_cfg("[rules.$id]\nlevel = \"deny\"\n") isa AgentRuleLint.PolicyBundle
-                    end
+                    wire = integrity ? "forbid" : "deny"
+                    @test load_cfg("[rules.$id]\nlevel = \"$wire\"\n") isa AgentRuleLint.PolicyBundle
                     continue
                 end
                 val = common.key == "intent" ? "i" : "d"
