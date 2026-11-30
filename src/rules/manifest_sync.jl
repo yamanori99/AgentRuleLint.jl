@@ -874,6 +874,7 @@ const MANIFEST_SYNC_RULE_DEF = RuleDef(
     Level.DENY,
     "Tracked Manifest.toml files must stay consistent with Project.toml (integrity).",
     "Edit [deps] or other resolve sections without updating the tracked manifest.",
+    "Update the tracked manifest to match Project.toml (resolve with Pkg).",
     Dict{Symbol, String}(:group => "integrity"),
     "manifest_sync.jl",
     "test_manifest_sync.jl",

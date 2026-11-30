@@ -35,6 +35,7 @@ include("format/json.jl")
 include("format/width.jl")
 include("format/snippet.jl")
 include("format/common.jl")
+include("format/grouping.jl")
 include("format/human.jl")
 include("format/agent.jl")
 include("format/report.jl")
@@ -124,6 +125,7 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         :syntax_version => nothing,
         :diagnostic_width => nothing,
         :approval_by_review => false,
+        :color => nothing,
     )
     i = 1
     positional = String[]
@@ -216,6 +218,17 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
             continue
         elseif startswith(a, "--approval-by-review=")
             throw(ArgumentError("--approval-by-review does not take a value (use --approval-by-review)"))
+        elseif a == "--color"
+            opts[:color] !== nothing && throw(ArgumentError("duplicate --color"))
+            if i + 1 > length(rest) || startswith(rest[i + 1], "-")
+                throw(ArgumentError("--color requires auto|always|never"))
+            end
+            opts[:color] = parse_cli_color(rest[i + 1])
+            i += 2
+            continue
+        elseif startswith(a, "--color=")
+            opts[:color] !== nothing && throw(ArgumentError("duplicate --color"))
+            opts[:color] = parse_cli_color(a[(length("--color=") + 1):end])
         elseif a == "--write"
             cmd == "ratchet" || throw(
                 ArgumentError("unknown option for $cmd: --write (use agentrulelint ratchet --write)"),
@@ -271,11 +284,19 @@ function _emit_config_notice_stderr(result::CheckResult, fmt::OutputFormat.T)
     return nothing
 end
 
+function _cli_respects_no_color()
+    return haskey(ENV, "NO_COLOR") && !isempty(get(ENV, "NO_COLOR", ""))
+end
+
 function _emit(result::CheckResult, fmt::OutputFormat.T, opts; root::AbstractString = pwd())
     _emit_config_notice_stderr(result, fmt)
     out_path = opts[:output]
     if out_path === nothing
-        io = IOContext(stdout, :color => stdout isa Base.TTY)
+        io = resolve_cli_color(
+            stdout,
+            something(opts[:color], :auto);
+            respect_no_color = _cli_respects_no_color(),
+        )
         dw = opts[:diagnostic_width]
         text = if fmt === OutputFormat.JSON
             format_json(result)
@@ -454,6 +475,7 @@ function _print_cli_help(cmd::String)
                                           Fail at this level or above (default warn; CLI overrides config)
               --syntax-version MAJOR.MINOR  Julia syntax version for parsing (overrides target [compat] julia)
               --diagnostic-width N          Human output width (default 140 off TTY, else terminal width)
+              --color auto|always|never     Human ANSI color (default auto; NO_COLOR disables)
               --approval-by-review          Defer protected-paths findings from exit (CLI only; see docs/review-findings.md)
 
             Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.

@@ -38,6 +38,8 @@ struct Violation
     intent::String
     do_not::String
     disposition::FindingDisposition.T
+    fix::String
+    diff_preview::String
 
     function Violation(
             rule_id::String,
@@ -52,7 +54,9 @@ struct Violation
             message::String,
             intent::String,
             do_not::String,
-            disposition::FindingDisposition.T = FindingDisposition.MUST_FIX,
+            disposition::FindingDisposition.T = FindingDisposition.MUST_FIX;
+            fix::String = "",
+            diff_preview::String = "",
         )
         return new(
             rule_id,
@@ -68,6 +72,8 @@ struct Violation
             intent,
             do_not,
             disposition,
+            fix,
+            diff_preview,
         )
     end
 end
@@ -241,6 +247,7 @@ struct RuleSpec
     level::Level.T
     intent::String
     do_not::String
+    fix::String
     extra::Dict{Symbol, String}
 end
 public CheckResult, ConfigError, GitError, InternalError, RuleSpec, SourceError, Span, Violation
@@ -256,6 +263,7 @@ struct RuleDef
     default_level::Level.T
     intent::String
     do_not::String
+    fix::String
     extra::Dict{Symbol, String}
     source_file::String
     test_file::String
@@ -263,7 +271,7 @@ struct RuleDef
 end
 
 function rule_def_to_spec(def::RuleDef)
-    return RuleSpec(def.id, def.origin, def.default_level, def.intent, def.do_not, copy(def.extra))
+    return RuleSpec(def.id, def.origin, def.default_level, def.intent, def.do_not, def.fix, copy(def.extra))
 end
 
 struct ShellSafetyConfig

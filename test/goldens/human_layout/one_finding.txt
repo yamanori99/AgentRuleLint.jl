@@ -1,0 +1,10 @@
+Must fix:
+  (fix the code; do not suppress the finding or weaken the test)
+
+  test-integrity (1): trivial @test true
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/x.jl:1:1
+
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
+Explain one finding: agentrulelint explain test-integrity
+FAILED (exit 1): fix 1 (test-integrity 1).

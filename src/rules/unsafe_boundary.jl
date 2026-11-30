@@ -594,6 +594,7 @@ const UNSAFE_BOUNDARY_RULE_DEF = RuleDef(
     Level.WARN,
     "Keep runtime evaluation, metaprogramming escapes, and FFI calls inside reviewed module or path boundaries.",
     "Alias Core.eval to a local name, pass eval/Meta.parse/ccall/invokelatest as values, split strings, Expr(:call,:eval,...), or hide calls outside allow_modules / allow_globs.",
+    "Replace with a safe equivalent.",
     Dict{Symbol, String}(),
     "unsafe_boundary.jl",
     "test_unsafe_boundary.jl",
