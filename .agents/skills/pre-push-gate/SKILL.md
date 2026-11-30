@@ -55,13 +55,66 @@ set -o pipefail; JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --pro
 ```
 
 Confirm Aqua and `test/test_runic_invariance.jl`. The command's exit status is
-the suite result. Then:
+the suite result.
+
+### Mutation harnesses (local: related ones; CI: all)
+
+CI runs every harness on every PR (#75). Locally, run the harnesses related to your
+change: every harness this branch adds or changes, and every harness that mutates a
+`src/` file this branch changes. The list comes from the diff, not from judgement:
 
 ```bash
-JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --project=. test/mutation/run_all.jl
+base="$(git merge-base origin/main HEAD)"
+changed_src="$(git diff --name-only "$base" HEAD -- src)"
+{
+  git diff --name-only --diff-filter=AM "$base" HEAD -- 'test/mutation/*.jl'
+  for f in $changed_src; do
+    grep -l -F "rel_path = \"$f\"" test/mutation/*.jl || true
+  done
+} | grep -v -E '/(mutation_lib|run_all|run_all_lib)\.jl$' | sort -u > /tmp/agentrulelint-mutation-local.txt
+cat /tmp/agentrulelint-mutation-local.txt
+(
+  while read -r h; do
+    echo "== $h"
+    JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --project=. "$h" || { echo "FAIL $h"; exit 1; }
+  done < /tmp/agentrulelint-mutation-local.txt
+)
 ```
 
-Every harness must PASS. On `Pkg.test` failure, read the digest at the end of
+`grep -l ... || true` only stops a missing match from ending the loop; it never hides
+a harness failure. The loop runs in a subshell, so a failing harness stops the loop with
+exit status 1 without closing your shell. Report the list and each result. If the list
+is empty, say so.
+
+Run the full set with `test/mutation/run_all.jl` (no pipe) when you change
+`test/mutation/mutation_lib.jl`, `run_all_lib.jl`, `test/shard_lib.jl`, or code shared by
+many harnesses, or when CI reports a mutation failure.
+
+Before asking for review, report CI for the pushed head verbatim, including all
+`Mutation tests` shards. CI is the full check; the local run is not a substitute.
+
+### Dogfood record (in the PR description)
+
+Add this section to every PR description. One line per finding that dogfood reported
+on this branch, each marked `fixed`, `expected`, `suppressed`, or `gone without a fix`,
+then the final verdict on the pushed head, copied verbatim:
+
+```markdown
+## Dogfood record
+
+Findings before fixing (`<SHA>`):
+- `src/io.jl:40` silent-catch: fixed in `<SHA>`, catch only ArgumentError and rethrow
+- `schemas/config.schema.json:33` protected-paths: expected, regenerated with write_schemas()
+
+Final verdict (pushed head `<SHA>`): `PASSED (exit 0): ask 1 (protected-paths 1).`
+```
+
+If dogfood never reported a finding, write `No findings on any run.` For `suppressed`,
+quote the expect line. For `gone without a fix`, say how it disappeared (code moved,
+file renamed, string split, test removed); never make a finding disappear that way to
+get a clean run.
+
+On `Pkg.test` failure, read the digest at the end of
 the log or `test/last_failures.txt`. Do not re-run the full suite only to see
 which tests failed.
 
