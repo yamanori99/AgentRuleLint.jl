@@ -108,6 +108,35 @@ const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
         end
     end
 
+    @testset "nul-bearing file probe record is binary" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, "nul_binary.dat"), UInt8[0x61, 0x00, 0x0A])
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "nul_binary.dat"), UInt8[0x61, 0x00, 0x62, 0x0A])
+            git_commit_all!(dir, "head")
+            cd(dir) do
+                prefix = "--diff requires git: git diff failed for base=HEAD^1"
+                probe_map = AgentRuleLint._git_diff_probe_numstat_map(dir, "HEAD^1", prefix)
+                @test haskey(probe_map, "nul_binary.dat")
+                @test AgentRuleLint._numstat_line_binary(probe_map["nul_binary.dat"])
+                @test !haskey(probe_map, "other.jl")
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "hunk totals include ++ and -- content lines" begin
+        body = "@@ -1,1 +1,1 @@\n-- comment\n+++counter\n"
+        stats = AgentRuleLint._parse_unified_hunk_stats(body)
+        add, del = AgentRuleLint._unified_hunk_content_line_totals(body)
+        @test stats.new_sum == add
+        @test stats.old_sum == del
+        AgentRuleLint._changed_lines_from_diff_output(body, "", "target.jl")
+    end
+
     @testset "hand-made hunk header disagreement still fails closed" begin
         body = "@@ -10,3 +10,1 @@\n+only\n"
         @test_throws AgentRuleLint.GitError r"disagree with diff content" begin
