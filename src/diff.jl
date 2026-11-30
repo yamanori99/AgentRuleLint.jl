@@ -692,7 +692,7 @@ end
 function build_diff_scope(root::AbstractString, base::AbstractString)
     root = _git_root(root)
     base = verify_diff_base_ref(root, base)
-    events = git_diff_path_events(root, base)
+    events = git_diff_path_events_with_untracked(root, base)
     old_path_for = Dict{String, String}()
     for ev in events
         ev.status in _DIFF_NAME_STATUS_PAIR && (old_path_for[ev.path] = ev.old_path)
@@ -739,7 +739,7 @@ end
 function resolve_diff_paths(root::AbstractString; base = nothing, explicit_paths = String[])
     isempty(explicit_paths) || return normalize_path.(explicit_paths)
     base === nothing && return String[]
-    return [p for (_, p) in git_diff_name_status(root, base)]
+    return [p for (st, p) in _git_diff_entries_plus_untracked(root, base) if st != 'D']
 end
 
 function diff_path_status(scope::DiffScope, relpath::AbstractString)

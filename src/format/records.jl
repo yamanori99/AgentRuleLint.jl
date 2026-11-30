@@ -54,6 +54,8 @@ end
 struct SummaryRecord
     complete::Bool
     exit_code::Int
+    files_tracked::Int
+    files_untracked::Int
     rules::Int
     suppressed::Int
     threshold::Level.T
@@ -72,6 +74,8 @@ function SummaryRecord(result::CheckResult)
     return SummaryRecord(
         result.complete,
         result.exit_code,
+        result.files_tracked_checked,
+        result.files_untracked_checked,
         n_rules,
         result.suppressed_count,
         result.exit_severity,

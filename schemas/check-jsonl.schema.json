@@ -194,6 +194,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "files_tracked": {
+          "type": "integer"
+        },
+        "files_untracked": {
+          "type": "integer"
+        },
         "rules": {
           "type": "integer"
         },
@@ -228,6 +234,8 @@
       "required": [
         "complete",
         "exit_code",
+        "files_tracked",
+        "files_untracked",
         "rules",
         "suppressed",
         "threshold",

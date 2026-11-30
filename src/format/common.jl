@@ -109,7 +109,12 @@ function human_policy_banner(result::CheckResult, version::AbstractString)
     else
         ", git: $(result.git_executable) @ $(result.git_version)"
     end
-    return "AgentRuleLint v$version ($base, pos: utf8-line-col$git_s)"
+    files_s = if isempty(result.git_executable)
+        ""
+    else
+        ", files: $(result.files_tracked_checked) tracked, $(result.files_untracked_checked) untracked"
+    end
+    return "AgentRuleLint v$version ($base, pos: utf8-line-col$git_s$files_s)"
 end
 
 function _below_threshold_phrase(result::CheckResult)

@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### One file set for plain `check` and `--diff` ([#158](https://github.com/yamanori99/AgentRuleLint.jl/issues/158))
+
+**[CI-breaking]** Plain `check` no longer lints ignored files; only tracked paths (including
+tracked paths that match `.gitignore`) and untracked, not-ignored paths are checked. Git is
+required for repository-wide checks (fail closed, exit 2, no directory walk). Local `check --diff`
+now includes untracked, not-ignored files as added. Human and JSON output report tracked and
+untracked file counts on the provenance line and in the JSON `summary` record.
+
 ### Drop `agent` output format ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 
 **[CI-breaking]** `--format agent` and `default_format = "agent"` are removed. They exit 2
