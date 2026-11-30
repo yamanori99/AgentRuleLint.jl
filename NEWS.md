@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### JSON diagnostics require `disposition` ([#261](https://github.com/yamanori99/AgentRuleLint.jl/issues/261))
+
+**[CI-breaking]** Every `diagnostic` record in `check --format json` now includes
+`disposition` (`must-fix`, `needs-human-approval`, or `information`). The JSONL
+schema marks the field required. Previously, default runs omitted it; only
+`--approval-by-review` JSON included it, so validators or scripts that assumed
+the key was absent on ordinary output must accept it always.
+
 ### Drop `agent` output format ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 
 **[CI-breaking]** `--format agent` and `default_format = "agent"` are removed. They exit 2

@@ -129,7 +129,7 @@ SpanRecord(s::Span) = SpanRecord(s.end_col, s.end_line, s.start_col, s.start_lin
 """One JSONL `diagnostic` object (field order matches sorted JSON key order)."""
 struct DiagnosticRecord
     anchor_line::Int
-    disposition::Union{Nothing, FindingDisposition.T}
+    disposition::FindingDisposition.T
     expect_status::ExpectStatus.T
     fingerprint::String
     level::Level.T
@@ -142,11 +142,10 @@ struct DiagnosticRecord
     type::String
 end
 
-function DiagnosticRecord(d::Violation; approval_by_review::Bool = false)::DiagnosticRecord
-    disp = approval_by_review ? d.disposition : nothing
+function DiagnosticRecord(d::Violation)::DiagnosticRecord
     return DiagnosticRecord(
         d.anchor_line,
-        disp,
+        d.disposition,
         d.expect_status,
         d.fingerprint,
         d.level,
@@ -181,7 +180,6 @@ function StructUtils.lower(::JSONStyle, r::DiagnosticRecord)
     vals = Any[]
     for name in fieldnames(DiagnosticRecord)
         sym = name
-        sym === :disposition && r.disposition === nothing && continue
         val = getfield(r, sym)
         val isa FindingDisposition.T && (val = wire_name(val))
         push!(keys, sym)

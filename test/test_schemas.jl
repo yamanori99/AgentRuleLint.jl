@@ -391,6 +391,34 @@ end
         end
     end
 
+    @testset "diagnostic without disposition fails schema validation" begin
+        cs = AgentRuleLint.ConfigSource()
+        d = AgentRuleLint.Violation(
+            "expect-audit",
+            AgentRuleLint.Origin.AGENTRULELINT,
+            AgentRuleLint.Level.FORBID,
+            "test/corpus/block_expect.jl",
+            AgentRuleLint.Span(1, 1, 60, 1),
+            1,
+            "v1:" * repeat('a', 40),
+            AgentRuleLint.ExpectStatus.UNFULFILLED,
+            false,
+            "msg",
+            "",
+            "",
+        )
+        res = AgentRuleLint.CheckResult([d], true, 1, cs, AgentRuleLint.OutputFormat.JSON, 20, 0, 1)
+        line = only(
+            l for l in split(strip(AgentRuleLint.format_json(res)), '\n'; keepempty = false) if
+                JSON.parse(l; dicttype = Dict{String, Any})["type"] == "diagnostic"
+        )
+        obj = JSON.parse(line; dicttype = Dict{String, Any})
+        @test haskey(obj, "disposition")
+        delete!(obj, "disposition")
+        err = validate(validator, obj)
+        @test err !== nothing
+    end
+
     @testset "every schema property appears in corpus output" begin
         required = _property_paths_from_defs(full["\$defs"])
         observed = Set{String}()
