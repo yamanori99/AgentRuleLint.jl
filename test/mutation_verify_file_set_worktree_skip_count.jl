@@ -9,7 +9,7 @@ AgentRuleLint.git_run_scope() do
         write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
         write(joinpath(dir, "ok.jl"), "x = 1\n")
         git_commit_all!(dir, "base")
-        run_git_cmd(
+        AgentRuleLint.run_git_cmd(
             dir,
             "update-index",
             "--add",
