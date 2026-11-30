@@ -12,7 +12,7 @@ permissions:
 jobs:
   test:
     name: Pkg.test (daily) - Julia ${{ matrix.julia-version }} - ${{ matrix.os }} - ${{ matrix.arch }}
-    continue-on-error: ${{ matrix.julia-version == '~1.14.0-0' }}
+    continue-on-error: ${{ matrix.julia-version == '~1.14.0-0' || matrix.julia-version == 'nightly' }}
     strategy:
       fail-fast: false
       matrix:
@@ -23,6 +23,10 @@ jobs:
           - os: ubuntu-latest
             arch: x64
             julia-version: "~1.14.0-0"
+          # Latest JuliaLang/julia master build: early signal only, never required.
+          - os: ubuntu-latest
+            arch: x64
+            julia-version: "nightly"
           - os: windows-latest
             arch: x64
             julia-version: "1.13"
