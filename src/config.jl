@@ -467,7 +467,7 @@ function _config_rule_default_level(id::String)
 end
 
 """Rule ids whose `[rules.<id>]` table must include `level` (no implicit default)."""
-const CONFIG_RULE_IDS_REQUIRE_EXPLICIT_LEVEL = Set(["test-integrity"])
+const CONFIG_RULE_IDS_REQUIRE_EXPLICIT_LEVEL = ("test-integrity",)
 
 function _config_rule_level_must_be_explicit!(id::String, label::String)
     default = _config_rule_default_level(id)
