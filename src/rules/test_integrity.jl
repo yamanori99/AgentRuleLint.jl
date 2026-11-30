@@ -1386,9 +1386,6 @@ function _diff_assertion_ratchet!(
         hc < bc && push!(parts, "$rel: $bc -> $hc")
     end
     head_total >= base_total && return nothing
-    msg =
-        "@test/@test_throws assertion count decreased ($base_total -> $head_total)" *
-        (isempty(parts) ? "" : "; " * join(parts, "; "))
     report_path = RUNTESTS_REL
     if !isempty(parts)
         report_path = String(split(parts[1], ": ", limit = 2)[1])
@@ -1413,7 +1410,7 @@ function _diff_assertion_ratchet!(
         anchor_src,
         b0,
         b1,
-        msg,
+        "@test/@test_throws assertion count decreased ($base_total -> $head_total)",
         disposition = FindingDisposition.NEEDS_HUMAN_APPROVAL,
     )
     return nothing
