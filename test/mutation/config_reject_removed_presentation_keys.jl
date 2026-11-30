@@ -10,8 +10,13 @@ try
     exit(42)
 catch err
     err isa AgentRuleLint.ConfigError || rethrow(err)
-    occursin("default_format was removed", err.msg) || exit(43)
-    exit(0)
+    if occursin("default_format was removed", err.msg)
+        exit(0)
+    elseif occursin("unknown config key 'default_format'", err.msg)
+        exit(42)
+    else
+        rethrow(err)
+    end
 end
 """
 
