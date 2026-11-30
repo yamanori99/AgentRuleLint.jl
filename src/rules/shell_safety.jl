@@ -62,7 +62,9 @@ options containing `c` (`-c`, `-lc`, `-cl`, `-ec`) after `sh`/`bash` count as `-
 login/exec flags); long options (`--…`) do not. Qualified `Base.Cmd([...])` is analyzed like
 `Cmd([...])`. Static folding limits: runtime Cmd values, string/cmd interpolation, and
 symbols outside the shared fold budget are not analyzed (see `collect_cmd_string_literals`
-docstring).
+docstring). Remaining gaps: items 5–7 in [#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125)
+(escape decoding in string/command literals, `@cmd`, backslash-newline command continuations,
+and interpolated `forbid_literals` values).
 """
 
 function shell_safety_explain_extra()

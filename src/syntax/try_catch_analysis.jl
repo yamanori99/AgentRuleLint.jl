@@ -68,12 +68,8 @@ function _block_statements(block::GreenNode, pos::Int)
     return out
 end
 
-function _callee_name(node::GreenNode, pos::Int, src::AbstractString)
-    kind(node) != KCall && return ""
-    for (c, _) in _child_positions(node, pos)[1]
-        kind(c) == KIdentifier && return _identifier_name(c, src, pos)
-    end
-    return ""
+function _callee_name(node::GreenNode, src::AbstractString, pos::Int)
+    return syntax_call_callee_name(node, src, pos)
 end
 
 function _call_first_identifier_arg(node::GreenNode, pos::Int, src::AbstractString)
@@ -98,7 +94,7 @@ function _catch_var_type_test(lhs::GreenNode, lpos::Int, src::AbstractString, ca
     (catch_var === nothing || catch_var == :anonymous) && return false
     vname = String(catch_var)
     if kind(lhs) == KCall
-        cn = _callee_name(lhs, lpos, src)
+        cn = _callee_name(lhs, src, lpos)
         if cn == "isa"
             return _call_first_identifier_arg(lhs, lpos, src) == vname
         end
@@ -135,27 +131,23 @@ function _or_chain_catchvar_isa_rethrow(node::GreenNode, pos::Int, src::Abstract
     end
     (lhs === nothing || rhs === nothing) && return false
     _catch_var_type_test(lhs, lhs_pos, src, catch_var) || return false
-    return kind(rhs) == KCall && _callee_name(rhs, rhs_pos, src) == "rethrow"
+    return kind(rhs) == KCall && _callee_leaf_name(rhs, src, rhs_pos) == "rethrow"
 end
 
-function _is_rethrow_or_throw(node::GreenNode, pos::Int, src::AbstractString)
-    nm = _callee_name(node, pos, src)
-    return nm == "rethrow" || nm == "throw"
+function _callee_leaf_name(node::GreenNode, src::AbstractString, pos::Int)
+    nm = _callee_name(node, src, pos)
+    nm == "" && return ""
+    parts = split(nm, '.')
+    return String(parts[end])
 end
 
-function _propagating_call(node::GreenNode, pos::Int, src::AbstractString)
-    return _is_rethrow_or_throw(node, pos, src)
+function _is_rethrow_or_throw(node::GreenNode, src::AbstractString, pos::Int)
+    leaf = _callee_leaf_name(node, src, pos)
+    return leaf == "rethrow" || leaf == "throw"
 end
 
-function _macrocall_name(node::GreenNode, pos::Int, src::AbstractString)
-    kind(node) != KMacrocall && return ""
-    for (c, p) in _child_positions(node, pos)[1]
-        kind(c) == KMacroName || continue
-        for (cc, cp) in _child_positions(c, p)[1]
-            kind(cc) == KIdentifier && return _identifier_name(cc, src, cp)
-        end
-    end
-    return ""
+function _propagating_call(node::GreenNode, src::AbstractString, pos::Int)
+    return _is_rethrow_or_throw(node, src, pos)
 end
 
 function _macrocall_has_exception_kw(node::GreenNode, pos::Int, src::AbstractString)
@@ -170,7 +162,7 @@ function _macrocall_has_exception_kw(node::GreenNode, pos::Int, src::AbstractStr
 end
 
 function _macro_is_warn(node::GreenNode, pos::Int, src::AbstractString)
-    return kind(node) == KMacrocall && _macrocall_name(node, pos, src) == "warn"
+    return kind(node) == KMacrocall && _macrocall_name(node, src, pos) == "warn"
 end
 
 function _macro_warn_has_exception_kw(node::GreenNode, pos::Int, src::AbstractString)
@@ -245,7 +237,7 @@ function _expr_always_propagates(
         catch_var::Union{Nothing, Symbol},
     )
     if kind(node) == KCall
-        return _propagating_call(node, pos, src)
+        return _propagating_call(node, src, pos)
     elseif kind(node) == KOr
         return _or_chain_catchvar_isa_rethrow(node, pos, src, catch_var)
     elseif kind(node) == KIf
@@ -509,7 +501,7 @@ end
 
 function _macro_is_test_assert(node::GreenNode, pos::Int, src::AbstractString)
     kind(node) != KMacrocall && return false
-    return _macrocall_name(node, pos, src) == "test"
+    return _macrocall_name(node, src, pos) == "test"
 end
 
 function _lhs_binds_var(lhs::GreenNode, lpos::Int, src::AbstractString, var::Symbol)
@@ -567,7 +559,7 @@ function _stmt_tree_may_rebind_var(
         syntax_is_trivia(c) && continue
         skip_function_bodies && kind(c) == KFunction && continue
         kind(c) == KQuote && continue
-        kind(c) == KMacrocall && _macrocall_name(c, cp, src) != "test" && continue
+        kind(c) == KMacrocall && _macrocall_name(c, src, cp) != "test" && continue
         _stmt_tree_may_rebind_var(
             c,
             cp,
@@ -802,8 +794,8 @@ end
 function _stmt_exhausts_linear_reachability(stmt::GreenNode, sp::Int, src::AbstractString)
     kind(stmt) == KReturn && return true
     if kind(stmt) == KCall
-        nm = _callee_name(stmt, sp, src)
-        return nm == "throw" || nm == "error"
+        leaf = _callee_leaf_name(stmt, src, sp)
+        return leaf == "throw" || leaf == "error"
     end
     return false
 end
@@ -811,7 +803,7 @@ end
 function _stmt_opaque_before_assert(stmt::GreenNode, sp::Int, src::AbstractString)
     kind(stmt) == KQuote && return true
     if kind(stmt) == KMacrocall
-        nm = _macrocall_name(stmt, sp, src)
+        nm = _macrocall_name(stmt, src, sp)
         return nm != "test"
     end
     return false
