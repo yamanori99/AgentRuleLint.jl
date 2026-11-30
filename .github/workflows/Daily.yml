@@ -199,3 +199,48 @@ jobs:
       - name: Run tests
         shell: bash
         run: julia --startup-file=no --project=. --color=yes -e 'using Pkg; Pkg.test()'
+
+  # Open, update, or close one tracking issue for the daily run. Uses job conclusions from the API,
+  # so failures hidden by continue-on-error (1.14-pre, nightly) are reported too.
+  report:
+    name: Daily report to issue
+    needs: [test, mutation, juliasyntax-master]
+    if: always()
+    permissions:
+      actions: read
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open, update, or close the daily failure issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Daily CI failing"
+          jobs="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name != "Daily report to issue") | "\(.conclusion // .status)\t\(.name)"')"
+          if [[ -z "${jobs}" ]]; then
+            echo "daily-report: no jobs returned for run ${RUN_ID}" >&2
+            exit 1
+          fi
+          failed="$(printf '%s\n' "${jobs}" | awk -F'\t' '$1 != "success" && $1 != "skipped" {print "- " $2 " (" $1 ")"}')"
+          required="$(printf '%s\n' "${failed}" | grep -vE '1\.14|nightly|JuliaSyntax master' || true)"
+          num="$(gh issue list -R "${REPO}" --state open --search "\"${title}\" in:title" --json number,title \
+            --jq "map(select(.title == \"${title}\")) | .[0].number // empty")"
+          if [[ -n "${failed}" ]]; then
+            body="$(printf 'Run: %s\n\nRequired jobs (Julia 1.13) failed:\n%s\n\nAll failed jobs:\n%s\n' \
+              "${RUN_URL}" "${required:-none}" "${failed}")"
+            if [[ -z "${num}" ]]; then
+              gh issue create -R "${REPO}" --title "${title}" --label ci --body "${body}"
+            else
+              gh issue comment "${num}" -R "${REPO}" --body "${body}"
+            fi
+          elif [[ -n "${num}" ]]; then
+            gh issue comment "${num}" -R "${REPO}" --body "All daily jobs passed: ${RUN_URL}"
+            gh issue close "${num}" -R "${REPO}"
+          fi
