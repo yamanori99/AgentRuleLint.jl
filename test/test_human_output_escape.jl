@@ -164,14 +164,16 @@ end
         code = 2
         try
             cd(root)
-            code = AgentRuleLint.cli_main([
-                "check",
-                rel,
-                "--format",
-                "human",
-                "--output",
-                out_path,
-            ])
+            code = AgentRuleLint.cli_main(
+                [
+                    "check",
+                    rel,
+                    "--format",
+                    "human",
+                    "--output",
+                    out_path,
+                ],
+            )
         finally
             cd(orig)
         end
