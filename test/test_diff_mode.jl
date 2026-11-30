@@ -309,14 +309,14 @@ const _DIFF_JSON_SCHEMA_PATH = joinpath(@__DIR__, "..", "schemas", "check-jsonl.
                 res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
                 removals = filter(
                     d ->
-                        d.rule_id == "test-integrity" &&
-                            occursin("removed from test/runtests.jl", d.message),
+                    d.rule_id == "test-integrity" &&
+                        occursin("removed from test/runtests.jl", d.message),
                     res.violations,
                 )
                 ratchet = filter(
                     d ->
-                        d.rule_id == "test-integrity" &&
-                            occursin("assertion count decreased", d.message),
+                    d.rule_id == "test-integrity" &&
+                        occursin("assertion count decreased", d.message),
                     res.violations,
                 )
                 @test length(removals) == 1
