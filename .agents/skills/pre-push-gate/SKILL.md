@@ -50,12 +50,69 @@ need the full human log body to locate and fix each hit.
 Expect only `protected-paths` on PRs that touch protected files; fix every other
 finding before push.
 
+### Pkg.test (local: related files; CI: all)
+
+CI runs the full suite on every PR. Locally, run the test files related to your change.
+The list comes from the diff, not from judgement:
+
+- always: `test_aqua`, `test_runic_invariance`, `test_output_goldens`,
+  `test_rule_registration`, `test_src_untouched`;
+- every `test/test_*.jl` this branch adds, changes, or renames;
+- for every changed `src/**/*.jl`, the test files whose name contains that file's
+  basename (`src/rules/silent_catch.jl` selects `test/test_*silent_catch*.jl`).
+
+The full suite runs instead when the branch changes test infrastructure or
+dependencies: `Project.toml`, `Manifest.toml`, `test/Project.toml`, `test/runtests.jl`,
+`test/*_helpers.jl`, `test/failure_digest.jl`, `test/shard_*.jl`,
+`test/parallel_testsuite_config.jl`, `test/suite_git_status_exclusions.jl`. An empty
+list file means the full suite.
+
 ```bash
-set -o pipefail; JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --project=. -e 'using Pkg; Pkg.test()' 2>&1 | tee /tmp/agentrulelint-test.log
+(
+  set -euo pipefail
+  base="$(git merge-base origin/main HEAD)" || { echo "no merge-base with origin/main" >&2; exit 1; }
+  changed="$(git diff --name-only --diff-filter=AMR "$base" HEAD)"
+  full=0
+  for f in $changed; do
+    case "$f" in
+      Project.toml | Manifest.toml | test/Project.toml | test/runtests.jl | test/*_helpers.jl | test/failure_digest.jl | \
+        test/shard_*.jl | test/parallel_testsuite_config.jl | test/suite_git_status_exclusions.jl)
+        full=1 ;;
+    esac
+  done
+  if [[ "${full}" -eq 1 ]]; then
+    : > /tmp/agentrulelint-test-local.txt
+    echo "full suite: test infrastructure or dependencies changed"
+  else
+    {
+      printf '%s\n' test_aqua test_runic_invariance test_output_goldens test_rule_registration test_src_untouched
+      for f in $changed; do
+        case "$f" in
+          test/test_*.jl) basename "$f" .jl ;;
+          src/*.jl)
+            b="$(basename "$f" .jl)"
+            for t in test/test_*"$b"*.jl; do
+              if [[ -e "$t" ]]; then basename "$t" .jl; fi
+            done
+            ;;
+        esac
+      done
+    } | sort -u > /tmp/agentrulelint-test-local.txt
+  fi
+  cat /tmp/agentrulelint-test-local.txt
+)
+set -o pipefail; JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --project=. -e '
+    include("test/parallel_testsuite_config.jl")
+    names = filter(!isempty, readlines("/tmp/agentrulelint-test-local.txt"))
+    names = setdiff(names, _PROBE_ONLY_TESTS, _MUTATION_HELPER_ONLY_TESTS)
+    using Pkg; Pkg.test(test_args = names)' 2>&1 | tee /tmp/agentrulelint-test.log
 ```
 
-Confirm Aqua and `test/test_runic_invariance.jl`. The command's exit status is
-the suite result.
+Report the list and the result. The command's exit status is the result for the
+selected files. Run the full suite (`Pkg.test()` with no arguments) when CI reports a
+test failure you cannot reproduce with the selected files. Before asking for review,
+report CI for the pushed head verbatim, including all `Pkg.test` shards: CI is the full
+check, and the local run is not a substitute.
 
 ### Mutation harnesses (local: related ones; CI: all)
 
