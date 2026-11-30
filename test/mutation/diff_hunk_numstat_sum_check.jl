@@ -14,7 +14,8 @@ run_source_mutation(;
             exit(42)
         catch err
             err isa AgentRuleLint.GitError || rethrow(err)
-            occursin("path=target.jl", err.msg) || exit(42)
+            occursin("disagree with diff content", err.msg) &&
+                occursin("path=target.jl", err.msg) || exit(42)
             exit(0)
         end
         """

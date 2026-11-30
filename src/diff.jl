@@ -204,6 +204,23 @@ function _unified_hunk_content_line_totals(body::AbstractString)
     return add, del
 end
 
+"""Count `+`/`-` lines outside any `@@` hunk (orphan content before headers)."""
+function _unified_orphan_content_line_totals(body::AbstractString)
+    add = 0
+    del = 0
+    in_hunk = false
+    for line in split(String(body), '\n'; keepempty = false)
+        if startswith(line, "@@")
+            in_hunk = true
+            continue
+        end
+        in_hunk && continue
+        startswith(line, "+") && !startswith(line, "+++") && (add += 1; continue)
+        startswith(line, "-") && !startswith(line, "---") && (del += 1; continue)
+    end
+    return add, del
+end
+
 function _parse_unified_hunks(body::AbstractString)
     return _parse_unified_hunk_stats(body).lines
 end
@@ -558,7 +575,8 @@ function _changed_lines_from_diff_output(
     end
     _diff_mode_only_metadata(body) && return lines
     _diff_pure_rename_copy_metadata(body) && return lines
-    (add > 0 || del > 0) &&
+    orphan_add, orphan_del = _unified_orphan_content_line_totals(body)
+    (orphan_add > 0 || orphan_del > 0) &&
         throw(GitError("git diff content lines without hunks for path=$(path) (fail closed)"))
     _diff_has_content_delta(body) &&
         throw(GitError("git diff produced no changed lines for path=$(path) (fail closed)"))

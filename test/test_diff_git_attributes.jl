@@ -112,7 +112,7 @@
     end
 
     @testset "content lines without hunks fails closed" begin
-        @test_throws AgentRuleLint.GitError r"fail closed" begin
+        @test_throws AgentRuleLint.GitError r"content lines without hunks" begin
             AgentRuleLint._changed_lines_from_diff_output(
                 "+orphan line\n",
                 "",
