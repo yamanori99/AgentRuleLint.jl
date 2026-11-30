@@ -15,4 +15,5 @@ function _hunk_cross_check_detected()::Bool
     end
 end
 
-exit(_hunk_cross_check_detected() ? 42 : 0)
+# Exit 0 when the hunk/content cross-check is alive (control); 42 when disabled (mutated).
+exit(_hunk_cross_check_detected() ? 0 : 42)
