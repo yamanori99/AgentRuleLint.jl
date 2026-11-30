@@ -18,6 +18,7 @@ const CONFIG_SCHEMA_LOADER_ONLY_RULES = (
     "Only built-in and preset rule table ids registered in RULE_DEFS_BY_ID may appear under rules.",
     "Duplicate rules.<id> entries and rules / rules.* table shape constraints are loader-only.",
     "Built-in rule injection and preset activation follow loader policy beyond this schema.",
+    "rules.<built-in id> must not set intent or do_not (use agentrulelint explain <rule-id>).",
 )
 
 schema_overrides(::Type) = Dict{Symbol, Dict{String, Any}}()

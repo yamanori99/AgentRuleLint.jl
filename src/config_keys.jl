@@ -10,11 +10,10 @@ function config_key_names(table::AbstractVector{ConfigKeyEntry})::Set{String}
     return Set(entry.key for entry in table)
 end
 
-const RULE_COMMON_CONFIG_TABLE = [
-    ConfigKeyEntry("level", ConfigValueKind.LEVEL, false),
-    ConfigKeyEntry("intent", ConfigValueKind.STRING, false),
-    ConfigKeyEntry("do_not", ConfigValueKind.STRING, false),
-]
+const RULE_BUILTIN_CONFIG_TABLE = [ConfigKeyEntry("level", ConfigValueKind.LEVEL, false)]
+
+"""Built-in `rules.<id>` tables (schema + loader allowlist); intent/do_not live in `RuleDef` only."""
+const RULE_COMMON_CONFIG_TABLE = RULE_BUILTIN_CONFIG_TABLE
 
 const RULE_EXTRA_CONFIG_TABLE = Dict{String, Vector{ConfigKeyEntry}}(
     "expect-audit" => [ConfigKeyEntry("on_allow_rule", ConfigValueKind.ON_ALLOW_RULE, false)],

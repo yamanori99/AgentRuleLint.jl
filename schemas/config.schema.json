@@ -2,7 +2,7 @@
   "$id": "https://github.com/yamanori99/AgentRuleLint.jl/schemas/config.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "`.AgentRuleLint.jl.toml` parsed to JSON (TOML tables) for AgentRuleLint 0.1.0-DEV. Loader-only cross-field rules (not expressible in JSON Schema):\n- agentrulelint_version pin must match the loaded AgentRuleLint package MAJOR.MINOR.\n- Integrity rule ids (analysis-incomplete, protected-paths, ceiling-ratchet, scope-paths) must use level = forbid.\n- rules.\"shell-safety/process-pattern\" requires presets to include \"shell-safety\".\n- rules.\"unsafe-boundary/strict\" requires presets to include \"unsafe-boundary/strict\".\n- Only built-in and preset rule table ids registered in RULE_DEFS_BY_ID may appear under rules.\n- Duplicate rules.<id> entries and rules / rules.* table shape constraints are loader-only.\n- Built-in rule injection and preset activation follow loader policy beyond this schema.",
+  "description": "`.AgentRuleLint.jl.toml` parsed to JSON (TOML tables) for AgentRuleLint 0.1.0-DEV. Loader-only cross-field rules (not expressible in JSON Schema):\n- agentrulelint_version pin must match the loaded AgentRuleLint package MAJOR.MINOR.\n- Integrity rule ids (analysis-incomplete, protected-paths, ceiling-ratchet, scope-paths) must use level = forbid.\n- rules.\"shell-safety/process-pattern\" requires presets to include \"shell-safety\".\n- rules.\"unsafe-boundary/strict\" requires presets to include \"unsafe-boundary/strict\".\n- Only built-in and preset rule table ids registered in RULE_DEFS_BY_ID may appear under rules.\n- Duplicate rules.<id> entries and rules / rules.* table shape constraints are loader-only.\n- Built-in rule injection and preset activation follow loader policy beyond this schema.\n- rules.<built-in id> must not set intent or do_not (use agentrulelint explain <rule-id>).",
   "properties": {
     "agentrulelint_version": {
       "pattern": "^[0-9]+\\.[0-9]+$",
@@ -88,12 +88,6 @@
         "analysis-incomplete": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -110,12 +104,6 @@
         "ceiling-ratchet": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -132,12 +120,6 @@
         "expect-audit": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -163,12 +145,6 @@
         "manifest-sync": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -185,12 +161,6 @@
         "moved-definition": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -207,12 +177,6 @@
         "protected-paths": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -268,12 +232,6 @@
         "scope-paths": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -290,12 +248,6 @@
         "shell-safety/process-pattern": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -312,12 +264,6 @@
         "silent-catch": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -337,12 +283,6 @@
         "test-integrity": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -359,12 +299,6 @@
         "test-integrity-skip-reason": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -393,12 +327,6 @@
               },
               "type": "array"
             },
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
@@ -415,12 +343,6 @@
         "unsafe-boundary/strict": {
           "additionalProperties": false,
           "properties": {
-            "do_not": {
-              "type": "string"
-            },
-            "intent": {
-              "type": "string"
-            },
             "level": {
               "enum": [
                 "allow",
