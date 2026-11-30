@@ -4,8 +4,8 @@ run_source_mutation(;
     name = "lint file set honors hostile global excludesFile",
     rel_path = "src/git.jl",
     needle = raw"""        "-c",
-        "core.excludesFile=$(empty_attrs)",
-""",
+            "core.excludesFile=$(empty_attrs)",
+    """,
     replacement = "",
     replace_count = 1,
     extra_patches = Pair{String, String}[

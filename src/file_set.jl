@@ -60,7 +60,7 @@ function _tracked_set_or_empty(root::AbstractString)
 end
 
 function _classify_lint_paths(
-        root::AbstractString,
+        _root::AbstractString,
         paths::Vector{String},
         tracked_set::Set{String},
         project_regexes::Vector{Regex},
