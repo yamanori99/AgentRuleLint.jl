@@ -142,8 +142,8 @@ struct CheckResult
     syntax_version::String
     syntax_version_source::SyntaxVersionSource.T
     approval_by_review::Bool
-    files_tracked_checked::Int
-    files_untracked_checked::Int
+    files_tracked_checked::Union{Nothing, Int}
+    files_untracked_checked::Union{Nothing, Int}
 
     function CheckResult(
             violations::Vector{Violation},
@@ -168,8 +168,8 @@ struct CheckResult
             syntax_version::String = "$(VERSION.major).$(VERSION.minor)",
             syntax_version_source::SyntaxVersionSource.T = SyntaxVersionSource.RUNNING,
             approval_by_review::Bool = false,
-            files_tracked_checked::Int = 0,
-            files_untracked_checked::Int = 0,
+            files_tracked_checked::Union{Nothing, Int} = nothing,
+            files_untracked_checked::Union{Nothing, Int} = nothing,
         )
         _check_below_threshold_invariant(below_threshold_count, below_threshold_level, below_threshold_mixed)
         return new(

@@ -51,7 +51,10 @@ function discover_lint_file_set(
             end
         end
         rels = sort(unique(out))
-        tracked_set = _tracked_set_or_empty(root)
+        tracked_set, counts_known = _tracked_set_for_classify(root)
+        if !counts_known
+            return LintFileSet(rels, nothing, nothing)
+        end
         _, n_tracked, n_untracked = _classify_lint_paths(root, rels, tracked_set, project_regexes)
         return LintFileSet(rels, n_tracked, n_untracked)
     end

@@ -7,10 +7,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 ### One file set for plain `check` and `--diff` ([#158](https://github.com/yamanori99/AgentRuleLint.jl/issues/158))
 
 **[CI-breaking]** Plain `check` no longer lints ignored files; only tracked paths (including
-tracked paths that match `.gitignore`) and untracked, not-ignored paths are checked. Git is
-required for repository-wide checks (fail closed, exit 2, no directory walk). Local `check --diff`
-now includes untracked, not-ignored files as added. Human and JSON output report tracked and
-untracked file counts on the provenance line and in the JSON `summary` record.
+tracked paths that match `.gitignore`) and untracked, not-ignored paths are checked. A path
+listed only in `.gitignore` is not checked locally; CI checks committed (tracked) files, which
+are linted even when they match `.gitignore`. Git is required for repository-wide checks (fail
+closed, exit 2, no directory walk). Local `check --diff` now includes untracked, not-ignored
+files as added. Human and JSON output report tracked and untracked file counts on the
+provenance line and in the JSON `summary` record (`null` when path-scoped checks cannot classify
+tracked vs untracked).
 
 ### Drop `agent` output format ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
 

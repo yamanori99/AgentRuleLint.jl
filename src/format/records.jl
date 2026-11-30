@@ -54,8 +54,8 @@ end
 struct SummaryRecord
     complete::Bool
     exit_code::Int
-    files_tracked::Int
-    files_untracked::Int
+    files_tracked::Union{Nothing, Int}
+    files_untracked::Union{Nothing, Int}
     rules::Int
     suppressed::Int
     threshold::Level.T

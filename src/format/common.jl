@@ -109,7 +109,7 @@ function human_policy_banner(result::CheckResult, version::AbstractString)
     else
         ", git: $(result.git_executable) @ $(result.git_version)"
     end
-    files_s = if isempty(result.git_executable)
+    files_s = if result.files_tracked_checked === nothing || result.files_untracked_checked === nothing
         ""
     else
         ", files: $(result.files_tracked_checked) tracked, $(result.files_untracked_checked) untracked"

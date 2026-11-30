@@ -160,9 +160,153 @@ end
             res = AgentRuleLint.check(ROOT)
             @test res.files_tracked_checked == set.tracked_count
             @test res.files_untracked_checked == set.untracked_count
-            @test res.files_tracked_checked > 0
+            @test res.files_tracked_checked !== nothing && res.files_tracked_checked > 0
             if isempty(AgentRuleLint.git_untracked_not_ignored_files(ROOT))
                 @test res.files_untracked_checked == 0
+            end
+        end
+    end
+
+    @testset "explicit paths without git: file counts unknown" begin
+        dir = abspath(mktempdir())
+        try
+            write(joinpath(dir, "only.jl"), "x = 1\n")
+            res = AgentRuleLint.check(dir; paths = ["only.jl"])
+            @test res.files_tracked_checked === nothing
+            @test res.files_untracked_checked === nothing
+            human = AgentRuleLint.format_human(res; root = dir)
+            @test !occursin("files:", human)
+            json = AgentRuleLint.format_json(res)
+            summary_line = last(split(strip(json), '\n'; keepempty = false))
+            summary = JSON.parse(summary_line)
+            @test summary["files_tracked"] === nothing
+            @test summary["files_untracked"] === nothing
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "git ls-files without worktree file: skipped from lint set" begin
+        @testset "submodule gitlink (mode 160000)" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), _literal_cfg())
+                write(joinpath(dir, "ok.jl"), "x = 1\n")
+                git_commit_all!(dir, "base")
+                run_git_cmd(
+                    dir,
+                    "update-index",
+                    "--add",
+                    "--cacheinfo",
+                    "160000",
+                    "0123456789abcdef0123456789abcdef01234567",
+                    "vendor";
+                    cwd = dir,
+                )
+                policy, _ = AgentRuleLint.resolve_check_policy(dir)
+                rx = AgentRuleLint.project_rule_path_regexes(policy)
+                set = AgentRuleLint.discover_lint_file_set(dir; project_regexes = rx)
+                # Intent: gitlink has no readable file at that path; skip (no crash, no silent lint).
+                @test "vendor" ∉ set.paths
+                res = AgentRuleLint.check(dir)
+                @test res.exit_code in (0, 1, 2)
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "tracked file deleted in worktree (unstaged)" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), _literal_cfg())
+                write(joinpath(dir, "gone.jl"), "x = 1\n")
+                git_commit_all!(dir, "base")
+                rm(joinpath(dir, "gone.jl"))
+                policy, _ = AgentRuleLint.resolve_check_policy(dir)
+                rx = AgentRuleLint.project_rule_path_regexes(policy)
+                set = AgentRuleLint.discover_lint_file_set(dir; project_regexes = rx)
+                # Intent: index lists gone.jl; worktree missing -> skip. Main walkdir never listed it.
+                @test "gone.jl" ∉ set.paths
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "skip-worktree with missing worktree file" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), _literal_cfg())
+                write(joinpath(dir, "skipme.jl"), "x = 1\n")
+                git_commit_all!(dir, "base")
+                run_git_cmd(dir, "update-index", "--skip-worktree", "skipme.jl"; cwd = dir)
+                rm(joinpath(dir, "skipme.jl"))
+                policy, _ = AgentRuleLint.resolve_check_policy(dir)
+                rx = AgentRuleLint.project_rule_path_regexes(policy)
+                set = AgentRuleLint.discover_lint_file_set(dir; project_regexes = rx)
+                @test "skipme.jl" ∉ set.paths
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "sparse checkout: path outside cone missing in worktree" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), _literal_cfg())
+                mkpath(joinpath(dir, "in_cone"))
+                mkpath(joinpath(dir, "out_cone"))
+                write(joinpath(dir, "in_cone", "hit.jl"), "x = 1\n")
+                write(joinpath(dir, "out_cone", "miss.jl"), "x = 1\n")
+                git_commit_all!(dir, "base")
+                run_git_cmd(dir, "sparse-checkout", "init", "--cone"; cwd = dir)
+                run_git_cmd(dir, "sparse-checkout", "set", "in_cone"; cwd = dir)
+                policy, _ = AgentRuleLint.resolve_check_policy(dir)
+                rx = AgentRuleLint.project_rule_path_regexes(policy)
+                set = AgentRuleLint.discover_lint_file_set(dir; project_regexes = rx)
+                @test "in_cone/hit.jl" ∈ set.paths
+                @test "out_cone/miss.jl" ∉ set.paths
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "symlinks vs main walkdir" begin
+        @testset "tracked symlink to file outside repo is checked" begin
+            dir = abspath(mktempdir())
+            outside = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), _literal_cfg())
+                write(joinpath(outside, "out.jl"), "x = \"FORBIDDEN_DIFF_TOKEN\"\n")
+                link = joinpath(dir, "linked.jl")
+                symlink(joinpath(outside, "out.jl"), link)
+                run_git_cmd(dir, "add", "linked.jl"; cwd = dir)
+                git_commit_all!(dir, "base")
+                res = AgentRuleLint.check(dir)
+                @test _has_literal_hit(res, "linked.jl")
+            finally
+                rm(dir, recursive = true, force = true)
+                rm(outside, recursive = true, force = true)
+            end
+        end
+
+        @testset "dangling tracked symlink fails on read (same as walkdir)" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), _literal_cfg())
+                symlink("no-such-target.jl", joinpath(dir, "dangling.jl"))
+                run_git_cmd(dir, "add", "dangling.jl"; cwd = dir)
+                git_commit_all!(dir, "base")
+                # Main walkdir listed the symlink name then `read` failed with SourceError.
+                @test_throws AgentRuleLint.SourceError AgentRuleLint.check(dir)
+            finally
+                rm(dir, recursive = true, force = true)
             end
         end
     end

@@ -195,10 +195,16 @@
           "type": "integer"
         },
         "files_tracked": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "files_untracked": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "rules": {
           "type": "integer"
@@ -234,8 +240,6 @@
       "required": [
         "complete",
         "exit_code",
-        "files_tracked",
-        "files_untracked",
         "rules",
         "suppressed",
         "threshold",

@@ -4,8 +4,21 @@ const CHECK_FILE_SET_FEATURE = "check"
 
 struct LintFileSet
     paths::Vector{String}
-    tracked_count::Int
-    untracked_count::Int
+    tracked_count::Union{Nothing, Int}
+    untracked_count::Union{Nothing, Int}
+end
+
+"""Keep paths `git ls-files` may name with no readable regular file in the worktree (skipped)."""
+function _filter_paths_readable_in_worktree(root::AbstractString, paths::Vector{String})
+    root = abspath(String(root))
+    out = String[]
+    for p in paths
+        ap = joinpath(root, p)
+        if isfile(ap) || islink(ap)
+            push!(out, p)
+        end
+    end
+    return out
 end
 
 function _parse_git_ls_files_z(bytes::AbstractVector{UInt8})
@@ -49,12 +62,13 @@ function git_untracked_not_ignored_files(root::AbstractString)
     return _parse_git_ls_files_z(bytes)
 end
 
-function _tracked_set_or_empty(root::AbstractString)
+"""Tracked set for path-scoped checks; `false` when git cannot classify tracked vs untracked."""
+function _tracked_set_for_classify(root::AbstractString)
     try
-        return Set(git_tracked_files(root))
+        return Set(git_tracked_files(root)), true
     catch err
         err isa InterruptException && rethrow()
-        err isa GitError && return Set{String}()
+        err isa GitError && return Set{String}(), false
         rethrow()
     end
 end
@@ -89,6 +103,7 @@ function git_plain_lint_file_set(root::AbstractString, project_regexes::Vector{R
     tracked_set = Set(tracked)
     combined = sort(unique(vcat(tracked, untracked)))
     filter!(p -> !startswith(p, "test/fixtures/"), combined)
+    combined = _filter_paths_readable_in_worktree(root, combined)
     paths, n_tracked, n_untracked = _classify_lint_paths(root, combined, tracked_set, project_regexes)
     return LintFileSet(paths, n_tracked, n_untracked)
 end
@@ -112,6 +127,7 @@ function git_diff_lint_file_set(root::AbstractString, base::AbstractString, proj
     tracked = git_tracked_files(root)
     tracked_set = Set(tracked)
     combined = String[p for (st, p) in _git_diff_entries_plus_untracked(root, base) if st != 'D']
+    combined = _filter_paths_readable_in_worktree(root, combined)
     paths, n_tracked, n_untracked = _classify_lint_paths(root, combined, tracked_set, project_regexes)
     return LintFileSet(paths, n_tracked, n_untracked)
 end
