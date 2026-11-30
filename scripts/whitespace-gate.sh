@@ -30,7 +30,7 @@ DIFF_CHECK_SKIP_REASON=""
 is_excluded() {
   local f="$1"
   local entry
-  for entry in "${EXCLUSIONS[@]}"; do
+  for entry in ${EXCLUSIONS[@]+"${EXCLUSIONS[@]}"}; do
     [[ "${entry%%$'\t'*}" == "$f" ]] && return 0
   done
   return 1
