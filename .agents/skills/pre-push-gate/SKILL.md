@@ -73,14 +73,18 @@ changed_src="$(git diff --name-only "$base" HEAD -- src)"
   done
 } | grep -v -E '/(mutation_lib|run_all|run_all_lib)\.jl$' | sort -u > /tmp/agentrulelint-mutation-local.txt
 cat /tmp/agentrulelint-mutation-local.txt
-while read -r h; do
-  echo "== $h"
-  JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --project=. "$h" || { echo "FAIL $h"; exit 1; }
-done < /tmp/agentrulelint-mutation-local.txt
+(
+  while read -r h; do
+    echo "== $h"
+    JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --project=. "$h" || { echo "FAIL $h"; exit 1; }
+  done < /tmp/agentrulelint-mutation-local.txt
+)
 ```
 
 `grep -l ... || true` only stops a missing match from ending the loop; it never hides
-a harness failure. Report the list and each result. If the list is empty, say so.
+a harness failure. The loop runs in a subshell, so a failing harness stops the loop with
+exit status 1 without closing your shell. Report the list and each result. If the list
+is empty, say so.
 
 Run the full set with `test/mutation/run_all.jl` (no pipe) when you change
 `test/mutation/mutation_lib.jl`, `run_all_lib.jl`, `test/shard_lib.jl`, or code shared by
@@ -88,6 +92,18 @@ many harnesses, or when CI reports a mutation failure.
 
 Before asking for review, report CI for the pushed head verbatim, including all
 `Mutation tests` shards. CI is the full check; the local run is not a substitute.
+
+### Dogfood record (in the PR description)
+
+Every PR description has a "Dogfood record" section:
+- The first dogfood run on this branch and the final run on the pushed head: commit SHA
+  and the verdict line, copied verbatim.
+- One line per finding from the first run, with exactly one action:
+  `fixed` (commit SHA and what changed), `expected` (why), or `suppressed`
+  (the expect line and its reason, verbatim).
+- Any finding that disappeared for a reason other than a fix (code moved, file renamed,
+  string split, test removed) is listed with that reason. Never make a finding disappear
+  that way to get a clean run.
 
 On `Pkg.test` failure, read the digest at the end of
 the log or `test/last_failures.txt`. Do not re-run the full suite only to see
