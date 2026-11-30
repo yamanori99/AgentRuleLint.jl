@@ -11,7 +11,8 @@ Git argv/env our entry point sets (no other repo code should bypass `git_cmd`):
   `GIT_CONFIG_NOSYSTEM=1`, `GIT_ATTR_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL` (empty per run),
   `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, `GIT_PAGER=cat`, `LC_ALL=C`.
 - **`git diff` (name-status / numstat / unified):** `-c diff.renames=true`, `-M`,
-  `--no-ext-diff`, `--no-textconv`, `--text` (name-status + unified), `--no-color` (unified).
+  `--no-ext-diff`, `--no-textconv`, `-U0` and `--text` (unified), `--no-color` (unified).
+  Binary probe uses default-context `--numstat` without `--text` (`-z` batch map).
 - **Other subcommands** (`rev-parse`, `ls-files`, `ls-tree`, `show`, `config`, …): only
   the per-call flags above (no `diff.renames`, color, or attributes overrides).
 """
