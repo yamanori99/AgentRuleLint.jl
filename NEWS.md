@@ -4,6 +4,16 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Align built-in default rules with `agentrulelint init` ([#59](https://github.com/yamanori99/AgentRuleLint.jl/issues/59))
+
+**[CI-breaking]** With no `.AgentRuleLint.jl.toml`, `check` now enables `test-integrity`
+at the same level as an explicit `[rules.test-integrity]` table (vacuous assertions,
+`test/runtests.jl` include removals, and related findings). Projects that relied on
+missing config to skip test integrity must add `level = "allow"` or fix the tests.
+`agentrulelint init` now writes every built-in rule that is on by default, including
+`expect-audit`, `silent-catch`, `manifest-sync`, and `test-integrity`, at each rule's
+built-in default level (unchanged opt-in rules and `scope-paths` with `--allow-paths`).
+
 ### JSON diagnostics require `disposition` ([#261](https://github.com/yamanori99/AgentRuleLint.jl/issues/261))
 
 **[CI-breaking]** Every `diagnostic` record in `check --format json` now includes

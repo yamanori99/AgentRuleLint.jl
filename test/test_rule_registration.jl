@@ -63,6 +63,7 @@
                 "manifest-sync",
                 "protected-paths",
                 "ceiling-ratchet",
+                "test-integrity",
             )
             @test haskey(registry, id)
         end
