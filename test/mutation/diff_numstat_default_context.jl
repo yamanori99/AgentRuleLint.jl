@@ -10,13 +10,14 @@ run_source_mutation(;
         "--no-ext-diff",
         "--no-textconv",
         "--text",
-    """,
+""",
     replacement = """
         "-M",
         "--no-color",
         "--no-ext-diff",
         "--no-textconv",
         "--text",
-    """,
-    verify = root -> mutation_verify_driver(root, "test/mutation_verify_numstat_context.jl"; dir = root),
+""",
+    verify = root ->
+        mutation_verify_driver(root, "test/mutation_verify_numstat_default_context.jl"; dir = root),
 )
