@@ -37,8 +37,8 @@ end
             text2 = read(out2, String)
             @test !isempty(text1)
             @test text1 == text2
-            first = first(split(strip(text1), '\n'; keepempty = false))
-            @test startswith(first, "{\"config_source\"")
+            first_line = first(split(strip(text1), '\n'; keepempty = false))
+            @test startswith(first_line, "{\"config_source\"")
         finally
             rm(dir, recursive = true, force = true)
         end

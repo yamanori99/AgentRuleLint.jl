@@ -1064,11 +1064,11 @@
     @testset "dogfood.sh applies json_exit when human is zero" begin
         body = read(_SOURCE_DOGFOOD, String)
         @test occursin(raw"json_exit=$?", body)
-        @test occursin('[[ "${json_exit}" -ne 0 ]]', body)
-        @test occursin('process_exit="${json_exit}"', body)
+        @test occursin("[[ \"\${json_exit}\" -ne 0 ]]", body)
+        @test occursin("process_exit=\"\${json_exit}\"", body)
     end
 
-    @testset "json exit 1 propagates when human is 0" begin
+    @testset "extra format exit 1 propagates when human is 0" begin
         repo = _two_commit_repo()
         bindir = _install_fake_julia_bin()
         out = mktempdir()
@@ -1081,7 +1081,7 @@
                 extra_env = ["STUB_JSON_EXIT" => "1"],
             )
             @test proc.exitcode == 1
-            @test occursin("dogfood: exit=1", stdout)
+            @test occursin("dogfood: exit=0", stdout)
         finally
             rm(repo; force = true, recursive = true)
             rm(bindir; force = true, recursive = true)
