@@ -160,7 +160,7 @@ end
 
 function _dot_is_qualified_macro_prefix(node::GreenNode, pos::Int)
     kind(node) == KDot || return false
-    for (c, cp) in _child_positions(node, pos)[1]
+    for (c, _) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
         kind(c) == KMacroName && return true
     end

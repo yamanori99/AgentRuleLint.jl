@@ -1001,7 +1001,7 @@ function _block_has_linear_exit(block::GreenNode, pos::Int, src::AbstractString)
 end
 
 function _if_then_else_blocks(node::GreenNode, pos::Int)
-    kind(node) != KIf && return nothing, 0, nothing, 0
+    kind(node) != KIf && return nothing, 0, nothing, 0, nothing, 0
     then_block = nothing
     then_pos = 0
     else_block = nothing
@@ -1046,18 +1046,17 @@ function _if_stmt_may_cut_assert_scan(stmt::GreenNode, sp::Int, src::AbstractStr
 end
 
 function _and_shortcircuit_may_return(node::GreenNode, pos::Int, src::AbstractString)
-    rhs = nothing
     if kind(node) == KAnd
         parts = _nontrivia_children(node, pos)
         length(parts) >= 2 || return false
         rhs = parts[end]
-    else
-        infix = _infix_call_operands(node, pos)
-        infix === nothing && return false
-        opname = _node_text_trim(infix[2][1], src, infix[2][2])
-        opname != "&&" && return false
-        rhs = infix[3]
+        return _stmt_breaks_capture_assert_scan(rhs[1], rhs[2], src)
     end
+    infix = _infix_call_operands(node, pos)
+    infix === nothing && return false
+    opname = _node_text_trim(infix[2][1], src, infix[2][2])
+    opname != "&&" && return false
+    rhs = infix[3]
     return _stmt_breaks_capture_assert_scan(rhs[1], rhs[2], src)
 end
 
@@ -1113,7 +1112,7 @@ function _stmt_is_direct_test_assert_on_var(stmt::GreenNode, sp::Int, src::Abstr
     return false
 end
 
-function _capture_scope_statements(block::GreenNode, block_pos::Int, src::AbstractString)
+function _capture_scope_statements(block::GreenNode, block_pos::Int)
     if kind(block) == KToplevel
         return _toplevel_stmt_nodes_list(block)
     end
@@ -1128,7 +1127,7 @@ function _later_linear_test_asserts_var(
         var::Symbol,
     )
     reachable = true
-    stmts = _capture_scope_statements(block, block_pos, src)
+    stmts = _capture_scope_statements(block, block_pos)
     for j in (after_idx + 1):length(stmts)
         st, sp = stmts[j]
         reachable || return false
