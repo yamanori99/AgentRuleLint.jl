@@ -3,6 +3,9 @@
 const EXPECT_PREFIX = "agentrulelint-expect:"
 const AGENTRULELINT_PREFIX = "agentrulelint"
 
+const EXPECT_ACCEPTED_FORM =
+    "  accepted form: # agentrulelint-expect: <rule-id> reason=\"<why the finding is expected>\""
+
 const _MALFORMED_EXPECT = (
     status = :malformed,
     rule_ref = "",
@@ -10,28 +13,92 @@ const _MALFORMED_EXPECT = (
     message = "",
 )
 
+function _malformed_expect_message(
+        problem::AbstractString;
+        rule_ref = nothing,
+        reason = nothing,
+        rule_ids_hint::Bool = false,
+    )
+    lines = String["malformed expect comment: $problem", EXPECT_ACCEPTED_FORM]
+    if rule_ids_hint
+        push!(lines, "  rule ids: agentrulelint explain")
+    elseif rule_ref !== nothing && reason !== nothing
+        r = String(rule_ref)
+        reason_s = String(reason)
+        if !isempty(strip(reason_s))
+            push!(lines, "  fix: # agentrulelint-expect: $r reason=\"$reason_s\"")
+        end
+    end
+    return join(lines, '\n')
+end
+
 function parse_expect_body(body::AbstractString)
     body = strip(body)
     startswith(body, EXPECT_PREFIX) || return nothing
     rest = strip(body[(length(EXPECT_PREFIX) + 1):end])
     isempty(rest) &&
         return (; _MALFORMED_EXPECT..., message = "empty expect")
-    if match(r"^\S+\s+reason=\"\"\s*$", rest) !== nothing
-        return (; _MALFORMED_EXPECT..., message = "empty reason")
+    m_ok = match(r"^(\S+)\s+reason=\"([^\"]+)\"$", rest)
+    if m_ok !== nothing
+        reason = String(m_ok.captures[2])
+        isempty(strip(reason)) &&
+            return (; _MALFORMED_EXPECT..., message = _malformed_expect_message(
+                "reason is empty; say why this finding is expected",
+            ))
+        return (
+            status = :ok,
+            rule_ref = String(m_ok.captures[1]),
+            reason = reason,
+            message = "",
+        )
     end
-    m = match(r"^(\S+)\s+reason=\"([^\"]+)\"$", rest)
-    m === nothing && return (; _MALFORMED_EXPECT..., message = "missing reason=\"...\"")
-    rule_ref = m.captures[1]
-    reason = m.captures[2]
-    rule_ref === nothing && return (; _MALFORMED_EXPECT..., message = "missing rule id")
-    reason === nothing && return (; _MALFORMED_EXPECT..., message = "missing reason")
-    isempty(strip(String(reason))) && return (; _MALFORMED_EXPECT..., message = "empty reason")
-    return (
-        status = :ok,
-        rule_ref = String(rule_ref),
-        reason = String(reason),
-        message = "",
-    )
+    m_empty = match(r"^(\S+)\s+reason=\"(.*)\"\s*$", rest)
+    if m_empty !== nothing && isempty(strip(String(m_empty.captures[2])))
+        return (; _MALFORMED_EXPECT..., message = _malformed_expect_message(
+            "reason is empty; say why this finding is expected",
+        ))
+    end
+    m_trail = match(r"^(\S+)\s+reason=\"([^\"]+)\"\s+(.+)$", rest)
+    if m_trail !== nothing
+        tail = strip(String(m_trail.captures[3]))
+        return (; _MALFORMED_EXPECT..., message = _malformed_expect_message(
+            "unexpected text after reason: $tail";
+            rule_ref = m_trail.captures[1],
+            reason = m_trail.captures[2],
+        ))
+    end
+    startswith(rest, "reason=") &&
+        return (; _MALFORMED_EXPECT..., message = _malformed_expect_message(
+            "no rule id before reason";
+            rule_ids_hint = true,
+        ))
+    rule_match = match(r"^(\S+)", rest)
+    rule_ref = rule_match === nothing ? nothing : rule_match.captures[1]
+    reason_match = match(r"reason=\"([^\"]*)\"", rest)
+    reason = reason_match === nothing ? nothing : reason_match.captures[1]
+    if rule_ref !== nothing && reason !== nothing
+        reason_s = String(reason)
+        if isempty(strip(reason_s))
+            return (; _MALFORMED_EXPECT..., message = _malformed_expect_message(
+                "reason is empty; say why this finding is expected",
+            ))
+        end
+        return (; _MALFORMED_EXPECT..., message = _malformed_expect_message(
+            "reason must come right after the rule id, and nothing may follow it";
+            rule_ref = rule_ref,
+            reason = reason_s,
+        ))
+    end
+    if rule_ref !== nothing
+        return (; _MALFORMED_EXPECT..., message = _malformed_expect_message("no reason given"))
+    end
+    if reason !== nothing
+        return (; _MALFORMED_EXPECT..., message = _malformed_expect_message(
+            "no rule id before reason";
+            rule_ids_hint = true,
+        ))
+    end
+    return (; _MALFORMED_EXPECT..., message = _malformed_expect_message("no reason given"))
 end
 
 function scan_block_comments(source::AbstractString)

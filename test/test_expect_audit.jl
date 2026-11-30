@@ -7,7 +7,8 @@
             p = AgentRuleLint.parse_expect_body(body)
             @test p !== nothing
             @test p.status == :malformed
-            @test p.message == "empty reason"
+            @test occursin("reason is empty", p.message)
+            @test occursin(AgentRuleLint.EXPECT_ACCEPTED_FORM, p.message)
         end
         p_ok = AgentRuleLint.parse_expect_body("agentrulelint-expect: foo reason=\"ok\"")
         @test p_ok !== nothing
@@ -56,8 +57,8 @@
     end
 
     @testset "corpus expect-audit placement" begin
-        @test has_diag(rel("expect_empty_reason.jl"), d -> occursin("empty reason", d.message))
-        @test has_diag(rel("expect_whitespace_reason.jl"), d -> occursin("empty reason", d.message))
+        @test has_diag(rel("expect_empty_reason.jl"), d -> occursin("reason is empty", d.message))
+        @test has_diag(rel("expect_whitespace_reason.jl"), d -> occursin("reason is empty", d.message))
         @test has_diag(rel("expect_anchor_mismatch.jl"), d -> occursin("not anchored", d.message))
         @test has_diag(rel("expect_above_catch.jl"), d -> occursin("above catch", d.message))
         @test has_diag(
@@ -166,7 +167,7 @@
             d -> d.anchor_line == 2 && occursin("not anchored", d.message),
         )
         @test project_hit(rel("expect_text_mixed_group.toml"); suppressed = true)
-        @test has_diag(rel("expect_text_malformed.toml"), d -> occursin("empty reason", d.message))
+        @test has_diag(rel("expect_text_malformed.toml"), d -> occursin("reason is empty", d.message))
         @test has_diag(
             rel("expect_text_malformed.toml"),
             d -> occursin("malformed # agentrulelint", d.message),
@@ -181,7 +182,7 @@
     @testset "text path: detect_malformed_agentrulelint_text" begin
         src = "# agentrulelint-expect: foo reason=\"\"\n# agentrulelint-foo\n"
         diags = AgentRuleLint.detect_malformed_agentrulelint_text(src)
-        @test any(d -> d[2] == "empty reason", diags)
+        @test any(d -> occursin("reason is empty", d[2]), diags)
         @test any(d -> occursin("malformed # agentrulelint", d[2]), diags)
     end
 end
