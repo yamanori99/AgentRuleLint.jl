@@ -157,3 +157,25 @@ end
 function _macrocall_name(node::GreenNode, src::AbstractString, pos::Int)
     return syntax_macrocall_name_bare(node, src, pos)
 end
+
+function _dot_is_qualified_macro_prefix(node::GreenNode, pos::Int)
+    kind(node) == KDot || return false
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        kind(c) == KMacroName && return true
+    end
+    return false
+end
+
+"""Argument subtrees of a `macrocall` after its name (`Mod.@m` and `@m`)."""
+function syntax_macrocall_arg_nodes(node::GreenNode, pos::Int)
+    kind(node) == KMacrocall || return Tuple{GreenNode, Int}[]
+    out = Tuple{GreenNode, Int}[]
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        kind(c) == KMacroName && continue
+        _dot_is_qualified_macro_prefix(c, cp) && continue
+        push!(out, (c, cp))
+    end
+    return out
+end

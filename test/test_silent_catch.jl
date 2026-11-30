@@ -56,6 +56,22 @@
                 "silent_catch_capture_assert_vacuous_or_eq.jl",
                 "silent_catch_capture_assert_vacuous_or_not_false.jl",
                 "silent_catch_capture_assert_vacuous_or_true_lhs.jl",
+                "silent_catch_capture_assert_after_continue.jl",
+                "silent_catch_capture_assert_after_break.jl",
+                "silent_catch_capture_assert_after_exit.jl",
+                "silent_catch_capture_assert_after_begin_return.jl",
+                "silent_catch_capture_assert_after_if_return.jl",
+                "silent_catch_capture_assert_paren_return.jl",
+                "silent_catch_capture_assert_after_and_return.jl",
+                "silent_catch_capture_assert_skip_kw.jl",
+                "silent_catch_capture_assert_broken_kw.jl",
+                "silent_catch_capture_assert_shadow_lambda.jl",
+                "silent_catch_capture_assert_shadow_comprehension.jl",
+                "silent_catch_capture_assert_vacuous_or_chain3.jl",
+                "silent_catch_capture_assert_vacuous_or_strict_eq.jl",
+                "silent_catch_capture_assert_vacuous_ternary.jl",
+                "silent_catch_capture_assert_vacuous_bit_or.jl",
+                "silent_catch_capture_assert_vacuous_ifelse.jl",
             )
             @test silent_hits(f; suppressed = false)
         end
@@ -72,6 +88,8 @@
                 "silent_catch_fp_capture_assert_block.jl",
                 "silent_catch_fp_capture_try_value.jl",
                 "silent_catch_fp_capture_plain_test.jl",
+                "silent_catch_fp_capture_qualified_test.jl",
+                "silent_catch_fp_capture_toplevel.jl",
             )
             @test !silent_hits(f; suppressed = false)
         end
