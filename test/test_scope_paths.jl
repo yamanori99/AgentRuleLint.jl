@@ -154,10 +154,8 @@ SCOPE_RULE = "scope-paths"
         base = AgentRuleLint.resolve_policy(scope_root)
         policy = AgentRuleLint.PolicyBundle(
             base.agentrulelint_version,
-            base.default_format,
             base.exit_severity,
             base.exit_severity_source,
-            base.max_hits_per_rule,
             base.presets,
             Dict{String, AgentRuleLint.RuleSpec}(),
             base.project_rules,

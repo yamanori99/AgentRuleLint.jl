@@ -129,8 +129,6 @@ struct CheckResult
     complete::Bool
     exit_code::Int
     config_source::ConfigSource
-    default_format::OutputFormat.T
-    max_hits_per_rule::Int
     suppressed_count::Int
     violation_count::Int
     ceilings::CeilingEntry
@@ -156,8 +154,6 @@ struct CheckResult
             complete::Bool,
             exit_code::Int,
             config_source::ConfigSource,
-            default_format::OutputFormat.T,
-            max_hits_per_rule::Int,
             suppressed_count::Int,
             violation_count::Int;
             ceilings::CeilingEntry = CeilingEntry(Dict(), Dict()),
@@ -184,8 +180,6 @@ struct CheckResult
             complete,
             exit_code,
             config_source,
-            default_format,
-            max_hits_per_rule,
             suppressed_count,
             violation_count,
             ceilings,
@@ -345,10 +339,8 @@ struct ProtectedGlobEntry
 end
 struct PolicyBundle
     agentrulelint_version::VersionNumber
-    default_format::OutputFormat.T
     exit_severity::Level.T
     exit_severity_source::SeveritySource.T
-    max_hits_per_rule::Int
     presets::Vector{String}
     rules::Dict{String, RuleSpec}
     project_rules::Vector{ProjectRule}

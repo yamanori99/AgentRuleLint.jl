@@ -40,7 +40,6 @@ end
             mkpath(joinpath(remote, "deep"))
             conflict = """
             agentrulelint_version = \"99.99\"
-            default_format = \"json\"
             presets = [\"shell-safety\"]
             """
             write(joinpath(remote, ".AgentRuleLint.jl.toml"), conflict)

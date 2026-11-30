@@ -32,7 +32,7 @@ run_source_mutation(;
                 fix = fix,
             ))
         end
-        res = AgentRuleLint.CheckResult(vs, true, 1, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 3)
+        res = AgentRuleLint.CheckResult(vs, true, 1, AgentRuleLint.ConfigSource(), 0, 3)
         io = IOContext(IOBuffer(), :color => false)
         out = AgentRuleLint.format_human(res; root = root, io = io)
         headers = count(l -> startswith(l, "  unsafe-boundary ("), split(out, '\\n'; keepempty = false))

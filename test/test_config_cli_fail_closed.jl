@@ -113,32 +113,6 @@
         end
     end
 
-    @testset "config invalid default_format" begin
-        root = mktempdir()
-        try
-            write(
-                joinpath(root, ".AgentRuleLint.jl.toml"),
-                minimal_config("default_format = \"xml\"\n"),
-            )
-            @test_throws AgentRuleLint.ConfigError AgentRuleLint.check(root)
-        finally
-            rm(root, recursive = true, force = true)
-        end
-    end
-
-    @testset "config default_format agent removed" begin
-        root = mktempdir()
-        try
-            write(
-                joinpath(root, ".AgentRuleLint.jl.toml"),
-                minimal_config("default_format = \"agent\"\n"),
-            )
-            @test_throws AgentRuleLint.ConfigError AgentRuleLint.check(root)
-        finally
-            rm(root, recursive = true, force = true)
-        end
-    end
-
     @testset "config invalid on_allow_rule" begin
         root = mktempdir()
         try
@@ -183,73 +157,34 @@
         end
     end
 
-    @testset "emit format uses check policy not disk reload" begin
-        dir = abspath(mktempdir())
-        try
-            ver = agentrulelint_version_pin()
-            cfg_head = """
-            agentrulelint_version = \"$(ver)\"
-            default_format = \"json\"
-            """
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg_head)
-            write(joinpath(dir, "ok.jl"), "1\n")
-            run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
-            run_git_cmd(dir, "config", "user.email", "j@test"; cwd = dir)
-            run_git_cmd(dir, "config", "user.name", "t"; cwd = dir)
-            run_git_cmd(dir, "add", "."; cwd = dir)
-            git_commit_all!(dir, "c")
-            write(
-                joinpath(dir, ".AgentRuleLint.jl.toml"),
-                "agentrulelint_version = \"$(ver)\"\ndefault_format = \"human\"\n",
-            )
-            res = AgentRuleLint.check(dir; config_from = "HEAD", paths = ["ok.jl"])
-            @test res.default_format == AgentRuleLint.OutputFormat.JSON
-            out = joinpath(dir, "emit.txt")
-            cd(dir) do
-                @test AgentRuleLint.cli_main(["check", "--config-from", "HEAD", "ok.jl", "--output", out]) == 0
-            end
-            body = read(out, String)
-            @test occursin("\"type\":\"header\"", replace(body, " " => ""))
-        finally
-            rm(dir, recursive = true, force = true)
-        end
-    end
-
-    @testset "CLI default_format from config" begin
+    @testset "CLI default human output without --format" begin
         root = mktempdir()
         try
             write(joinpath(root, "sample.jl"), "x = 1\n")
-            write(
-                joinpath(root, ".AgentRuleLint.jl.toml"),
-                minimal_config("default_format = \"json\"\n"),
-            )
+            write(joinpath(root, ".AgentRuleLint.jl.toml"), minimal_config())
             out = joinpath(root, "out.txt")
             cd(root) do
                 @test AgentRuleLint.cli_main(["check", "sample.jl", "--output", out]) == 0
                 body = read(out, String)
-                @test occursin("\"type\":\"header\"", replace(body, " " => ""))
+                @test !occursin("\"type\":\"header\"", replace(body, " " => ""))
+                lines = split(strip(body), '\n'; keepempty = false)
+                @test lines[end] == "PASSED (exit 0): no findings"
             end
         finally
             rm(root, recursive = true, force = true)
         end
     end
 
-    @testset "CLI --format overrides config default_format" begin
+    @testset "CLI --format json selects JSON output" begin
         root = mktempdir()
         try
             write(joinpath(root, "sample.jl"), "x = 1\n")
-            write(
-                joinpath(root, ".AgentRuleLint.jl.toml"),
-                minimal_config("default_format = \"json\"\n"),
-            )
+            write(joinpath(root, ".AgentRuleLint.jl.toml"), minimal_config())
             out = joinpath(root, "out.txt")
             cd(root) do
-                @test AgentRuleLint.cli_main(["check", "sample.jl", "--format", "human", "--output", out]) == 0
+                @test AgentRuleLint.cli_main(["check", "sample.jl", "--format", "json", "--output", out]) == 0
                 body = read(out, String)
-                @test !occursin("\"type\":\"header\"", replace(body, " " => ""))
-                lines = split(strip(body), '\n'; keepempty = false)
-                verdict = lines[end]
-                @test verdict == "PASSED (exit 0): no findings"
+                @test occursin("\"type\":\"header\"", replace(body, " " => ""))
             end
         finally
             rm(root, recursive = true, force = true)
@@ -276,19 +211,6 @@
             finally
                 rm(root, recursive = true, force = true)
             end
-        end
-    end
-
-    @testset "config max_hits_per_rule type" begin
-        root = mktempdir()
-        try
-            write(
-                joinpath(root, ".AgentRuleLint.jl.toml"),
-                minimal_config("max_hits_per_rule = \"twenty\"\n"),
-            )
-            @test_throws AgentRuleLint.ConfigError AgentRuleLint.check(root)
-        finally
-            rm(root, recursive = true, force = true)
         end
     end
 
