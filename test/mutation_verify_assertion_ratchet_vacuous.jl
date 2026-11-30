@@ -16,7 +16,7 @@ AgentRuleLint.git_run_scope() do
         write(joinpath(dir, "test", "case.jl"), _RAT_TWO)
         git_commit = () -> git_commit_all!(dir, "c")
         git_commit()
-        write(joinpath(dir, "test", "case.jl"), string(_RAT_ONE, "@test true\n"))
+        write(joinpath(dir, "test", "case.jl"), string(_RAT_ONE, "x = 1\n@test x <: Any\n"))
         git_commit()
         res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
         still_reports_drop = any(
