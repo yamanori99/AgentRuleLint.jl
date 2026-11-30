@@ -55,13 +55,41 @@ set -o pipefail; JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --pro
 ```
 
 Confirm Aqua and `test/test_runic_invariance.jl`. The command's exit status is
-the suite result. Then:
+the suite result.
+
+### Mutation harnesses (local: related ones; CI: all)
+
+CI runs every harness on every PR (#75). Locally, run the harnesses related to your
+change: every harness this branch adds or changes, and every harness that mutates a
+`src/` file this branch changes. The list comes from the diff, not from judgement:
 
 ```bash
-JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --project=. test/mutation/run_all.jl
+base="$(git merge-base origin/main HEAD)"
+changed_src="$(git diff --name-only "$base" HEAD -- src)"
+{
+  git diff --name-only --diff-filter=AM "$base" HEAD -- 'test/mutation/*.jl'
+  for f in $changed_src; do
+    grep -l -F "rel_path = \"$f\"" test/mutation/*.jl || true
+  done
+} | grep -v -E '/(mutation_lib|run_all|run_all_lib)\.jl$' | sort -u > /tmp/agentrulelint-mutation-local.txt
+cat /tmp/agentrulelint-mutation-local.txt
+while read -r h; do
+  echo "== $h"
+  JULIA_LOAD_PATH="@:@stdlib" julia +1.13 --startup-file=no --project=. "$h" || { echo "FAIL $h"; exit 1; }
+done < /tmp/agentrulelint-mutation-local.txt
 ```
 
-Every harness must PASS. On `Pkg.test` failure, read the digest at the end of
+`grep -l ... || true` only stops a missing match from ending the loop; it never hides
+a harness failure. Report the list and each result. If the list is empty, say so.
+
+Run the full set with `test/mutation/run_all.jl` (no pipe) when you change
+`test/mutation/mutation_lib.jl`, `run_all_lib.jl`, `test/shard_lib.jl`, or code shared by
+many harnesses, or when CI reports a mutation failure.
+
+Before asking for review, report CI for the pushed head verbatim, including all
+`Mutation tests` shards. CI is the full check; the local run is not a substitute.
+
+On `Pkg.test` failure, read the digest at the end of
 the log or `test/last_failures.txt`. Do not re-run the full suite only to see
 which tests failed.
 
