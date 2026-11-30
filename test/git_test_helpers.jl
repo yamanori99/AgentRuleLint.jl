@@ -5,7 +5,8 @@ const _git = AgentRuleLint
 """
 Git argv/env our entry point sets (no other repo code should bypass `git_cmd`):
 
-- **Every call:** `-C <root>`, `-c safe.directory=<root>`, `-c core.attributesFile=<empty>`; on macOS
+- **Every call:** `-C <root>`, `-c safe.directory=<root>`, `-c core.attributesFile=<empty>`,
+  `-c core.excludesFile=<empty>`; on macOS
   also `-c core.precomposeunicode=false` (bundled Git_jll lacks UTF-8-MAC iconv). Env:
   `GIT_CONFIG_NOSYSTEM=1`, `GIT_ATTR_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL` (empty per run),
   `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, `GIT_PAGER=cat`, `LC_ALL=C`.
@@ -23,6 +24,14 @@ function init_git_repo!(dir::AbstractString)
     _git.run_git_cmd(dir, "config", "user.email", "agentrulelint@test"; cwd = dir)
     _git.run_git_cmd(dir, "config", "user.name", "agentrulelint"; cwd = dir)
     return nothing
+end
+
+"""Initialize git and commit so plain `check` can list files (#158)."""
+function prepare_plain_check_root!(dir::AbstractString)
+    dir = abspath(String(dir))
+    isdir(joinpath(dir, ".git")) || init_git_repo!(dir)
+    git_commit_all!(dir, "fixture")
+    return dir
 end
 
 function git_commit_all!(dir::AbstractString, msg::AbstractString)

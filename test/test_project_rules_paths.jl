@@ -1,6 +1,6 @@
 using Test
 
-# ROOT comes from ParallelTestRunner init_code in test/runtests.jl.
+# ROOT and prepare_plain_check_root! come from ParallelTestRunner init_code in test/runtests.jl.
 
 function tmp_repo(config_body::AbstractString)
     root = abspath(mktempdir())
@@ -11,6 +11,7 @@ function tmp_repo(config_body::AbstractString)
 end
 
 function sole_hit_fp(root::AbstractString, rule_id::AbstractString, pred = nothing)
+    prepare_plain_check_root!(root)
     res = AgentRuleLint.check(root)
     pred === nothing && (pred = d -> d.rule_id == rule_id && !d.suppressed)
     hits = filter(pred, res.violations)
@@ -42,6 +43,7 @@ end
             write(joinpath(root, "config", "app.toml"), "key = \"not SECRET\"\nvalue= \"SECRET\"\n")
             write(joinpath(root, "config", "deploy.yml"), "env:\n  PLAIN: SECRET\n")
             write(joinpath(root, "scripts", "run.sh"), "#!/bin/sh\necho SECRET\n")
+            prepare_plain_check_root!(root)
             res = AgentRuleLint.check(root)
             @test res.exit_code == 1
             @test res.complete
@@ -103,6 +105,7 @@ end
             write(joinpath(root, "lib", "sub", "hit.jl"), "x = \"INTERNAL_CODENAME\"\n")
             write(joinpath(root, "lib", "sub", "extra", "hit.jl"), "x = \"INTERNAL_CODENAME\"\n")
             write(joinpath(root, "lib", "miss.jl"), "x = \"INTERNAL_CODENAME\"\n")
+            prepare_plain_check_root!(root)
             res = AgentRuleLint.check(root)
             hits = filter(d -> d.rule_id == "project/glob-star" && !d.suppressed, res.violations)
             paths = unique(d.path for d in hits)
@@ -130,6 +133,7 @@ end
             write(joinpath(root, "lib", "a", "hit.jl"), "x = \"INTERNAL_CODENAME\"\n")
             write(joinpath(root, "lib", "a", "b", "hit.jl"), "x = \"INTERNAL_CODENAME\"\n")
             write(joinpath(root, "lib", "a", "miss.jl"), "x = \"INTERNAL_CODENAME\"\n")
+            prepare_plain_check_root!(root)
             res = AgentRuleLint.check(root)
             paths = sort(
                 unique(
@@ -158,6 +162,7 @@ end
             write(joinpath(root, "hit.jl"), "x = \"INTERNAL_CODENAME\"\n")
             mkpath(joinpath(root, "sub"))
             write(joinpath(root, "sub", "hit.jl"), "x = \"INTERNAL_CODENAME\"\n")
+            prepare_plain_check_root!(root)
             res = AgentRuleLint.check(root)
             paths = unique(d.path for d in res.violations if d.rule_id == "project/anchored" && !d.suppressed)
             @test paths == ["hit.jl"]
@@ -211,6 +216,7 @@ end
         try
             mkpath(joinpath(root, "data"))
             write(joinpath(root, "data", "payload.bin"), UInt8[0xff, 0xfe, 0xfd])
+            prepare_plain_check_root!(root)
             @test_throws AgentRuleLint.SourceError r"file is not valid UTF-8: data/payload.bin" AgentRuleLint.check(
                 root,
             )

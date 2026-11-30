@@ -50,10 +50,10 @@ end
     @test proc.exitcode == 0
 end
 
-@testset "plain check on non-repository fails closed for manifest-sync" begin
+@testset "plain check on non-repository fails closed for file set" begin
     dir = mktempdir()
     try
-        @test_throws AgentRuleLint.GitError r"manifest-sync" AgentRuleLint.check(dir)
+        @test_throws AgentRuleLint.GitError r"check requires" AgentRuleLint.check(dir)
     finally
         rm(dir, recursive = true, force = true)
     end

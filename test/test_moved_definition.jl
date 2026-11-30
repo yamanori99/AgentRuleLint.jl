@@ -187,6 +187,7 @@
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), moved_def_cfg())
             mkpath(joinpath(dir, "src"))
             write(joinpath(dir, "src", "a.jl"), _HELPER_BODY)
+            prepare_plain_check_root!(dir)
             res = AgentRuleLint.check(dir)
             hits = filter(d -> d.rule_id == "moved-definition", res.violations)
             @test isempty(hits)
