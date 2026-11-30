@@ -14,6 +14,12 @@ one `deny` finding lists base and head totals and per-file drops; disposition is
 `needs-human-approval` (see `docs/review-findings.md`). Unreachable suite
 graphs fail closed via `analysis-incomplete`. No effect without `--diff`.
 
+### `check` boolean keywords ([#223](https://github.com/yamanori99/AgentRuleLint.jl/issues/223))
+
+Non-`Bool` `approval_by_review` and `worktree_config` values now exit **2** with
+`ConfigError` instead of crashing with an internal error. `true` / `false` behaviour
+is unchanged.
+
 ### JSON diagnostics require `disposition` ([#261](https://github.com/yamanori99/AgentRuleLint.jl/issues/261))
 
 **[CI-breaking]** Every `diagnostic` record in `check --format json` now includes
