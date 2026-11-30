@@ -4,6 +4,12 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### `check` boolean keywords ([#223](https://github.com/yamanori99/AgentRuleLint.jl/issues/223))
+
+Non-`Bool` `approval_by_review` and `worktree_config` values now exit **2** with
+`ConfigError` instead of crashing with an internal error. `true` / `false` behaviour
+is unchanged.
+
 ### JSON diagnostics require `disposition` ([#261](https://github.com/yamanori99/AgentRuleLint.jl/issues/261))
 
 **[CI-breaking]** Every `diagnostic` record in `check --format json` now includes
