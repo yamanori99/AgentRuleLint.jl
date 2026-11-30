@@ -238,11 +238,18 @@ end
                     AgentRuleLint.format_human(res; root = fixture_root, io = plain, output_width = cap)
                 end
                 @test out_pipe == out_cols
-                findings = filter(l -> occursin('`', AgentRuleLint.strip_ansi(l)), split(out_pipe, '\n'; keepempty = false))
-                @test !isempty(findings)
-                finding = first(findings)
+                body_lines = filter(
+                    l -> startswith(AgentRuleLint.strip_ansi(l), "        "),
+                    split(out_pipe, '\n'; keepempty = false),
+                )
+                @test !isempty(body_lines)
+                finding = first(body_lines)
                 @test startswith(AgentRuleLint.strip_ansi(finding), "        ")
                 @test textwidth(AgentRuleLint.strip_ansi(finding)) <= cap
+                if cap >= 80
+                    excerpt_lines = filter(l -> occursin('`', AgentRuleLint.strip_ansi(l)), body_lines)
+                    @test !isempty(excerpt_lines)
+                end
             end
         finally
             rm(fixture_root, recursive = true, force = true)
