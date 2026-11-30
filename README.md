@@ -68,7 +68,8 @@ run.
 
 ## Configure
 
-`agentrulelint init` writes a starting `.AgentRuleLint.jl.toml`. Run
+`agentrulelint init` writes a starting `.AgentRuleLint.jl.toml` with the same
+built-in rules enabled as when no config file is present. Run
 `agentrulelint explain <rule-id>` for what a rule checks and how to configure
 it.
 
