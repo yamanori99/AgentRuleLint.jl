@@ -8,5 +8,5 @@ function capture_assert_after_begin_return()
     begin
         return
     end
-    @test err isa ErrorException
+    return @test err isa ErrorException
 end

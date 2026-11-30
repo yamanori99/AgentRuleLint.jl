@@ -6,5 +6,5 @@ function capture_assert_after_break()
         err = e
     end
     break
-    @test err isa ErrorException
+    return @test err isa ErrorException
 end

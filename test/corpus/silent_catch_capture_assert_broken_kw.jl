@@ -5,5 +5,5 @@ function capture_assert_test_broken_kw()
     catch e
         err = e
     end
-    @test err isa ErrorException broken = true
+    return @test err isa ErrorException broken = true
 end

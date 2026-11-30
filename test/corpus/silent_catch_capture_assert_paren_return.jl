@@ -6,5 +6,5 @@ function capture_assert_after_paren_return()
         err = e
     end
     (return)
-    @test err isa ErrorException
+    return @test err isa ErrorException
 end

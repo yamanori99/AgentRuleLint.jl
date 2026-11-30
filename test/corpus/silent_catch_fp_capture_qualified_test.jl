@@ -5,5 +5,5 @@ function capture_qualified_test_macro()
     catch e
         err = e
     end
-    Test.@test err isa ErrorException
+    return Test.@test err isa ErrorException
 end

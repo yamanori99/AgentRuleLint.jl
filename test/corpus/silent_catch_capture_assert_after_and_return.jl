@@ -6,5 +6,5 @@ function capture_assert_after_and_return()
         err = e
     end
     isempty(ARGS) && return
-    @test err isa ErrorException
+    return @test err isa ErrorException
 end

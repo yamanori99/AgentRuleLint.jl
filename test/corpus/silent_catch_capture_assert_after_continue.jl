@@ -6,5 +6,5 @@ function capture_assert_after_continue()
         err = e
     end
     continue
-    @test err isa ErrorException
+    return @test err isa ErrorException
 end

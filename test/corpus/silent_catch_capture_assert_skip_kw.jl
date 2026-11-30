@@ -5,5 +5,5 @@ function capture_assert_test_skip_kw()
     catch e
         err = e
     end
-    @test err isa ErrorException skip = true
+    return @test err isa ErrorException skip = true
 end
