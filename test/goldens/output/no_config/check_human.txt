@@ -221,7 +221,52 @@ Must fix:
           finding is expected>"
         test/corpus/trailing_expect.jl:1:1 `x = 1 # agentrulelint-expect: expe…`
           trailing inline expect
+  test-integrity (17): vacuous or weakened test assertion
+  fix: Restore an assertion that exercises the code under test; fix the
+       implementation, not the test.
+        test/corpus/name_resolution_test_macros.jl:1:1 `@test true`
+          @test condition is trivially true after constant folding
+        test/corpus/name_resolution_test_macros.jl:2:1 `@var"test" true`
+          @test condition is trivially true after constant folding
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12 `@test…`
+          @test condition is trivially true after constant folding
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12 `@test…`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_const_fold.jl:2:1 `@test ALWAYS_OK`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_trivial_true.jl:1:1 `@test true`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_trivial_true.jl:2:1 `@test 1 == 1`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:3:1 `@test !false`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:4:1 `@test !!true`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:5:1 `@test 1 < 2`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:6:1 `@test 2 >= 1`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:7:1 `@test 1 != 2`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:8:1 `@test "a" < "b"`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:12:1 `@test x isa Any`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:13:1 `@test T <: Any`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:17:1 `@test x === x`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:18:1 `@test !(x !== x)`
+          @test condition is trivially true after constant folding
+  analysis-incomplete (2): static analysis could not finish
+  fix: Split the expression or file so analysis can finish.
+        test/corpus/test_integrity_fold_budget.jl:2:1 `@test true == true == t…`
+          analysis incomplete: constant-fold budget exceeded in
+          test/corpus/test_integrity_fold_budget.jl (test-integrity)
+        test/corpus/test_integrity_fold_budget_const.jl:3:1 `@test BIG`
+          analysis incomplete: constant-fold budget exceeded in
+          test/corpus/test_integrity_fold_budget_const.jl (test-integrity)
 
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 157 tracked, 0 untracked, 0 skipped (not in worktree))
 Explain one finding: agentrulelint explain silent-catch
-FAILED (exit 1): fix 76 (expect-audit 20, silent-catch 56).
+FAILED (exit 1): fix 95 (analysis-incomplete 2, expect-audit 20, silent-catch 56, test-integrity 17).

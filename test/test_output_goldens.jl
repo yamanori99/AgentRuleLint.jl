@@ -35,8 +35,7 @@ const OUTPUT_GOLDEN_EXPLAIN_IDS = (
 
 # Under `default_policy` (no config file), explain covers every built-in id.
 # Ids not registered / not activated include `status: not enabled in this config`
-# (#82); check is unchanged. `analysis-incomplete` is always injected as an
-# integrity rule, so it is active under `default_policy`.
+# (#82); check is unchanged. Default active built-ins match `default_active_builtin_rules()`.
 const OUTPUT_GOLDEN_NO_CONFIG_EXPLAIN_IDS = (
     "analysis-incomplete",
     "expect-audit",
@@ -53,7 +52,6 @@ const OUTPUT_GOLDEN_NO_CONFIG_EXPLAIN_IDS = (
 # Built-ins inactive under `default_policy` (explain succeeds with status line).
 const OUTPUT_GOLDEN_NO_CONFIG_INACTIVE_EXPLAIN_IDS = (
     "shell-safety/process-pattern",
-    "test-integrity",
     "unsafe-boundary",
 )
 

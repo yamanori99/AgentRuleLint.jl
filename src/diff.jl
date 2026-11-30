@@ -737,6 +737,35 @@ function violation_on_changed_lines(d::Violation, changed::Set{Int})
     return d.anchor_line in changed
 end
 
+function _test_integrity_suite_incomplete_on_diff(d::Violation, scope::DiffScope)
+    !is_analysis_incomplete(d) && return false
+    occursin("(test-integrity)", d.message) || return false
+    p = normalize_path(d.path)
+    startswith(p, "test/") || return false
+    st = diff_path_status(scope, p)
+    st in ('A', 'M', 'R', 'C') && return true
+    p != "test/runtests.jl" && return false
+    for f in scope.files
+        f.status in ('A', 'M', 'R', 'C') || continue
+        startswith(normalize_path(f.path), "test/") && return true
+    end
+    return false
+end
+
+function _test_integrity_assertion_ratchet_on_diff(d::Violation, scope::DiffScope)
+    d.rule_id != "test-integrity" && return false
+    occursin("assertion count decreased", d.message) || return false
+    p = normalize_path(d.path)
+    p != "test/runtests.jl" && !startswith(p, "test/") && return false
+    st = diff_path_status(scope, p)
+    st in ('A', 'M', 'R', 'C') && return true
+    for f in scope.files
+        f.status in ('A', 'M', 'R', 'C') || continue
+        startswith(normalize_path(f.path), "test/") && return true
+    end
+    return false
+end
+
 function _test_integrity_deleted_on_diff(d::Violation, scope::DiffScope, path_events::Vector{DiffPathEvent})
     d.rule_id != "test-integrity" && return false
     d.expect_status != ExpectStatus.DELETED_TEST && return false
@@ -767,6 +796,8 @@ function filter_diff_violations!(
             push!(out, d)
             continue
         end
+        _test_integrity_assertion_ratchet_on_diff(d, scope) && (push!(out, d); continue)
+        _test_integrity_suite_incomplete_on_diff(d, scope) && (push!(out, d); continue)
         changed = diff_changed_lines(scope, d.path)
         violation_on_changed_lines(d, changed) || continue
         push!(out, d)
