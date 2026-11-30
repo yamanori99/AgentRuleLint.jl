@@ -9,7 +9,7 @@ run_source_mutation(;
     replacement = "        sym === :disposition && continue\n        val = getfield(r, sym)",
     verify = root -> begin
         script = """
-        using AgentRuleLint, JSON, JSONSchema
+        using AgentRuleLint, JSON
         d = AgentRuleLint.Violation(
             "expect-audit",
             AgentRuleLint.Origin.AGENTRULELINT,
@@ -34,17 +34,7 @@ run_source_mutation(;
             );
             dicttype = Dict{String, Any},
         )
-        haskey(diag, "disposition") && exit(0)
-        schema_path = joinpath($(repr(root)), "schemas", "check-jsonl.schema.json")
-        full = JSON.parse(read(schema_path, String); dicttype = Dict{String, Any})
-        validator = JSONSchema.Schema(
-            Dict(
-                "\\\$defs" => full["\\\$defs"],
-                "oneOf" => full["items"]["oneOf"],
-            ),
-        )
-        validate(validator, diag) === nothing && exit(0)
-        exit($_DETECT)
+        haskey(diag, "disposition") || exit($_DETECT)
         """
         return mutation_verify_script(root, script; dir = root)
     end,
