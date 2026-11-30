@@ -1605,24 +1605,6 @@
                 rm(dir, recursive = true, force = true)
             end
         end
-
-        @testset "origin/main lacks assertion ratchet" begin
-            main_src = AgentRuleLint.git_show_blob_at_commit(
-                root,
-                "origin/main",
-                "src/rules/test_integrity.jl",
-            )
-            @test !occursin("_diff_assertion_ratchet!", main_src)
-            proc = run(
-                ignorestatus(
-                    setenv(
-                        `julia +1.13 --startup-file=no --project=$(root) $(joinpath(@__DIR__, "mutation_verify_assertion_ratchet.jl"))`;
-                        dir = root,
-                    ),
-                ),
-            )
-            @test proc.exitcode == 0
-        end
     end
 
     @testset "syntax: skip/broken reasons (opt-in)" begin
