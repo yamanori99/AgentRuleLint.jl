@@ -6,7 +6,15 @@ using EnumX
 
 @enumx ConfigSourceKind BUILTIN PATH GIT_REF
 
-@enumx OutputFormat HUMAN JSON AGENT
+@enumx OutputFormat HUMAN JSON
+
+const REMOVED_AGENT_OUTPUT_FORMAT_WIRE = "agent"
+
+function throw_if_removed_agent_output_format!(s::AbstractString, context::AbstractString)
+    lowercase(strip(String(s))) == REMOVED_AGENT_OUTPUT_FORMAT_WIRE ||
+        return nothing
+    throw(ConfigError("output format 'agent' was removed $context (use human or json)"))
+end
 
 @enumx ExpectStatus NONE FULFILLED UNFULFILLED DELETED_TEST
 
@@ -88,6 +96,7 @@ end
 
 function parse_enum(::Type{OutputFormat.T}, s::AbstractString)::OutputFormat.T
     key = lowercase(strip(String(s)))
+    throw_if_removed_agent_output_format!(key, "in output format")
     for x in instances(OutputFormat.T)
         wire_name(x) == key && return x
     end

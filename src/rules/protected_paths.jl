@@ -220,6 +220,7 @@ function _protected_paths_diag(
     spec = _protected_paths_spec(policy)
     span = Span(1, 1, 1, 1)
     anchor = 1
+    diff_preview = ""
     if word == "added"
         # Whole file is new: keep line 1.
     elseif !_protected_paths_head_exists(root, path)
@@ -255,6 +256,7 @@ function _protected_paths_diag(
             head_lines,
             base_lines,
         )
+        diff_preview = detail.diff_preview
     end
     return Violation(
         PROTECTED_PATHS_RULE,
@@ -269,7 +271,9 @@ function _protected_paths_diag(
         message,
         spec.intent,
         spec.do_not,
-        FindingDisposition.NEEDS_HUMAN_APPROVAL,
+        FindingDisposition.NEEDS_HUMAN_APPROVAL;
+        fix = spec.fix,
+        diff_preview = diff_preview,
     )
 end
 
@@ -511,6 +515,7 @@ const PROTECTED_PATHS_RULE_DEF = RuleDef(
     Level.FORBID,
     "Protect designated policy, lockfiles, and workflow paths from silent edits.",
     "Edit protected files, weaken compat, or rename paths to evade review.",
+    "",
     Dict{Symbol, String}(),
     "protected_paths.jl",
     "test_protected_paths.jl",

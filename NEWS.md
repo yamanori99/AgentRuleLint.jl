@@ -13,6 +13,31 @@ reachable from `test/runtests.jl` via literal `include`s (driver reachability fr
 one `deny` finding lists base and head totals and per-file drops; disposition is
 `needs-human-approval` (see `docs/review-findings.md`). Unreachable suite
 graphs fail closed via `analysis-incomplete`. No effect without `--diff`.
+### Drop `agent` output format ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+**[CI-breaking]** `--format agent` and `default_format = "agent"` are removed. They exit 2
+with a `ConfigError` naming `human` and `json` (no silent fallback). Coding agents read
+`human`; programs use `json`. The `check_agent.txt` goldens and `format_agent` are gone.
+
+### Human output: escape control characters in displayed text ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+Paths, excerpts, diff lines, and rule messages in `human` now replace C0/C1 controls, DEL,
+LS/PS, LRM/RLM/ALM, and bidi controls with visible escapes (`\n`, `\t`, `\e`, `\x7f`,
+`\u202e`, …). Printable Unicode is unchanged; tab is always shown as `\t`. Inline excerpt
+truncation keeps a closing backtick.
+
+### Human output: location display cap skips needs-approval findings ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+The 200-location human display cap applies only to `must-fix` and `information`
+findings. The `needs-human-approval` section is always printed in full; the
+omitted-count line counts only capped dispositions.
+
+### **[CI-breaking]** Syntax name resolution for qualified macros, `var"…"`, and quoted properties ([#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125) Part B items 1–4)
+
+Rules that match macro and call names now resolve qualified `Base.@…` forms, `var"…"` callees,
+`Core.:sym` property calls, and `@var"…"` macros from the JuliaSyntax tree instead of source
+slices. Projects using these spellings to evade `unsafe-boundary`, `test-integrity`, or
+`silent-catch` will see new findings. Unresolved name shapes fail closed with `InternalError`.
 
 ### `silent-catch`: capture-then-`@test` in `test/` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
 

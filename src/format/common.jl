@@ -33,7 +33,15 @@ end
 
 function format_span_loc(d::Violation)
     sl = d.span
-    return "$(d.path):$(sl.start_line):$(sl.start_col)-$(sl.end_line):$(sl.end_col)"
+    path = escape_human_output_text(d.path)
+    return "$(path):$(sl.start_line):$(sl.start_col)-$(sl.end_line):$(sl.end_col)"
+end
+
+function format_human_loc(d::Violation)
+    path = escape_human_output_text(d.path)
+    (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && return path
+    sl = d.span
+    return "$(path):$(sl.start_line):$(sl.start_col)"
 end
 
 function source_line_at(root::AbstractString, d::Violation)
@@ -167,7 +175,7 @@ function println_human_code_gutter(buf::IO, width::Int, root::AbstractString, d:
         cols === nothing && return nothing
         sc, ec = cols
         win = human_snippet_window(line, sc, ec, budget)
-        println(buf, string(HUMAN_CODE_PREFIX, win.excerpt))
+        println(buf, string(HUMAN_CODE_PREFIX, escape_human_output_text(win.excerpt)))
         !isempty(win.underline) && println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline))
         return nothing
     end
@@ -176,14 +184,14 @@ function println_human_code_gutter(buf::IO, width::Int, root::AbstractString, d:
     if !isempty(start_line)
         sc, ec = _human_cols_on_line(span, span.start_line, length(start_line))::Tuple{Int, Int}
         win = human_snippet_window(start_line, sc, ec, budget; multiline_continues = true)
-        println(buf, string(HUMAN_CODE_PREFIX, win.excerpt))
+        println(buf, string(HUMAN_CODE_PREFIX, escape_human_output_text(win.excerpt)))
         !isempty(win.underline) && println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline))
     end
     span.end_line > span.start_line && println(buf, HUMAN_MULTILINE_CONNECTOR)
     if !isempty(end_line) && span.end_line > span.start_line
         sc, ec = _human_cols_on_line(span, span.end_line, length(end_line))::Tuple{Int, Int}
         win = human_snippet_window(end_line, sc, ec, budget)
-        println(buf, string(HUMAN_CODE_PREFIX, win.excerpt))
+        println(buf, string(HUMAN_CODE_PREFIX, escape_human_output_text(win.excerpt)))
         !isempty(win.underline) && println(buf, string(HUMAN_UNDERLINE_PREFIX, win.underline))
     end
     return nothing
@@ -206,6 +214,21 @@ function color_enabled(io::IO)
     return get(io, :color, false)
 end
 
+function resolve_cli_color(io::IO, color_mode::Symbol; respect_no_color::Bool = false)
+    (color_mode == :never || respect_no_color) && return IOContext(io, :color => false)
+    color_mode == :always && return IOContext(io, :color => true)
+    color_mode == :auto || throw(InternalError("internal: unknown color mode $color_mode"))
+    return IOContext(io, :color => io isa Base.TTY)
+end
+
+function parse_cli_color(raw::AbstractString)
+    s = lowercase(strip(String(raw)))
+    s == "auto" && return :auto
+    s == "always" && return :always
+    s == "never" && return :never
+    throw(ArgumentError("unknown --color value '$raw' (expected auto|always|never)"))
+end
+
 function emit_plain_or_styled(io::IO, plain::AbstractString; color = nothing, bold = false)
     color_enabled(io) || return plain
     color === nothing && !bold && return plain
@@ -223,6 +246,46 @@ function config_source_base_label(cs::ConfigSource)
     cs.kind == ConfigSourceKind.GIT_REF && !isempty(cs.ref) && return cs.ref
     cs.kind == ConfigSourceKind.PATH && !isempty(cs.path) && return cs.path
     return wire_name(cs.kind)
+end
+
+function rebuild_violation(
+        d::Violation;
+        fix::String = d.fix,
+        diff_preview::String = d.diff_preview,
+    )
+    return Violation(
+        d.rule_id,
+        d.origin,
+        d.level,
+        d.path,
+        d.span,
+        d.anchor_line,
+        d.fingerprint,
+        d.expect_status,
+        d.suppressed,
+        d.message,
+        d.intent,
+        d.do_not,
+        d.disposition;
+        fix = fix,
+        diff_preview = diff_preview,
+    )
+end
+
+function attach_rule_fix!(diags::Vector{Violation}, policy::PolicyBundle)
+    for (i, d) in enumerate(diags)
+        !isempty(d.fix) && continue
+        rule = get(policy.rules, d.rule_id, nothing)
+        rule === nothing && continue
+        fix = if d.rule_id == SILENT_CATCH_ID
+            _silent_catch_fix_for_path(d.path, rule)
+        else
+            rule.fix
+        end
+        isempty(fix) && continue
+        diags[i] = rebuild_violation(d; fix = fix)
+    end
+    return nothing
 end
 
 function snippet_for_violation(root::AbstractString, d::Violation)

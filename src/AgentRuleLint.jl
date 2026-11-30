@@ -33,10 +33,11 @@ include("runner.jl")
 include("format/records.jl")
 include("format/json.jl")
 include("format/width.jl")
+include("format/escape.jl")
 include("format/snippet.jl")
 include("format/common.jl")
+include("format/grouping.jl")
 include("format/human.jl")
-include("format/agent.jl")
 include("format/report.jl")
 include("schema.jl")
 
@@ -99,10 +100,14 @@ function _parse_diagnostic_width_cli(raw::AbstractString)
 end
 
 function _parse_cli_format(raw::AbstractString)
+    throw_if_removed_agent_output_format!(raw, "for --format")
     try
         return parse_enum(OutputFormat.T, raw)
     catch err
         err isa ConfigError || rethrow()
+        if occursin("was removed", err.msg)
+            rethrow()
+        end
         valid = join(wire_name.(instances(OutputFormat.T)), "|")
         throw(ArgumentError("unknown --format value '$raw' (expected $valid)"))
     end
@@ -124,6 +129,7 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         :syntax_version => nothing,
         :diagnostic_width => nothing,
         :approval_by_review => false,
+        :color => nothing,
     )
     i = 1
     positional = String[]
@@ -216,6 +222,17 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
             continue
         elseif startswith(a, "--approval-by-review=")
             throw(ArgumentError("--approval-by-review does not take a value (use --approval-by-review)"))
+        elseif a == "--color"
+            opts[:color] !== nothing && throw(ArgumentError("duplicate --color"))
+            if i + 1 > length(rest) || startswith(rest[i + 1], "-")
+                throw(ArgumentError("--color requires auto|always|never"))
+            end
+            opts[:color] = parse_cli_color(rest[i + 1])
+            i += 2
+            continue
+        elseif startswith(a, "--color=")
+            opts[:color] !== nothing && throw(ArgumentError("duplicate --color"))
+            opts[:color] = parse_cli_color(a[(length("--color=") + 1):end])
         elseif a == "--write"
             cmd == "ratchet" || throw(
                 ArgumentError("unknown option for $cmd: --write (use agentrulelint ratchet --write)"),
@@ -271,16 +288,22 @@ function _emit_config_notice_stderr(result::CheckResult, fmt::OutputFormat.T)
     return nothing
 end
 
+function _cli_respects_no_color()
+    return haskey(ENV, "NO_COLOR") && !isempty(get(ENV, "NO_COLOR", ""))
+end
+
 function _emit(result::CheckResult, fmt::OutputFormat.T, opts; root::AbstractString = pwd())
     _emit_config_notice_stderr(result, fmt)
     out_path = opts[:output]
     if out_path === nothing
-        io = IOContext(stdout, :color => stdout isa Base.TTY)
+        io = resolve_cli_color(
+            stdout,
+            something(opts[:color], :auto);
+            respect_no_color = _cli_respects_no_color(),
+        )
         dw = opts[:diagnostic_width]
         text = if fmt === OutputFormat.JSON
             format_json(result)
-        elseif fmt === OutputFormat.AGENT
-            format_agent(result; root = root, io = io)
         elseif dw === nothing
             format_human(result; root = root, io = io)
         else
@@ -292,8 +315,6 @@ function _emit(result::CheckResult, fmt::OutputFormat.T, opts; root::AbstractStr
     dw = opts[:diagnostic_width]
     text = if fmt === OutputFormat.JSON
         format_json(result)
-    elseif fmt === OutputFormat.AGENT
-        format_agent(result; root = root, io = plain_io)
     elseif dw === nothing
         format_human(result; root = root, io = plain_io)
     else
@@ -442,7 +463,7 @@ function _print_cli_help(cmd::String)
               report   Emit anonymized JSON for a diagnostic fingerprint.
 
             Options (check and ratchet --write):
-              --format human|json|agent   Output format (default: config default_format; invalid values exit 2)
+              --format human|json         Output format (default: config default_format; invalid values exit 2)
               --config <path>             Alternate config file path
               --config-from <git-ref>     Load $(CONFIG_FILENAME) from a git ref
               --worktree-config           Under --diff, load $(CONFIG_FILENAME) from the working tree
@@ -454,6 +475,7 @@ function _print_cli_help(cmd::String)
                                           Fail at this level or above (default warn; CLI overrides config)
               --syntax-version MAJOR.MINOR  Julia syntax version for parsing (overrides target [compat] julia)
               --diagnostic-width N          Human output width (default 140 off TTY, else terminal width)
+              --color auto|always|never     Human ANSI color (default auto; NO_COLOR disables)
               --approval-by-review          Defer protected-paths findings from exit (CLI only; see docs/review-findings.md)
 
             Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.

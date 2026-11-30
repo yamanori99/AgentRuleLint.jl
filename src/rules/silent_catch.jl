@@ -1,5 +1,14 @@
 const SILENT_CATCH_ID = "silent-catch"
 
+function _silent_catch_fix_for_path(path::AbstractString, rule::RuleSpec)
+    p = normalize_path(path)
+    if startswith(p, "test/")
+        t = get(rule.extra, :fix_test, "")
+        !isempty(t) && return t
+    end
+    return rule.fix
+end
+
 function _silent_catch_warn_counts(rule::RuleSpec)
     return get(rule.extra, :warn_counts_as_handling, "false") == "true"
 end
@@ -80,15 +89,21 @@ unconditional `rethrow()` / `throw(...)`, and `err isa InterruptException && ret
 followed by a typed `throw`.
 
 Under `test/` only: a catch body that does nothing but bind the caught exception to a variable
-(or return it as the value of the `try` expression) is not reported when, in the same block scope
-and after the `try` statement, that variable appears in at least one direct `@test` assertion
-(statement position or `return @test ...`) before any reassignment, opaque macro/quote/`@eval`
-statement, or unreachable code. The `@test` condition must be able to fail on the captured value:
-vacuous conditions, semicolon-block tails like `(err; true)`, `err === err`, `err isa Any`, and
-short-circuit forms such as `expr || true` do not satisfy the exemption. Only value references to
-the captured binding count (not field
-names after `.`, not keyword argument names, not shadowing `let` bindings). Production code keeps
-the default fail-closed rule because exception capture without propagation outside tests is unsafe.
+(or return it as the value of the `try` expression) is not reported when, in the same capture
+scope (function, `@testset`, or file top level) and after the `try` statement, that variable
+appears in at least one direct `@test` or qualified `Test.@test` assertion (statement position or
+`return @test ...`) before any reassignment, opaque macro/quote/`@eval` statement, control transfer
+(`continue`, `break`, `return`, `exit`, short-circuit `&& return`, or `if` branches that may
+exit), or unreachable code. `@test` with active `skip=` or `broken=` does not qualify. The
+condition must be able to fail on the captured value: vacuous conditions, semicolon-block tails
+like `(err; true)`, `err === err`, `err isa Any`, multi-operand `||` / `|` chains with a
+always-true or vacuous operand, literal `|| 1 === 1`, `cond ? true : true`, `ifelse(true, true,
+err)`, and other short-circuit forms called out in corpus tests do not satisfy the exemption.
+Only value references to the captured binding count (not field names after `.`, not keyword argument
+names, not `let` shadowing, not lambda/comprehension/`do` parameter shadowing). Out of scope here
+(syntax-only limits; see corpus): type-level vacuity (`err !== missing`, wide `Union` `isa`),
+helpers/macros that always return true, and uncalled functions. Production code keeps the default
+fail-closed rule because exception capture without propagation outside tests is unsafe.
 `@test_throws`, `@testset`-level checks, asserts inside `@eval`/`quote`/other macros, and
 macro-generated or unparseable data flow stay reported.
 
@@ -109,7 +124,12 @@ const SILENT_CATCH_RULE_DEF = RuleDef(
     Level.WARN,
     "Surface try/catch blocks that hide failures instead of rethrowing or throwing on unhandled paths.",
     "Use empty catch bodies, log-only handlers, or partial branches without rethrow to silence errors.",
-    Dict{Symbol, String}(:warn_counts_as_handling => "false"),
+    "Catch only the expected exception type; rethrow() otherwise.",
+    Dict{Symbol, String}(
+        :warn_counts_as_handling => "false",
+        :fix_test =>
+            "Assert the exception with @test_throws ExceptionType r\"message\" expr (Julia 1.13 three-argument form); keep every existing message check.",
+    ),
     "silent_catch.jl",
     "test_silent_catch.jl",
     ("test/corpus/silent_catch_empty.jl",),

@@ -68,12 +68,8 @@ function _block_statements(block::GreenNode, pos::Int)
     return out
 end
 
-function _callee_name(node::GreenNode, pos::Int, src::AbstractString)
-    kind(node) != KCall && return ""
-    for (c, _) in _child_positions(node, pos)[1]
-        kind(c) == KIdentifier && return _identifier_name(c, src, pos)
-    end
-    return ""
+function _callee_name(node::GreenNode, src::AbstractString, pos::Int)
+    return syntax_call_callee_name(node, src, pos)
 end
 
 function _call_first_identifier_arg(node::GreenNode, pos::Int, src::AbstractString)
@@ -98,7 +94,7 @@ function _catch_var_type_test(lhs::GreenNode, lpos::Int, src::AbstractString, ca
     (catch_var === nothing || catch_var == :anonymous) && return false
     vname = String(catch_var)
     if kind(lhs) == KCall
-        cn = _callee_name(lhs, lpos, src)
+        cn = _callee_name(lhs, src, lpos)
         if cn == "isa"
             return _call_first_identifier_arg(lhs, lpos, src) == vname
         end
@@ -135,27 +131,23 @@ function _or_chain_catchvar_isa_rethrow(node::GreenNode, pos::Int, src::Abstract
     end
     (lhs === nothing || rhs === nothing) && return false
     _catch_var_type_test(lhs, lhs_pos, src, catch_var) || return false
-    return kind(rhs) == KCall && _callee_name(rhs, rhs_pos, src) == "rethrow"
+    return kind(rhs) == KCall && _callee_leaf_name(rhs, src, rhs_pos) == "rethrow"
 end
 
-function _is_rethrow_or_throw(node::GreenNode, pos::Int, src::AbstractString)
-    nm = _callee_name(node, pos, src)
-    return nm == "rethrow" || nm == "throw"
+function _callee_leaf_name(node::GreenNode, src::AbstractString, pos::Int)
+    nm = _callee_name(node, src, pos)
+    nm == "" && return ""
+    parts = split(nm, '.')
+    return String(parts[end])
 end
 
-function _propagating_call(node::GreenNode, pos::Int, src::AbstractString)
-    return _is_rethrow_or_throw(node, pos, src)
+function _is_rethrow_or_throw(node::GreenNode, src::AbstractString, pos::Int)
+    leaf = _callee_leaf_name(node, src, pos)
+    return leaf == "rethrow" || leaf == "throw"
 end
 
-function _macrocall_name(node::GreenNode, pos::Int, src::AbstractString)
-    kind(node) != KMacrocall && return ""
-    for (c, p) in _child_positions(node, pos)[1]
-        kind(c) == KMacroName || continue
-        for (cc, cp) in _child_positions(c, p)[1]
-            kind(cc) == KIdentifier && return _identifier_name(cc, src, cp)
-        end
-    end
-    return ""
+function _propagating_call(node::GreenNode, src::AbstractString, pos::Int)
+    return _is_rethrow_or_throw(node, src, pos)
 end
 
 function _macrocall_has_exception_kw(node::GreenNode, pos::Int, src::AbstractString)
@@ -170,7 +162,7 @@ function _macrocall_has_exception_kw(node::GreenNode, pos::Int, src::AbstractStr
 end
 
 function _macro_is_warn(node::GreenNode, pos::Int, src::AbstractString)
-    return kind(node) == KMacrocall && _macrocall_name(node, pos, src) == "warn"
+    return kind(node) == KMacrocall && _macrocall_name(node, src, pos) == "warn"
 end
 
 function _macro_warn_has_exception_kw(node::GreenNode, pos::Int, src::AbstractString)
@@ -245,7 +237,7 @@ function _expr_always_propagates(
         catch_var::Union{Nothing, Symbol},
     )
     if kind(node) == KCall
-        return _propagating_call(node, pos, src)
+        return _propagating_call(node, src, pos)
     elseif kind(node) == KOr
         return _or_chain_catchvar_isa_rethrow(node, pos, src, catch_var)
     elseif kind(node) == KIf
@@ -488,6 +480,35 @@ function _try_capture_context_in_block(
     return nothing
 end
 
+function _toplevel_stmt_nodes_list(tree::GreenNode)
+    out = Tuple{GreenNode, Int}[]
+    kind(tree) == KToplevel || return out
+    for (c, p) in _child_positions(tree, 1)[1]
+        syntax_is_trivia(c) && continue
+        push!(out, (c, p))
+    end
+    return out
+end
+
+function _try_capture_context_in_stmt_list(
+        stmts::Vector{Tuple{GreenNode, Int}},
+        scope_block::GreenNode,
+        scope_pos::Int,
+        src::AbstractString,
+        try_pos::Int,
+        site::TryCatchSite,
+    )
+    for (i, (st, sp)) in enumerate(stmts)
+        _node_covers_byte(st, sp, try_pos) || continue
+        inner = _nested_block_try_context(st, sp, src, try_pos, site)
+        inner !== nothing && return inner
+        storage = _storage_var_for_capture_stmt(st, sp, src, site)
+        storage === nothing && continue
+        return (; block = scope_block, block_pos = scope_pos, stmt_idx = i, storage)
+    end
+    return nothing
+end
+
 function _find_try_capture_context(tree::GreenNode, src::AbstractString, site::TryCatchSite)
     try_pos = site.try_pos
     blocks = Tuple{GreenNode, Int}[]
@@ -504,12 +525,14 @@ function _find_try_capture_context(tree::GreenNode, src::AbstractString, site::T
         ctx = _try_capture_context_in_block(block, block_pos, src, try_pos, site)
         ctx !== nothing && return ctx
     end
-    return nothing
+    stmts = _toplevel_stmt_nodes_list(tree)
+    isempty(stmts) && return nothing
+    return _try_capture_context_in_stmt_list(stmts, tree, 1, src, try_pos, site)
 end
 
 function _macro_is_test_assert(node::GreenNode, pos::Int, src::AbstractString)
     kind(node) != KMacrocall && return false
-    return _macrocall_name(node, pos, src) == "test"
+    return _macrocall_name(node, src, pos) == "test"
 end
 
 function _lhs_binds_var(lhs::GreenNode, lpos::Int, src::AbstractString, var::Symbol)
@@ -567,7 +590,7 @@ function _stmt_tree_may_rebind_var(
         syntax_is_trivia(c) && continue
         skip_function_bodies && kind(c) == KFunction && continue
         kind(c) == KQuote && continue
-        kind(c) == KMacrocall && _macrocall_name(c, cp, src) != "test" && continue
+        kind(c) == KMacrocall && _macrocall_name(c, src, cp) != "test" && continue
         _stmt_tree_may_rebind_var(
             c,
             cp,
@@ -638,6 +661,51 @@ function _identifier_is_binding_lhs(
     return false
 end
 
+function _binding_node_names(node::GreenNode, pos::Int, src::AbstractString)
+    out = String[]
+    k = string(kind(node))
+    if k == "generator"
+        for (c, cp) in _child_positions(node, pos)[1]
+            syntax_is_trivia(c) && continue
+            kind(c) == KIdentifier && push!(out, _identifier_name(c, src, cp))
+        end
+    elseif k == "->"
+        parts = _nontrivia_children(node, pos)
+        !isempty(parts) || return out
+        _collect_pattern_binding_names(parts[1][1], parts[1][2], src, out)
+    elseif k == "do"
+        for (c, cp) in _child_positions(node, pos)[1]
+            kind(c) == KTuple || continue
+            for (cc, cpp) in _child_positions(c, cp)[1]
+                kind(cc) == KIdentifier && push!(out, _identifier_name(cc, src, cpp))
+            end
+            break
+        end
+    end
+    return out
+end
+
+function _collect_pattern_binding_names(node::GreenNode, pos::Int, src::AbstractString, out::Vector{String})
+    if kind(node) == KIdentifier
+        push!(out, _identifier_name(node, src, pos))
+        return nothing
+    elseif kind(node) == KTuple
+        for (c, cp) in _child_positions(node, pos)[1]
+            syntax_is_trivia(c) && continue
+            _collect_pattern_binding_names(c, cp, src, out)
+        end
+    end
+    return nothing
+end
+
+function _generator_binds_name(gen::GreenNode, gen_pos::Int, src::AbstractString, vname::String)
+    for (c, cp) in _child_positions(gen, gen_pos)[1]
+        syntax_is_trivia(c) && continue
+        kind(c) == KIdentifier && return _identifier_name(c, src, cp) == vname
+    end
+    return false
+end
+
 function _expr_has_value_reference_to_var(
         node::GreenNode,
         pos::Int,
@@ -647,6 +715,36 @@ function _expr_has_value_reference_to_var(
         ppos::Int,
         shadowed::Bool,
     )
+    k = string(kind(node))
+    if k == "->" && vname in _binding_node_names(node, pos, src)
+        parts = _nontrivia_children(node, pos)
+        length(parts) >= 2 || return false
+        return _expr_has_value_reference_to_var(parts[2][1], parts[2][2], src, vname, node, pos, true)
+    elseif k == "generator" && _generator_binds_name(node, pos, src, vname)
+        for (c, cp) in _child_positions(node, pos)[1]
+            syntax_is_trivia(c) && continue
+            string(kind(c)) == "iteration" || continue
+            for (ic, icp) in _child_positions(c, cp)[1]
+                syntax_is_trivia(ic) && continue
+                string(kind(ic)) == "in" && continue
+                _expr_has_value_reference_to_var(ic, icp, src, vname, c, cp, true) && return true
+            end
+        end
+        return false
+    elseif k == "comprehension"
+        for (c, cp) in _child_positions(node, pos)[1]
+            string(kind(c)) == "generator" || continue
+            if _generator_binds_name(c, cp, src, vname)
+                return false
+            end
+        end
+    elseif k == "do" && vname in _binding_node_names(node, pos, src)
+        for (c, cp) in _child_positions(node, pos)[1]
+            kind(c) == KBlock &&
+                return _expr_has_value_reference_to_var(c, cp, src, vname, node, pos, true)
+        end
+        return false
+    end
     shadowed && return false
     if kind(node) == KIdentifier
         _identifier_name(node, src, pos) == vname || return false
@@ -702,17 +800,7 @@ function _expr_has_value_reference_to_var(
 end
 
 function _macro_test_args(node::GreenNode, pos::Int)
-    saw_name = false
-    out = Tuple{GreenNode, Int}[]
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_is_trivia(c) && continue
-        if !saw_name && kind(c) == KMacroName
-            saw_name = true
-            continue
-        end
-        saw_name && push!(out, (c, cp))
-    end
-    return out
+    return syntax_macrocall_arg_nodes(node, pos)
 end
 
 function _test_macro_effective_condition(arg::GreenNode, ap::Int)
@@ -724,26 +812,37 @@ function _test_macro_effective_condition(arg::GreenNode, ap::Int)
     return arg, ap
 end
 
-function _kor_chain_operands(node::GreenNode, pos::Int)
-    kind(node) == KOr || return nothing
-    out = Tuple{GreenNode, Int}[]
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_is_trivia(c) && continue
-        kind(c) == KOr && continue
-        push!(out, (c, cp))
+function _flatten_disjunction_operands(node::GreenNode, pos::Int, src::AbstractString)
+    if kind(node) == KOr
+        out = Tuple{GreenNode, Int}[]
+        for (c, cp) in _child_positions(node, pos)[1]
+            syntax_is_trivia(c) && continue
+            if kind(c) == KOr
+                length(_nontrivia_children(c, cp)) >= 2 || continue
+                append!(out, _flatten_disjunction_operands(c, cp, src))
+                continue
+            end
+            append!(out, _flatten_disjunction_operands(c, cp, src))
+        end
+        return out
     end
-    length(out) == 2 && return out
-    return nothing
+    infix = _infix_call_operands(node, pos)
+    if infix !== nothing
+        opname = _node_text_trim(infix[2][1], src, infix[2][2])
+        if opname in ("||", "|")
+            return vcat(
+                _flatten_disjunction_operands(infix[1][1], infix[1][2], src),
+                _flatten_disjunction_operands(infix[3][1], infix[3][2], src),
+            )
+        end
+    end
+    return [(node, pos)]
 end
 
 function _disjunction_operands(node::GreenNode, pos::Int, src::AbstractString)
-    kor = _kor_chain_operands(node, pos)
-    kor !== nothing && return kor
-    infix = _infix_call_operands(node, pos)
-    infix === nothing && return nothing
-    opname = _node_text_trim(infix[2][1], src, infix[2][2])
-    opname == "||" || return nothing
-    return (infix[1], infix[3])
+    ops = _flatten_disjunction_operands(node, pos, src)
+    length(ops) >= 2 || return nothing
+    return ops
 end
 
 function _expr_literal_bool_true(node::GreenNode, pos::Int, src::AbstractString)
@@ -769,25 +868,115 @@ function _expr_test_condition_vacuous(node::GreenNode, pos::Int, src::AbstractSt
     return classify_vacuous_test_condition(node, src, pos) != TEST_COND_NOT_VACUOUS
 end
 
+function _expr_literal_identity_trivial(node::GreenNode, pos::Int, src::AbstractString)
+    infix = _infix_call_operands(node, pos)
+    infix === nothing && return false
+    opname = _node_text_trim(infix[2][1], src, infix[2][2])
+    opname == "===" || return false
+    return _syntax_trees_structurally_equal(
+        infix[1][1],
+        infix[1][2],
+        infix[3][1],
+        infix[3][2],
+        src,
+    )
+end
+
+function _capture_operand_always_true(node::GreenNode, pos::Int, src::AbstractString)
+    _expr_literal_bool_true(node, pos, src) && return true
+    _expr_test_condition_vacuous(node, pos, src) && return true
+    return _expr_literal_identity_trivial(node, pos, src)
+end
+
 function _expr_or_disjunction_trivial(node::GreenNode, pos::Int, src::AbstractString)
     ops = _disjunction_operands(node, pos, src)
     ops === nothing && return false
     for (side, sp) in ops
-        _expr_literal_bool_true(side, sp, src) && return true
-        _expr_test_condition_vacuous(side, sp, src) && return true
+        _capture_operand_always_true(side, sp, src) && return true
     end
     return false
+end
+
+function _expr_ternary_trivial(node::GreenNode, pos::Int, src::AbstractString)
+    string(kind(node)) != "?" && return false
+    parts = _nontrivia_children(node, pos)
+    length(parts) == 3 || return false
+    (_, _), (then_n, then_p), (else_n, else_p) = parts[1], parts[2], parts[3]
+    _expr_literal_bool_true(then_n, then_p, src) &&
+        _expr_literal_bool_true(else_n, else_p, src) &&
+        return true
+    _expr_test_condition_vacuous(then_n, then_p, src) && return true
+    return _expr_test_condition_vacuous(else_n, else_p, src)
+end
+
+function _expr_ifelse_trivial(node::GreenNode, pos::Int, src::AbstractString)
+    kind(node) != KCall && return false
+    _callee_leaf_name(node, src, pos) == "ifelse" || return false
+    args = _call_positional_args(node, pos)
+    length(args) >= 4 || return false
+    (_, _), (c, cp), (t, tp), (f, fp) = args[1], args[2], args[3], args[4]
+    _expr_literal_bool_true(c, cp, src) && return _capture_operand_always_true(t, tp, src)
+    _expr_literal_bool_false(c, cp, src) && return _capture_operand_always_true(f, fp, src)
+    return _capture_operand_always_true(t, tp, src) && _capture_operand_always_true(f, fp, src)
 end
 
 function _test_condition_trivial_for_capture(node::GreenNode, pos::Int, src::AbstractString)
     node, pos = _unwrap_parentheses(node, pos)
     _expr_literal_bool_true(node, pos, src) && return true
     _expr_or_disjunction_trivial(node, pos, src) && return true
+    _expr_ternary_trivial(node, pos, src) && return true
+    _expr_ifelse_trivial(node, pos, src) && return true
     return _expr_test_condition_vacuous(node, pos, src)
+end
+
+function _assign_kw_is_active_true(node::GreenNode, pos::Int, src::AbstractString, key::AbstractString)
+    kind(node) == KAssign || return false
+    lhs = nothing
+    lp = 0
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        if lhs === nothing
+            lhs = c
+            lp = cp
+        end
+    end
+    lhs === nothing && return false
+    kind(lhs) == KIdentifier || return false
+    _identifier_name(lhs, src, lp) != key && return false
+    rhs = nothing
+    rp = 0
+    saw_lhs = false
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        if !saw_lhs
+            saw_lhs = true
+            continue
+        end
+        rhs = c
+        rp = cp
+        break
+    end
+    rhs === nothing && return true
+    kind(rhs) == KBool && return _node_text_trim(rhs, src, rp) != "false"
+    return true
+end
+
+function _macro_test_skip_or_broken(node::GreenNode, pos::Int, src::AbstractString)
+    for (c, cp) in _child_positions(node, pos)[1]
+        syntax_is_trivia(c) && continue
+        kind(c) == KMacroName && continue
+        _dot_is_qualified_macro_prefix(c, cp) && continue
+        if kind(c) == KAssign
+            _assign_kw_is_active_true(c, cp, src, "skip") && return true
+            _assign_kw_is_active_true(c, cp, src, "broken") && return true
+        end
+    end
+    return false
 end
 
 function _test_macro_valid_for_var(node::GreenNode, pos::Int, src::AbstractString, var::Symbol)
     _macro_is_test_assert(node, pos, src) || return false
+    _macro_test_skip_or_broken(node, pos, src) && return false
     vname = String(var)
     _stmt_tree_may_rebind_var(node, pos, src, var; skip_function_bodies = false) && return false
     for (arg, ap) in _macro_test_args(node, pos)
@@ -799,19 +988,113 @@ function _test_macro_valid_for_var(node::GreenNode, pos::Int, src::AbstractStrin
     return false
 end
 
-function _stmt_exhausts_linear_reachability(stmt::GreenNode, sp::Int, src::AbstractString)
-    kind(stmt) == KReturn && return true
-    if kind(stmt) == KCall
-        nm = _callee_name(stmt, sp, src)
-        return nm == "throw" || nm == "error"
+function _expr_literal_bool_false(node::GreenNode, pos::Int, src::AbstractString)
+    kind(node) == KBool || return false
+    return _node_text_trim(node, src, pos) == "false"
+end
+
+function _block_has_linear_exit(block::GreenNode, pos::Int, src::AbstractString)
+    for (st, sp) in _block_statements(block, pos)
+        _stmt_breaks_capture_assert_scan(st, sp, src) && return true
     end
     return false
+end
+
+function _if_then_else_blocks(node::GreenNode, pos::Int)
+    kind(node) != KIf && return nothing, 0, nothing, 0, nothing, 0
+    then_block = nothing
+    then_pos = 0
+    else_block = nothing
+    else_pos = 0
+    cond = nothing
+    cond_pos = 0
+    saw_if = false
+    for (c, cp) in _child_positions(node, pos)[1]
+        if kind(c) == KIf
+            saw_if = true
+            continue
+        end
+        syntax_is_trivia(c) && continue
+        if !saw_if && cond === nothing && kind(c) != KBlock
+            cond = c
+            cond_pos = cp
+        elseif kind(c) == KBlock && then_block === nothing
+            then_block = c
+            then_pos = cp
+        elseif kind(c) == KBlock && else_block === nothing
+            else_block = c
+            else_pos = cp
+        elseif kind(c) == KElse
+            eb, ep = _else_block_after_else_keyword(c, cp)
+            if eb !== nothing
+                else_block = eb
+                else_pos = ep
+            end
+        end
+    end
+    return cond, cond_pos, then_block, then_pos, else_block, else_pos
+end
+
+function _if_stmt_may_cut_assert_scan(stmt::GreenNode, sp::Int, src::AbstractString)
+    cond, cp, then_b, then_p, else_b, else_p = _if_then_else_blocks(stmt, sp)
+    then_exits = then_b !== nothing && _block_has_linear_exit(then_b, then_p, src)
+    else_exits = else_b !== nothing && _block_has_linear_exit(else_b, else_p, src)
+    cond === nothing && return then_exits || else_exits
+    _expr_literal_bool_true(cond, cp, src) && return then_exits
+    _expr_literal_bool_false(cond, cp, src) && return else_exits
+    return then_exits || else_exits
+end
+
+function _and_shortcircuit_may_return(node::GreenNode, pos::Int, src::AbstractString)
+    if kind(node) == KAnd
+        parts = _nontrivia_children(node, pos)
+        length(parts) >= 2 || return false
+        rhs = parts[end]
+        return _stmt_breaks_capture_assert_scan(rhs[1], rhs[2], src)
+    end
+    infix = _infix_call_operands(node, pos)
+    infix === nothing && return false
+    opname = _node_text_trim(infix[2][1], src, infix[2][2])
+    opname != "&&" && return false
+    rhs = infix[3]
+    return _stmt_breaks_capture_assert_scan(rhs[1], rhs[2], src)
+end
+
+function _stmt_breaks_capture_assert_scan(stmt::GreenNode, sp::Int, src::AbstractString)
+    sk = string(kind(stmt))
+    (sk == "continue" || sk == "break") && return true
+    kind(stmt) == KReturn && return true
+    if kind(stmt) == KBlock
+        stmts = _block_statements(stmt, sp)
+        length(stmts) == 1 && return _stmt_breaks_capture_assert_scan(stmts[1][1], stmts[1][2], src)
+        return _block_has_linear_exit(stmt, sp, src)
+    end
+    if kind(stmt) == KIf
+        return _if_stmt_may_cut_assert_scan(stmt, sp, src)
+    end
+    if kind(stmt) == KAnd
+        return _and_shortcircuit_may_return(stmt, sp, src)
+    end
+    if kind(stmt) == KCall
+        leaf = _callee_leaf_name(stmt, src, sp)
+        leaf in ("throw", "error", "exit") && return true
+        return _and_shortcircuit_may_return(stmt, sp, src)
+    end
+    if sk in ("()", "parens", "inertparen")
+        parts = _nontrivia_children(stmt, sp)
+        length(parts) == 1 && return _stmt_breaks_capture_assert_scan(parts[1][1], parts[1][2], src)
+    end
+    return false
+end
+
+function _stmt_exhausts_linear_reachability(stmt::GreenNode, sp::Int, src::AbstractString)
+    return _stmt_breaks_capture_assert_scan(stmt, sp, src)
 end
 
 function _stmt_opaque_before_assert(stmt::GreenNode, sp::Int, src::AbstractString)
     kind(stmt) == KQuote && return true
     if kind(stmt) == KMacrocall
-        nm = _macrocall_name(stmt, sp, src)
+        nm = _macrocall_name(stmt, src, sp)
         return nm != "test"
     end
     return false
@@ -829,6 +1112,13 @@ function _stmt_is_direct_test_assert_on_var(stmt::GreenNode, sp::Int, src::Abstr
     return false
 end
 
+function _capture_scope_statements(block::GreenNode, block_pos::Int)
+    if kind(block) == KToplevel
+        return _toplevel_stmt_nodes_list(block)
+    end
+    return _block_statements(block, block_pos)
+end
+
 function _later_linear_test_asserts_var(
         block::GreenNode,
         block_pos::Int,
@@ -837,7 +1127,7 @@ function _later_linear_test_asserts_var(
         var::Symbol,
     )
     reachable = true
-    stmts = _block_statements(block, block_pos)
+    stmts = _capture_scope_statements(block, block_pos)
     for j in (after_idx + 1):length(stmts)
         st, sp = stmts[j]
         reachable || return false

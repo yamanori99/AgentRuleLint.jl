@@ -1,0 +1,11 @@
+# Coverage is shown for reference only. Test strength is checked by the mutation harnesses,
+# so a coverage drop never fails a check.
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+comment: false

@@ -28,6 +28,7 @@ function _ti_policy_bundle(rule_level)
             rule_level,
             old.intent,
             old.do_not,
+            old.fix,
             old.extra,
         )
     end

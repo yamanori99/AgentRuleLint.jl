@@ -43,6 +43,7 @@ const EXPECT_AUDIT_RULE_DEF = RuleDef(
     Level.FORBID,
     "Keep suppression comments auditable and fail-closed.",
     "Use inline or block comment expects to hide violations.",
+    "Place the expect on its anchor line with a non-empty reason, or remove it.",
     Dict{Symbol, String}(),
     "expect_audit.jl",
     "test_expect_audit.jl",

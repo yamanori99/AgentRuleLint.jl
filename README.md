@@ -4,8 +4,11 @@
 [![Status](https://img.shields.io/badge/status-0.1.0--DEV-orange?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
 [![Test](https://img.shields.io/github/actions/workflow/status/yamanori99/AgentRuleLint.jl/CI.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=Test)](https://github.com/yamanori99/AgentRuleLint.jl/actions/workflows/CI.yml)
 [![Codecov](https://img.shields.io/codecov/c/github/yamanori99/AgentRuleLint.jl?style=flat-square&logo=codecov&logoColor=white)](https://codecov.io/gh/yamanori99/AgentRuleLint.jl)
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
+[![QA: Aqua.jl](https://img.shields.io/badge/QA-Aqua.jl-0072B2?style=flat-square)](https://github.com/JuliaTesting/Aqua.jl)
+[![static analysis: JETLS.jl](https://img.shields.io/badge/static_analysis-JETLS.jl-4063D8?style=flat-square)](https://github.com/aviatesk/JETLS.jl)
+[![code style: runic](https://img.shields.io/badge/code_style-%E1%9A%B1%E1%9A%A2%E1%9A%BE%E1%9B%81%E1%9A%B2-black?style=flat-square)](https://github.com/fredrikekre/Runic.jl)
 [![Julia 1.13+](https://img.shields.io/badge/Julia-1.13+-9558B2?style=flat-square&logo=julia&logoColor=white)](https://julialang.org/)
-[![code style: runic](https://img.shields.io/badge/code_style-%E1%9A%B1%E1%9A%A2%E1%9A%BE%E1%9B%81%E1%9A%B2-black)](https://github.com/fredrikekre/Runic.jl)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 <!-- markdownlint-enable MD013 -->
 
@@ -46,7 +49,8 @@ agentrulelint explain <rule-id>
 
 `check --diff` checks only the changes since the given ref, and reads the rules
 from that ref, so a change cannot relax the rules that judge it. Coding agents
-should run `check --format agent`; [docs/for-agents.md](docs/for-agents.md)
+should run `check` (human output) or `check --format json` for automation;
+[docs/for-agents.md](docs/for-agents.md) has the full workflow.
 says how to act on the result.
 
 The exit status is 0 when nothing at or above the threshold was found, 1 when
@@ -115,6 +119,22 @@ jobs:
 
 The linter reports changes to protected files; who may make them is decided by
 the repository settings.
+
+## Badge
+
+If your project runs AgentRuleLint.jl in CI, you can show it with a badge. Pick the style that matches your other badges.
+
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F)](https://github.com/yamanori99/AgentRuleLint.jl)
+
+```markdown
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F)](https://github.com/yamanori99/AgentRuleLint.jl)
+```
+
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
+
+```markdown
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
+```
 
 ## More
 

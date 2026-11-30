@@ -30,7 +30,7 @@ end
         end
     end
 
-    @testset "human agent json invariant to pwd and working-tree config" begin
+    @testset "human json invariant to pwd and working-tree config" begin
         corpus = joinpath("test", "corpus", "split_string.jl")
         res = AgentRuleLint.check(ROOT; paths = [corpus])
         plain = IOContext(IOBuffer(), :color => false)
@@ -50,24 +50,14 @@ end
                 io = plain,
                 output_width = 80,
             )
-            agent_here = AgentRuleLint.format_agent(
-                res;
-                root = ROOT,
-                io = plain,
-                output_width = 80,
-            )
             json_here = AgentRuleLint.format_json(res)
             human_there = cd(joinpath(remote, "deep")) do
                 AgentRuleLint.format_human(res; root = ROOT, io = plain, output_width = 80)
-            end
-            agent_there = cd(joinpath(remote, "deep")) do
-                AgentRuleLint.format_agent(res; root = ROOT, io = plain, output_width = 80)
             end
             json_there = cd(joinpath(remote, "deep")) do
                 AgentRuleLint.format_json(res)
             end
             @test human_here == human_there
-            @test agent_here == agent_there
             @test json_here == json_there
         finally
             rm(remote; recursive = true, force = true)
@@ -120,17 +110,9 @@ end
                 io = plain,
                 output_width = 120,
             )
-            agent = AgentRuleLint.format_agent(
-                res;
-                root = tmp,
-                io = plain,
-                output_width = 120,
-            )
             json = AgentRuleLint.format_json(res)
             @test occursin("unsafe-boundary/strict", human)
-            @test occursin("unsafe-boundary/strict", agent)
             @test occursin("\"rule_id\":\"unsafe-boundary/strict\"", replace(json, " " => ""))
-            @test !occursin("RULE [AgentRuleLint] unsafe-boundary ", agent)
         finally
             rm(tmp; recursive = true, force = true)
         end

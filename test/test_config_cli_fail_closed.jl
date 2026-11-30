@@ -126,6 +126,19 @@
         end
     end
 
+    @testset "config default_format agent removed" begin
+        root = mktempdir()
+        try
+            write(
+                joinpath(root, ".AgentRuleLint.jl.toml"),
+                minimal_config("default_format = \"agent\"\n"),
+            )
+            @test_throws AgentRuleLint.ConfigError AgentRuleLint.check(root)
+        finally
+            rm(root, recursive = true, force = true)
+        end
+    end
+
     @testset "config invalid on_allow_rule" begin
         root = mktempdir()
         try
@@ -153,6 +166,7 @@
         cd(ROOT) do
             @test AgentRuleLint.cli_main(["check", "--format", "xml"]) == 2
             @test AgentRuleLint.cli_main(["check", "--format=yaml"]) == 2
+            @test AgentRuleLint.cli_main(["check", "--format", "agent"]) == 2
         end
     end
 
@@ -233,7 +247,9 @@
                 @test AgentRuleLint.cli_main(["check", "sample.jl", "--format", "human", "--output", out]) == 0
                 body = read(out, String)
                 @test !occursin("\"type\":\"header\"", replace(body, " " => ""))
-                @test occursin("Summary:", body)
+                lines = split(strip(body), '\n'; keepempty = false)
+                verdict = lines[end]
+                @test verdict == "PASSED (exit 0): no findings"
             end
         finally
             rm(root, recursive = true, force = true)

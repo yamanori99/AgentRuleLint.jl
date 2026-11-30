@@ -59,7 +59,6 @@ const OUTPUT_GOLDEN_NO_CONFIG_INACTIVE_EXPLAIN_IDS = (
 
 const _CHECK_GOLDEN_REL_PATHS = (
     "check_human.txt",
-    "check_agent.txt",
     "check_json.txt",
 )
 
@@ -90,20 +89,9 @@ function _assert_check_goldens(golden_dir::AbstractString, root::AbstractString;
         );
         git_kw...,
     )
-    agent = _golden_normalize_text(
-        AgentRuleLint.format_agent(
-            res;
-            root = root,
-            io = plain_io,
-            output_width = OUTPUT_GOLDEN_WIDTH,
-        );
-        git_kw...,
-    )
     json = _golden_json_without_header(AgentRuleLint.format_json(res))
     @test human ==
         _golden_normalize_text(read(joinpath(golden_dir, "check_human.txt"), String))
-    @test agent ==
-        _golden_normalize_text(read(joinpath(golden_dir, "check_agent.txt"), String))
     @test json ==
         _golden_json_without_header(read(joinpath(golden_dir, "check_json.txt"), String))
     return nothing
@@ -142,10 +130,6 @@ end
                     @test occursin(OUTPUT_GOLDEN_PARSER_PLACEHOLDER, body)
                     @test occursin(OUTPUT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER, body)
                 end
-                if occursin("check_agent", rel) || occursin("check_human", rel)
-                    @test occursin(OUTPUT_GOLDEN_GIT_EXECUTABLE_PLACEHOLDER, body)
-                    @test occursin(OUTPUT_GOLDEN_GIT_VERSION_PLACEHOLDER, body)
-                end
             end
         end
     end
@@ -170,26 +154,9 @@ end
             output_width = width,
             _agentrulelint_version = long_v,
         )
-        agent_short = AgentRuleLint.format_agent(
-            res;
-            root = ROOT,
-            io = plain_io,
-            output_width = width,
-            _agentrulelint_version = short_v,
-        )
-        agent_long = AgentRuleLint.format_agent(
-            res;
-            root = ROOT,
-            io = plain_io,
-            output_width = width,
-            _agentrulelint_version = long_v,
-        )
         norm_short_h = replace(human_short, short_v => OUTPUT_GOLDEN_VERSION_PLACEHOLDER)
         norm_long_h = replace(human_long, long_v => OUTPUT_GOLDEN_VERSION_PLACEHOLDER)
-        norm_short_a = replace(agent_short, short_v => OUTPUT_GOLDEN_VERSION_PLACEHOLDER)
-        norm_long_a = replace(agent_long, long_v => OUTPUT_GOLDEN_VERSION_PLACEHOLDER)
         @test norm_short_h == norm_long_h
-        @test norm_short_a == norm_long_a
     end
 
     @testset "live check output embeds package version" begin
@@ -202,18 +169,11 @@ end
             io = plain_io,
             output_width = OUTPUT_GOLDEN_WIDTH,
         )
-        agent = AgentRuleLint.format_agent(
-            res;
-            root = ROOT,
-            io = plain_io,
-            output_width = OUTPUT_GOLDEN_WIDTH,
-        )
         json = AgentRuleLint.format_json(res)
         @test occursin(ver, human)
-        @test occursin(ver, agent)
         @test occursin(ver, json)
     end
-    @testset "repo config: check human/json/agent over test/corpus" begin
+    @testset "repo config: check human/json over test/corpus" begin
         _assert_check_goldens(OUTPUT_GOLDEN_DIR, ROOT)
     end
 

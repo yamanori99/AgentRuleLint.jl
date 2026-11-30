@@ -50,7 +50,12 @@ const textwidth = Base.Unicode.textwidth
         res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus", "split_string.jl")])
         io = IOContext(IOBuffer(), :color => false)
         out = AgentRuleLint.format_human(res; root = ROOT, io = io)
-        intent = only(filter(l -> occursin("intent:", l), split(out, '\n'; keepempty = false)))
-        @test textwidth(AgentRuleLint.strip_ansi(intent)) <= 140
+        rule_line = only(
+            filter(
+                l -> occursin("project/no-internal-codename (", l),
+                split(out, '\n'; keepempty = false),
+            ),
+        )
+        @test textwidth(AgentRuleLint.strip_ansi(rule_line)) <= 140
     end
 end

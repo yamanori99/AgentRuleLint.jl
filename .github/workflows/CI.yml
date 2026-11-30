@@ -34,8 +34,47 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: ./scripts/whitespace-gate.sh
 
+  # Skip the heavy jobs (Pkg.test, mutation) when a PR changes only README.md or LICENSE.
+  # Nothing else is skipped: tests read docs/, and dogfood must see every protected file.
+  # Fail closed: if the file list cannot be computed, this job fails and the aggregates fail.
+  changes:
+    name: Changed files - ubuntu-latest - x64
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide whether code jobs run
+        id: files
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          code=true
+          files=""
+          if [[ "${EVENT_NAME}" == "pull_request" ]]; then
+            base="$(git merge-base "origin/${BASE_REF}" HEAD)"
+            files="$(git diff --name-only "${base}" HEAD)"
+            if [[ -n "${files}" ]] && ! printf '%s\n' "${files}" | grep -vqxE 'README\.md|LICENSE'; then
+              code=false
+            fi
+          fi
+          echo "changed files:"
+          printf '%s\n' "${files}"
+          echo "code jobs run: ${code}"
+          echo "code=${code}" >> "${GITHUB_OUTPUT}"
+
   runic:
-    name: Runic formatting - Julia 1.13 - ubuntu-latest - x64
+    name: Runic.jl formatting - Julia 1.13 - ubuntu-latest - x64
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -64,7 +103,7 @@ jobs:
           version: ${{ steps.runic-pin.outputs.version }}
 
   aqua:
-    name: Aqua - Julia 1.13 - ubuntu-latest - x64
+    name: Aqua.jl - Julia 1.13 - ubuntu-latest - x64
     permissions:
       contents: read
       actions: write # julia-depot-cache save on main push
@@ -88,7 +127,7 @@ jobs:
 
   # JETLS depot: restore every run; save on main push only. Exact hit skips Pkg.Apps.add.
   jetls:
-    name: JETLS - Julia 1.13 - ubuntu-latest - x64
+    name: JETLS.jl - Julia 1.13 - ubuntu-latest - x64
     permissions:
       contents: read
       actions: write # JETLS depot cache save on main push
@@ -173,7 +212,8 @@ jobs:
   test_pre_shard:
     name: Pkg.test (shard ${{ matrix.shard }}/3) - Julia 1.14-pre - ubuntu-latest - x64
     continue-on-error: true
-    needs: [runic, aqua, jetls]
+    needs: [changes, runic, aqua, jetls]
+    if: needs.changes.outputs.code == 'true'
     permissions:
       contents: read
       actions: write # julia-depot-cache save on main push
@@ -213,7 +253,8 @@ jobs:
   # Sharded 1/3..3/3; not a required check — aggregate `test` below is.
   test_shard:
     name: Pkg.test (shard ${{ matrix.shard }}/3) - Julia 1.13 - ubuntu-latest - x64
-    needs: [runic, aqua, jetls]
+    needs: [changes, runic, aqua, jetls]
+    if: needs.changes.outputs.code == 'true'
     permissions:
       contents: read
       actions: write # julia-depot-cache save on main push
@@ -271,7 +312,7 @@ jobs:
 
   test:
     name: Pkg.test - Julia 1.13 - ubuntu-latest - x64
-    needs: [test_shard]
+    needs: [changes, test_shard]
     if: always()
     permissions: {}
     runs-on: ubuntu-latest
@@ -281,17 +322,24 @@ jobs:
         shell: bash
         env:
           SHARD_RESULT: ${{ needs.test_shard.result }}
+          CODE: ${{ needs.changes.outputs.code }}
         run: |
+          if [ "$CODE" = "false" ] && [ "$SHARD_RESULT" = "skipped" ]; then
+            echo "test_shard skipped: this PR changes only README.md or LICENSE"
+            exit 0
+          fi
           if [ "$SHARD_RESULT" != "success" ]; then
             echo "test_shard result was $SHARD_RESULT (expected success)" >&2
             exit 1
           fi
 
   # Sharded 1/3..3/3; not a required check — aggregate `mutation` below is.
-  # No path filter: every PR runs every `test/mutation/*.jl` harness (#75).
+  # No per-path harness selection: every PR runs every `test/mutation/*.jl` harness (#75).
+  # The only skip is a PR that changes nothing but README.md or LICENSE (see `changes`).
   mutation_shard:
     name: Mutation tests (shard ${{ matrix.shard }}/3) - Julia 1.13 - ubuntu-latest - x64
-    needs: [runic, aqua, jetls]
+    needs: [changes, runic, aqua, jetls]
+    if: needs.changes.outputs.code == 'true'
     permissions:
       contents: read
       actions: write # julia-depot-cache save on main push
@@ -303,6 +351,7 @@ jobs:
         shard: [1, 2, 3]
     env:
       AGENTRULELINT_MUTATION_SHARD: ${{ matrix.shard }}/3
+      AGENTRULELINT_MUTATION_JOBS: "3"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -327,7 +376,7 @@ jobs:
   # Required check candidate (owner must add the job name to branch protection).
   mutation:
     name: Mutation tests - Julia 1.13 - ubuntu-latest - x64
-    needs: [mutation_shard]
+    needs: [changes, mutation_shard]
     if: always()
     permissions: {}
     runs-on: ubuntu-latest
@@ -337,7 +386,12 @@ jobs:
         shell: bash
         env:
           SHARD_RESULT: ${{ needs.mutation_shard.result }}
+          CODE: ${{ needs.changes.outputs.code }}
         run: |
+          if [ "$CODE" = "false" ] && [ "$SHARD_RESULT" = "skipped" ]; then
+            echo "mutation_shard skipped: this PR changes only README.md or LICENSE"
+            exit 0
+          fi
           if [ "$SHARD_RESULT" != "success" ]; then
             echo "mutation_shard result was $SHARD_RESULT (expected success)" >&2
             exit 1
@@ -347,7 +401,8 @@ jobs:
     # Non-required while Julia 1.14 is a pre-release; early signal for mutation harnesses on upcoming Julia.
     continue-on-error: true
     name: Mutation tests (shard ${{ matrix.shard }}/3) - Julia 1.14-pre - ubuntu-latest - x64
-    needs: [runic, aqua, jetls]
+    needs: [changes, runic, aqua, jetls]
+    if: needs.changes.outputs.code == 'true'
     permissions:
       contents: read
       actions: write # julia-depot-cache save on main push
@@ -359,6 +414,7 @@ jobs:
         shard: [1, 2, 3]
     env:
       AGENTRULELINT_MUTATION_SHARD: ${{ matrix.shard }}/3
+      AGENTRULELINT_MUTATION_JOBS: "3"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -382,12 +438,22 @@ jobs:
 
   # Non-required until #70: fails on protected-path / policy diffs by design (#71).
   dogfood:
-    name: AgentRuleLint.jl (dogfood) - Julia 1.13 - ubuntu-latest - x64
+    name: Guardrails (AgentRuleLint.jl, dogfood) - Julia ${{ matrix.label }} - ubuntu-latest - x64
     if: github.event_name == 'pull_request'
+    # The 1.14-pre leg is an early signal, like the other 1.14-pre jobs.
+    continue-on-error: ${{ matrix.label != '1.13' }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: "1.13"
+            julia: "1.13"
+          - label: 1.14-pre
+            julia: "~1.14.0-0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -396,7 +462,7 @@ jobs:
 
       - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
         with:
-          version: "1.13"
+          version: ${{ matrix.julia }}
 
       - uses: ./.github/actions/julia-depot-cache # zizmor: ignore[self-repository]
         with:
@@ -499,7 +565,197 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dogfood-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          name: dogfood-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ matrix.label }}
           path: ${{ runner.temp }}/dogfood/
           retention-days: 90
           if-no-files-found: error
+
+  # Red when someone must decide: needs-approval findings exist in the Julia 1.13
+  # Guardrails run, or that run did not finish so the answer is unknown.
+  # Never check out or run repository code here.
+  needs-approval:
+    name: Needs approval (AgentRuleLint.jl, dogfood) - Julia 1.13 - ubuntu-latest - x64
+    needs: [dogfood]
+    if: always() && github.event_name == 'pull_request'
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A missing artifact is not an error here: the count step then reports "unknown".
+      - name: Download Julia 1.13 Guardrails findings
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dogfood-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-1.13
+          path: ${{ runner.temp }}/dogfood-1.13
+
+      - name: Download Julia 1.14-pre Guardrails findings
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dogfood-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-1.14-pre
+          path: ${{ runner.temp }}/dogfood-1.14-pre
+
+      # Fail closed: anything short of a complete, well-formed run gives "unknown".
+      - name: Count needs-approval findings
+        id: approval
+        shell: bash
+        env:
+          DOGFOOD_OUT: ${{ runner.temp }}/dogfood-1.13
+        run: |
+          set -euo pipefail
+          count="$(python3 - "${DOGFOOD_OUT}" <<'PY'
+          import json, os, sys
+          path = os.path.join(sys.argv[1], "dogfood.jsonl")
+          def unknown(why):
+              print(f"approval status unknown: {why}", file=sys.stderr)
+              print("unknown"); sys.exit(0)
+          if not os.path.isfile(path) or os.path.getsize(path) == 0:
+              unknown(f"missing or empty {path}")
+          recs = []
+          with open(path, encoding="utf-8") as f:
+              for i, line in enumerate(f, 1):
+                  if not line.strip():
+                      continue
+                  try:
+                      recs.append(json.loads(line))
+                  except json.JSONDecodeError as e:
+                      unknown(f"line {i} is not JSON: {e}")
+          if not recs or recs[0].get("type") != "header":
+              unknown("first record is not a header")
+          if recs[-1].get("type") != "summary":
+              unknown("last record is not a summary")
+          s = recs[-1]
+          if s.get("complete") is not True:
+              unknown("summary.complete is not true")
+          if s.get("exit_code") not in (0, 1):
+              unknown(f"summary.exit_code is {s.get('exit_code')!r}")
+          n = 0
+          for r in recs[1:-1]:
+              if r.get("type") != "diagnostic":
+                  unknown(f"unexpected record type {r.get('type')!r}")
+              if "disposition" not in r or "suppressed" not in r:
+                  unknown(f"diagnostic without disposition or suppressed: {r.get('path')}:{r.get('anchor_line')}")
+              if r["suppressed"] is False and r["disposition"] == "needs-human-approval":
+                  n += 1
+          print(n)
+          PY
+          )"
+          echo "needs-approval findings: ${count}"
+          echo "count=${count}" >> "${GITHUB_OUTPUT}"
+
+      # One place to read: the run summary gets the 1.13 verdict and findings, the
+      # needs-approval list, and how 1.14-pre differs. All repository text stays inside
+      # code fences, so it cannot add links or HTML to the summary.
+      - name: Write summary
+        if: always()
+        shell: bash
+        env:
+          OUT_113: ${{ runner.temp }}/dogfood-1.13
+          OUT_PRE: ${{ runner.temp }}/dogfood-1.14-pre
+        run: |
+          set -euo pipefail
+          python3 - "${OUT_113}" "${OUT_PRE}" >> "${GITHUB_STEP_SUMMARY}" <<'PY'
+          import json, os, re, sys
+
+          def load(d):
+              path = os.path.join(d, "dogfood.jsonl")
+              if not os.path.isfile(path):
+                  return None
+              recs = []
+              with open(path, encoding="utf-8") as f:
+                  for line in f:
+                      if line.strip():
+                          try:
+                              recs.append(json.loads(line))
+                          except json.JSONDecodeError:
+                              return None
+              return recs
+
+          def human(d):
+              path = os.path.join(d, "human.log")
+              if not os.path.isfile(path):
+                  return None
+              with open(path, encoding="utf-8", errors="replace") as f:
+                  return f.read()
+
+          def fence(text):
+              longest = max((len(m) for m in re.findall(r"`+", text)), default=0)
+              f = "`" * max(3, longest + 1)
+              return f"{f}text\n{text.rstrip()}\n{f}\n"
+
+          def active(recs):
+              return [r for r in recs[1:-1] if r.get("type") == "diagnostic" and r.get("suppressed") is False]
+
+          def line(r):
+              return f"{r.get('path')}:{r.get('anchor_line')} {r.get('rule_id')} {r.get('message', '').splitlines()[0] if r.get('message') else ''}".rstrip()
+
+          def key(r):
+              return (r.get("rule_id"), r.get("path"), r.get("fingerprint") or r.get("anchor_line"), r.get("disposition"))
+
+          d113, dpre = sys.argv[1], sys.argv[2]
+          r113, h113 = load(d113), human(d113)
+          rpre = load(dpre)
+
+          print("## Guardrails (AgentRuleLint.jl, dogfood)\n")
+          print("### Julia 1.13\n")
+          if h113 is None or r113 is None:
+              print("Not available: the Julia 1.13 run did not upload its findings. Read that job's log.\n")
+          else:
+              lines = [l for l in h113.splitlines() if l.strip()]
+              print(fence(lines[-1] if lines else "(empty output)"))
+              print("<details><summary>Full output</summary>\n")
+              print(fence(h113))
+              print("</details>\n")
+
+          print("### Needs approval\n")
+          if r113 is None:
+              print("Unknown: no readable Julia 1.13 findings.\n")
+          else:
+              appr = [r for r in active(r113) if r.get("disposition") == "needs-human-approval"]
+              if appr:
+                  print(fence("\n".join(line(r) for r in appr)))
+              else:
+                  print("None.\n")
+
+          print("### Julia 1.14-pre compared with 1.13\n")
+          if rpre is None or r113 is None:
+              print("Not available: one of the runs did not upload readable findings. Read the job logs.\n")
+          else:
+              e113 = r113[-1].get("exit_code") if r113 else None
+              epre = rpre[-1].get("exit_code") if rpre else None
+              a = {key(r): r for r in active(r113)}
+              b = {key(r): r for r in active(rpre)}
+              only_pre = [b[k] for k in b if k not in a]
+              only_113 = [a[k] for k in a if k not in b]
+              if e113 == epre and not only_pre and not only_113:
+                  print("Same as 1.13.\n")
+              else:
+                  print(fence(f"exit code: 1.13 = {e113}, 1.14-pre = {epre}"))
+                  if only_pre:
+                      print("Only on 1.14-pre:\n")
+                      print(fence("\n".join(line(r) for r in only_pre)))
+                  if only_113:
+                      print("Only on 1.13:\n")
+                      print(fence("\n".join(line(r) for r in only_113)))
+          PY
+
+      - name: Decide
+        shell: bash
+        env:
+          COUNT: ${{ steps.approval.outputs.count }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${COUNT}" || "${COUNT}" == "unknown" ]]; then
+            echo "The Julia 1.13 Guardrails run did not finish; approval status is unknown. See the run summary and that job's log." >&2
+            exit 1
+          fi
+          if ! [[ "${COUNT}" =~ ^[0-9]+$ ]]; then
+            echo "unexpected approval count: ${COUNT}" >&2
+            exit 1
+          fi
+          if (( COUNT > 0 )); then
+            echo "Needs approval: ${COUNT} finding(s), listed in the run summary. This waits for a person to decide; do not change files to clear it." >&2
+            exit 1
+          fi
+          echo "No findings need approval."

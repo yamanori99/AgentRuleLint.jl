@@ -1,0 +1,2 @@
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
+PASSED (exit 0): no findings

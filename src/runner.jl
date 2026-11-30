@@ -261,6 +261,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         isfile(ap) || continue
         sources[d.path] = normalize_source(read(ap, String))
     end
+    attach_rule_fix!(all_diags, policy)
     assign_diagnostic_fingerprints!(all_diags, sources)
 
     all_diags = _unique_violations(all_diags)

@@ -183,22 +183,8 @@ function _push_test_integrity!(
     return nothing
 end
 
-function _macro_name_text(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KMacroName || return ""
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_kind(c) == KIdentifier || continue
-        return _node_text_trim(c, src, cp)
-    end
-    return ""
-end
-
 function _ti_macrocall_name(node::SyntaxTree, src::AbstractString, pos::Int)
-    syntax_kind(node) == KMacrocall || return ""
-    for (c, cp) in _child_positions(node, pos)[1]
-        syntax_kind(c) == KMacroName || continue
-        return _macro_name_text(c, src, cp)
-    end
-    return ""
+    return syntax_macrocall_name_bare(node, src, pos)
 end
 
 function _macrocall_args(node::SyntaxTree, pos::Int)
@@ -1863,6 +1849,7 @@ const TEST_INTEGRITY_RULE_DEF = RuleDef(
     Level.DENY,
     "Keep tests from being hollowed out or silently disabled.",
     "Replace assertions with trivially true forms, broaden throws, skip without reason, or drop covered tests.",
+    "Restore an assertion that exercises the code under test; fix the implementation, not the test.",
     Dict{Symbol, String}(),
     "test_integrity.jl",
     "test_test_integrity.jl",

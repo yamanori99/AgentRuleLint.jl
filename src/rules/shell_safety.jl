@@ -62,7 +62,9 @@ options containing `c` (`-c`, `-lc`, `-cl`, `-ec`) after `sh`/`bash` count as `-
 login/exec flags); long options (`--…`) do not. Qualified `Base.Cmd([...])` is analyzed like
 `Cmd([...])`. Static folding limits: runtime Cmd values, string/cmd interpolation, and
 symbols outside the shared fold budget are not analyzed (see `collect_cmd_string_literals`
-docstring).
+docstring). Remaining gaps: items 5–7 in [#125](https://github.com/yamanori99/AgentRuleLint.jl/issues/125)
+(escape decoding in string/command literals, `@cmd`, backslash-newline command continuations,
+and interpolated `forbid_literals` values).
 """
 
 function shell_safety_explain_extra()
@@ -79,6 +81,7 @@ const SHELL_SAFETY_RULE_DEF = RuleDef(
     Level.DENY,
     "Reject hazardous process patterns in statically known shell/Cmd literals (pkill, killall, remote shells, sudo).",
     "Split command names (\"pk\" * \"ill\"), alias binaries, or build Cmd from runtime values to evade folding.",
+    "Target the exact process; do not escalate privileges or run remote or opaque shells.",
     Dict{Symbol, String}(),
     "shell_safety.jl",
     "test_shell_safety.jl",
