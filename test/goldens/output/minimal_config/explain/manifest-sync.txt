@@ -1,6 +1,7 @@
 rule_id: manifest-sync
 origin: [AgentRuleLint]
 level: deny
+classification: exact
 
 intent:
 Tracked Manifest.toml files must stay consistent with Project.toml (integrity).

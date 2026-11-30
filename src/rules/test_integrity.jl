@@ -2014,6 +2014,7 @@ const TEST_INTEGRITY_RULE_DEF = RuleDef(
     "Keep tests from being hollowed out or silently disabled.",
     "Replace assertions with trivially true forms, broaden throws, skip without reason, or drop covered tests.",
     "Restore an assertion that exercises the code under test; fix the implementation, not the test.",
+    RuleClassification.PER_ROW,
     Dict{Symbol, String}(),
     "test_integrity.jl",
     "test_test_integrity.jl",

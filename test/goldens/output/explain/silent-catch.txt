@@ -1,6 +1,7 @@
 rule_id: silent-catch
 origin: [AgentRuleLint]
 level: deny
+classification: heuristic
 
 intent:
 Surface try/catch blocks that hide failures instead of rethrowing or throwing on unhandled paths.

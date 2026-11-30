@@ -1,6 +1,7 @@
 rule_id: test-integrity
 origin: [AgentRuleLint]
 level: deny
+classification: per-row
 
 intent:
 Keep tests from being hollowed out or silently disabled.
