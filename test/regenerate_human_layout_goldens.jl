@@ -140,7 +140,7 @@ function main()
     )
     d = _layout_violation(
         rule_id = "protected-paths",
-        message = "protected; changed lines 2 (+1 -1)",
+        message = "protected; changed lines 2 (+1 -1), +3 more",
         disposition = AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL,
         fix = "",
         path = ".JETLSConfig.toml",

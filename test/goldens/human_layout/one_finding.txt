@@ -3,7 +3,8 @@ Must fix:
 
   test-integrity (1): vacuous or weakened test assertion
   fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
-        test/corpus/x.jl:1:1 trivial @test true
+        test/corpus/x.jl:1:1
+          trivial @test true
 
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
 Explain one finding: agentrulelint explain test-integrity

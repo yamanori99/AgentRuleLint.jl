@@ -1,159 +1,397 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  silent-catch (40): catch swallows exceptions
+  silent-catch (56): catch swallows exceptions
   fix: Catch only the expected exception type; rethrow() otherwise.
-        test/corpus/expect_above_catch.jl:1:1 catch block swallows exceptions w…
-        test/corpus/expect_above_catch_suppress.jl:1:1 catch binding uses a lea…
-        test/corpus/silent_catch_and_only_interrupt.jl:2:1 catch block swallows…
-        test/corpus/silent_catch_assign_default.jl:2:1 catch block swallows exc…
-        test/corpus/silent_catch_branch_evasion.jl:2:1 catch block swallows exc…
-        test/corpus/silent_catch_capture_and_call.jl:3:1 catch block swallows e…
-        test/corpus/silent_catch_capture_assert_after_return.jl:3:1 catch block…
-        test/corpus/silent_catch_capture_assert_field_name.jl:4:1 catch block s…
-        test/corpus/silent_catch_capture_assert_in_eval.jl:3:1 catch block swal…
-        test/corpus/silent_catch_capture_assert_in_if.jl:3:1 catch block swallo…
-        test/corpus/silent_catch_capture_assert_in_quote.jl:3:1 catch block swa…
-        test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1 catch block s…
-        test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1 catch block…
-        test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1 catch bloc…
-        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1 catch bl…
-        test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1 catch bloc…
-        test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1 cat…
-        test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1 catch bl…
-        test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1 catc…
-        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1 catch bl…
-        test/corpus/silent_catch_capture_cross_testset.jl:4:1 catch block swall…
-        test/corpus/silent_catch_capture_log_only.jl:3:1 catch block swallows e…
-        test/corpus/silent_catch_capture_nested_fn.jl:3:1 catch block swallows …
-        test/corpus/silent_catch_capture_reassign.jl:3:1 catch block swallows e…
-        test/corpus/silent_catch_capture_reassign_begin.jl:3:1 catch block swal…
-        test/corpus/silent_catch_capture_reassign_destructure.jl:3:1 catch bloc…
-        test/corpus/silent_catch_capture_reassign_if_stmt.jl:4:1 catch block sw…
-        test/corpus/silent_catch_capture_reassign_in_test_macro.jl:3:1 catch bl…
-        test/corpus/silent_catch_capture_reassign_local.jl:3:1 catch block swal…
-        test/corpus/silent_catch_capture_reassign_typed.jl:3:1 catch block swal…
-        test/corpus/silent_catch_capture_wrong_var.jl:4:1 catch block swallows …
-        test/corpus/silent_catch_dead_rethrow.jl:2:1 catch block swallows excep…
-        test/corpus/silent_catch_empty.jl:2:1 catch block swallows exceptions w…
-        test/corpus/silent_catch_fake_emit.jl:6:1 catch block swallows exceptio…
-        test/corpus/silent_catch_info_not_warn.jl:2:1 catch block swallows exce…
-        test/corpus/silent_catch_log_only.jl:2:1 catch block swallows exception…
-        test/corpus/silent_catch_nested.jl:2:1 catch block swallows exceptions …
-        test/corpus/silent_catch_nested.jl:5:1 catch binding uses a leading-und…
-        test/corpus/silent_catch_or_true_evasion.jl:2:1 catch block swallows ex…
-        test/corpus/silent_catch_underscore_nothing.jl:2:1 catch binding uses a…
+        test/corpus/expect_above_catch.jl:1:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/expect_above_catch_suppress.jl:1:1 `try`
+          catch binding uses a leading-underscore name but does not rethrow or
+          throw
+        test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_assign_default.jl:2:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_branch_evasion.jl:2:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_and_call.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_after_and_return.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_after_begin_return.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_after_break.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_after_continue.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_after_exit.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_after_if_return.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_after_return.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_broken_kw.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_field_name.jl:4:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_in_eval.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_in_if.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_in_quote.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_paren_return.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_shadow_comprehension.jl:3:1 `t…`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_shadow_lambda.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_skip_kw.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_bit_or.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_ifelse.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_or_chain3.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1 `t…`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_or_strict_eq.jl:3:1 `t…`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_assert_vacuous_ternary.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_cross_testset.jl:4:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_log_only.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_nested_fn.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_reassign.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_reassign_begin.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_reassign_destructure.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_reassign_if_stmt.jl:4:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_reassign_in_test_macro.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_reassign_local.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_reassign_typed.jl:3:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_capture_wrong_var.jl:4:1 `try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_dead_rethrow.jl:2:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_empty.jl:2:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_fake_emit.jl:6:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_info_not_warn.jl:2:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_log_only.jl:2:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_nested.jl:2:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_nested.jl:5:1 `try`
+          catch binding uses a leading-underscore name but does not rethrow or
+          throw
+        test/corpus/silent_catch_or_true_evasion.jl:2:1 `return try`
+          catch block swallows exceptions without rethrow or throw on unhandled
+          paths
+        test/corpus/silent_catch_underscore_nothing.jl:2:1 `return try`
+          catch binding uses a leading-underscore name but does not rethrow or
+          throw
   unsafe-boundary (40): runtime eval, unsafe_* call, or boundary-escape macro
   fix: Replace with a safe equivalent.
-        test/corpus/name_resolution_calls.jl:2:13 runtime eval (eval) `eval(x)`
-        test/corpus/name_resolution_calls.jl:3:13 runtime eval (eval) `var"eva…`
-        test/corpus/name_resolution_calls.jl:4:13 runtime eval (Core.eval) `Co…`
-        test/corpus/name_resolution_calls.jl:5:13 runtime eval (Core.eval) `Co…`
-        test/corpus/name_resolution_calls.jl:6:13 runtime eval (Core.eval) `Co…`
-        test/corpus/name_resolution_calls.jl:7:12 invokelatest boundary escape
-        test/corpus/name_resolution_calls.jl:8:13 unsafe_* call (unsafe_load)
-        test/corpus/name_resolution_calls.jl:9:13 unsafe_* call (unsafe_load)
-        test/corpus/name_resolution_macros.jl:2:12 unsafe boundary escape (@ass…
-        test/corpus/name_resolution_macros.jl:3:12 unsafe boundary escape (Base…
-        test/corpus/name_resolution_macros.jl:4:16 unsafe boundary escape (@inb…
-        test/corpus/name_resolution_macros.jl:5:16 unsafe boundary escape (Base…
-        test/corpus/name_resolution_macros.jl:6:13 unsafe boundary escape (@eva…
-        test/corpus/name_resolution_macros.jl:7:13 unsafe boundary escape (Base…
-        test/corpus/name_resolution_macros.jl:8:13 unsafe boundary escape (@eva…
-        test/corpus/name_resolution_macros.jl:9:16 unsafe boundary escape (@inb…
-        test/corpus/name_resolution_macros.jl:10:5 unsafe boundary escape (@gen…
-        test/corpus/name_resolution_macros.jl:11:5 unsafe boundary escape (@gen…
-        test/corpus/silent_catch_capture_assert_in_eval.jl:8:5 unsafe boundary …
-        test/corpus/unsafe_allow_module.jl:3:5 ccall boundary escape `ccall(:g…`
-        test/corpus/unsafe_assume_effects_macro.jl:2:5 unsafe boundary escape (…
-        test/corpus/unsafe_assume_effects_macro.jl:3:5 unsafe boundary escape (…
-        test/corpus/unsafe_ccall.jl:2:5 ccall boundary escape `ccall(:exit, Cv…`
-        test/corpus/unsafe_default_kwarg.jl:2:20 unsafe_* call (unsafe_load) `…`
-        test/corpus/unsafe_eval_runtime.jl:2:12 runtime eval (eval) `eval(x)`
-        test/corpus/unsafe_evasion_const_eval.jl:1:11 boundary value alias (Cor…
-        test/corpus/unsafe_evasion_const_eval.jl:4:12 call via value alias (E)
-        test/corpus/unsafe_evasion_const_eval.jl:8:12 unsafe boundary escape (@…
-        test/corpus/unsafe_inbounds.jl:2:5 unsafe boundary escape (@inbounds)
-        test/corpus/unsafe_indirect_eval.jl:2:9 indirect eval via getfield `ge…`
-        test/corpus/unsafe_intrinsic_call.jl:2:12 unsafe_* call (unsafe_load)
-        test/corpus/unsafe_meta_parse.jl:2:12 Meta.parse boundary escape `Meta…`
-        test/corpus/unsafe_qualified_names.jl:2:5 invokelatest boundary escape
-        test/corpus/unsafe_qualified_names.jl:3:5 Meta.parse boundary escape `…`
-        test/corpus/unsafe_qualified_names.jl:4:5 Meta.parse boundary escape `…`
-        test/corpus/unsafe_qualified_names.jl:5:12 unsafe_* call (Base.unsafe_l…
-        test/corpus/unsafe_value_alias.jl:1:11 boundary value alias (Core.eval)
-        test/corpus/unsafe_value_alias.jl:4:12 call via value alias (E) `E(x)`
-        test/corpus/unsafe_value_alias.jl:8:9 boundary value alias (invokelates…
-        test/corpus/unsafe_value_alias.jl:13:16 boundary value reference (eval)
+        test/corpus/name_resolution_calls.jl:2:13 `eval(x)`
+          runtime eval (eval)
+        test/corpus/name_resolution_calls.jl:3:13 `var"eval"(x)`
+          runtime eval (eval)
+        test/corpus/name_resolution_calls.jl:4:13 `Core.eval(Main, x)`
+          runtime eval (Core.eval)
+        test/corpus/name_resolution_calls.jl:5:13 `Core.var"eval"(Main, x)`
+          runtime eval (Core.eval)
+        test/corpus/name_resolution_calls.jl:6:13 `Core.:eval(Main, x)`
+          runtime eval (Core.eval)
+        test/corpus/name_resolution_calls.jl:7:12 `Base.:(invokelatest)(printl…`
+          invokelatest boundary escape
+        test/corpus/name_resolution_calls.jl:8:13 `unsafe_load(p)`
+          unsafe_* call (unsafe_load)
+        test/corpus/name_resolution_calls.jl:9:13 `var"unsafe_load"(p)`
+          unsafe_* call (unsafe_load)
+        test/corpus/name_resolution_macros.jl:2:12 `@assume_effects :foldable …`
+          unsafe boundary escape (@assume_effects)
+        test/corpus/name_resolution_macros.jl:3:12 `Base.@assume_effects :fold…`
+          unsafe boundary escape (Base.@assume_effects)
+        test/corpus/name_resolution_macros.jl:4:16 `@inbounds A[i]`
+          unsafe boundary escape (@inbounds)
+        test/corpus/name_resolution_macros.jl:5:16 `Base.@inbounds A[i]`
+          unsafe boundary escape (Base.@inbounds)
+        test/corpus/name_resolution_macros.jl:6:13 `@eval $x`
+          unsafe boundary escape (@eval)
+        test/corpus/name_resolution_macros.jl:7:13 `Base.@eval $x`
+          unsafe boundary escape (Base.@eval)
+        test/corpus/name_resolution_macros.jl:8:13 `@var"eval" $x`
+          unsafe boundary escape (@eval)
+        test/corpus/name_resolution_macros.jl:9:16 `@var"inbounds" A[i]`
+          unsafe boundary escape (@inbounds)
+        test/corpus/name_resolution_macros.jl:10:5 `@generated f9(x) = :(x)`
+          unsafe boundary escape (@generated)
+        test/corpus/name_resolution_macros.jl:11:5 `@var"generated" g10(x) = :…`
+          unsafe boundary escape (@generated)
+        test/corpus/silent_catch_capture_assert_in_eval.jl:8:5 `@eval @test er…`
+          unsafe boundary escape (@eval)
+        test/corpus/unsafe_allow_module.jl:3:5 `ccall(:getpid, Cint, ())`
+          ccall boundary escape
+        test/corpus/unsafe_assume_effects_macro.jl:2:5 `@assume_effects :folda…`
+          unsafe boundary escape (@assume_effects)
+        test/corpus/unsafe_assume_effects_macro.jl:3:5 `Base.@assume_effects :…`
+          unsafe boundary escape (Base.@assume_effects)
+        test/corpus/unsafe_ccall.jl:2:5 `ccall(:exit, Cvoid, (Cint,), 0)`
+          ccall boundary escape
+        test/corpus/unsafe_default_kwarg.jl:2:20 `unsafe_load(p)`
+          unsafe_* call (unsafe_load)
+        test/corpus/unsafe_eval_runtime.jl:2:12 `eval(x)`
+          runtime eval (eval)
+        test/corpus/unsafe_evasion_const_eval.jl:1:11 `Core.eval`
+          boundary value alias (Core.eval)
+        test/corpus/unsafe_evasion_const_eval.jl:4:12 `E(x)`
+          call via value alias (E)
+        test/corpus/unsafe_evasion_const_eval.jl:8:12 `@eval $(esc(x))`
+          unsafe boundary escape (@eval)
+        test/corpus/unsafe_inbounds.jl:2:5 `@inbounds return A[i]`
+          unsafe boundary escape (@inbounds)
+        test/corpus/unsafe_indirect_eval.jl:2:9 `getfield(Base, :eval)`
+          indirect eval via getfield
+        test/corpus/unsafe_intrinsic_call.jl:2:12 `unsafe_load(p)`
+          unsafe_* call (unsafe_load)
+        test/corpus/unsafe_meta_parse.jl:2:12 `Meta.parse(s)`
+          Meta.parse boundary escape
+        test/corpus/unsafe_qualified_names.jl:2:5 `Base.invokelatest(println, …`
+          invokelatest boundary escape
+        test/corpus/unsafe_qualified_names.jl:3:5 `Base.Meta.parse("1+1")`
+          Meta.parse boundary escape
+        test/corpus/unsafe_qualified_names.jl:4:5 `Core.Meta.parse("x")`
+          Meta.parse boundary escape
+        test/corpus/unsafe_qualified_names.jl:5:12 `Base.unsafe_load(C_NULL)`
+          unsafe_* call (Base.unsafe_load)
+        test/corpus/unsafe_value_alias.jl:1:11 `Core.eval`
+          boundary value alias (Core.eval)
+        test/corpus/unsafe_value_alias.jl:4:12 `E(x)`
+          call via value alias (E)
+        test/corpus/unsafe_value_alias.jl:8:9 `invokelatest`
+          boundary value alias (invokelatest)
+        test/corpus/unsafe_value_alias.jl:13:16 `eval`
+          boundary value reference (eval)
   expect-audit (24): invalid or misplaced expect comment
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
-        test/corpus/block_expect.jl:1:1 block comment expect forbidden `#= blo…`
-        test/corpus/crlf_expect.jl:1:1 expect not anchored to rule target syntax
-        test/corpus/crlf_expect.jl:1:1 forbid rule suppression `# agentrulelin…`
-        test/corpus/expect_above_catch.jl:3:1 expect forbidden above catch `# …`
-        test/corpus/expect_above_catch_suppress.jl:3:1 expect forbidden above c…
-        test/corpus/expect_anchor_mismatch.jl:1:1 expect not anchored to rule t…
-        test/corpus/expect_anchor_mismatch_suppress.jl:1:1 expect not anchored …
-        test/corpus/expect_blank_line.jl:1:1 blank line breaking expect attachm…
-        test/corpus/expect_empty_reason.jl:1:1 malformed expect comment: reason…
-        test/corpus/expect_mixed_group_anchor.jl:2:1 expect not anchored to rul…
-        test/corpus/expect_multiline_call.jl:2:1 expect inside multiline call a…
-        test/corpus/expect_multiline_call_outside.jl:1:1 blank line breaking ex…
-        test/corpus/expect_multiline_call_suppress.jl:2:1 expect inside multili…
-        test/corpus/expect_runic_off.jl:2:1 expect inside runic:off region forb…
-        test/corpus/expect_runic_off_suppress.jl:2:1 expect inside runic:off re…
-        test/corpus/expect_text_anchor_mismatch.toml:1:1 expect not anchored to…
-        test/corpus/expect_text_blank_line.yml:1:1 blank line breaking expect a…
-        test/corpus/expect_text_malformed.toml:1:1 malformed expect comment: re…
-        test/corpus/expect_text_malformed.toml:2:1 malformed # agentrulelint* d…
-        test/corpus/expect_text_malformed.toml:3:1 block comment expect forbidd…
-        test/corpus/expect_text_mixed_group.toml:2:1 expect not anchored to rul…
-        test/corpus/expect_text_near_miss.toml:1:1 unused expect `# agentrulel…`
-        test/corpus/expect_whitespace_reason.jl:1:1 malformed expect comment: r…
-        test/corpus/trailing_expect.jl:1:1 trailing inline expect `x = 1 # age…`
+        test/corpus/block_expect.jl:1:1 `#= block agentrulelint-expect: expect…`
+          block comment expect forbidden
+        test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit r…`
+          expect not anchored to rule target syntax
+        test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit r…`
+          forbid rule suppression
+        test/corpus/expect_above_catch.jl:3:1 `# agentrulelint-expect: silent-…`
+          expect forbidden above catch
+        test/corpus/expect_above_catch_suppress.jl:3:1 `# agentrulelint-expect…`
+          expect forbidden above catch
+        test/corpus/expect_anchor_mismatch.jl:1:1 `# agentrulelint-expect: sil…`
+          expect not anchored to rule target syntax
+        test/corpus/expect_anchor_mismatch_suppress.jl:1:1 `# agentrulelint-ex…`
+          expect not anchored to rule target syntax
+        test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/…`
+          blank line breaking expect attachment (unused)
+        test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect…`
+          malformed expect comment: reason is empty; say why this finding is
+          expected
+          accepted form: # agentrulelint-expect: <rule-id> reason="<why the
+          finding is expected>"
+        test/corpus/expect_mixed_group_anchor.jl:2:1 `# agentrulelint-expect: …`
+          expect not anchored to rule target syntax
+        test/corpus/expect_multiline_call.jl:2:1 `# agentrulelint-expect: proj…`
+          expect inside multiline call arguments
+        test/corpus/expect_multiline_call_outside.jl:1:1 `# agentrulelint-expe…`
+          blank line breaking expect attachment (unused)
+        test/corpus/expect_multiline_call_suppress.jl:2:1 `# agentrulelint-exp…`
+          expect inside multiline call arguments
+        test/corpus/expect_runic_off.jl:2:1 `# agentrulelint-expect: project/n…`
+          expect inside runic:off region forbidden
+        test/corpus/expect_runic_off_suppress.jl:2:1 `# agentrulelint-expect: …`
+          expect inside runic:off region forbidden
+        test/corpus/expect_text_anchor_mismatch.toml:1:1 `# agentrulelint-expe…`
+          expect not anchored to rule target syntax
+        test/corpus/expect_text_blank_line.yml:1:1 `# agentrulelint-expect: pr…`
+          blank line breaking expect attachment (unused)
+        test/corpus/expect_text_malformed.toml:1:1 `# agentrulelint-expect: pr…`
+          malformed expect comment: reason is empty; say why this finding is
+          expected
+          accepted form: # agentrulelint-expect: <rule-id> reason="<why the
+          finding is expected>"
+        test/corpus/expect_text_malformed.toml:2:1 `# agentrulelint-foo`
+          malformed # agentrulelint* directive
+        test/corpus/expect_text_malformed.toml:3:1 `#= agentrulelint-expect: e…`
+          block comment expect forbidden
+        test/corpus/expect_text_mixed_group.toml:2:1 `# agentrulelint-expect: …`
+          expect not anchored to rule target syntax
+        test/corpus/expect_text_near_miss.toml:1:1 `# agentrulelint-expect: pr…`
+          unused expect
+        test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: e…`
+          malformed expect comment: reason is empty; say why this finding is
+          expected
+          accepted form: # agentrulelint-expect: <rule-id> reason="<why the
+          finding is expected>"
+        test/corpus/trailing_expect.jl:1:1 `x = 1 # agentrulelint-expect: expe…`
+          trailing inline expect
   test-integrity (17): vacuous or weakened test assertion
   fix: Restore an assertion that exercises the code under test; fix the
        implementation, not the test.
-        test/corpus/name_resolution_test_macros.jl:1:1 @test condition is trivi…
-        test/corpus/name_resolution_test_macros.jl:2:1 @test condition is trivi…
-        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12 @test c…
-        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12 @test c…
-        test/corpus/test_integrity_const_fold.jl:2:1 @test condition is trivial…
-        test/corpus/test_integrity_trivial_true.jl:1:1 @test condition is trivi…
-        test/corpus/test_integrity_trivial_true.jl:2:1 @test condition is trivi…
-        test/corpus/test_integrity_vacuous_exact.jl:3:1 @test condition is triv…
-        test/corpus/test_integrity_vacuous_exact.jl:4:1 @test condition is triv…
-        test/corpus/test_integrity_vacuous_exact.jl:5:1 @test condition is triv…
-        test/corpus/test_integrity_vacuous_exact.jl:6:1 @test condition is triv…
-        test/corpus/test_integrity_vacuous_exact.jl:7:1 @test condition is triv…
-        test/corpus/test_integrity_vacuous_exact.jl:8:1 @test condition is triv…
-        test/corpus/test_integrity_vacuous_exact.jl:12:1 @test condition is tri…
-        test/corpus/test_integrity_vacuous_exact.jl:13:1 @test condition is tri…
-        test/corpus/test_integrity_vacuous_exact.jl:17:1 @test condition is tri…
-        test/corpus/test_integrity_vacuous_exact.jl:18:1 @test condition is tri…
+        test/corpus/name_resolution_test_macros.jl:1:1 `@test true`
+          @test condition is trivially true after constant folding
+        test/corpus/name_resolution_test_macros.jl:2:1 `@var"test" true`
+          @test condition is trivially true after constant folding
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12 `@test…`
+          @test condition is trivially true after constant folding
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12 `@test…`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_const_fold.jl:2:1 `@test ALWAYS_OK`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_trivial_true.jl:1:1 `@test true`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_trivial_true.jl:2:1 `@test 1 == 1`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:3:1 `@test !false`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:4:1 `@test !!true`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:5:1 `@test 1 < 2`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:6:1 `@test 2 >= 1`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:7:1 `@test 1 != 2`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:8:1 `@test "a" < "b"`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:12:1 `@test x isa Any`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:13:1 `@test T <: Any`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:17:1 `@test x === x`
+          @test condition is trivially true after constant folding
+        test/corpus/test_integrity_vacuous_exact.jl:18:1 `@test !(x !== x)`
+          @test condition is trivially true after constant folding
   project/no-internal-codename (16): project/no-internal-codename
-        test/corpus/expect_above_catch_suppress.jl:5:9 forbidden literal matche…
-        test/corpus/expect_anchor_mismatch_suppress.jl:2:7 forbidden literal ma…
-        test/corpus/expect_blank_line.jl:3:5 forbidden literal matched (folded)
-        test/corpus/expect_empty_reason.jl:3:5 forbidden literal matched (folde…
-        test/corpus/expect_multiline_call_suppress.jl:3:5 forbidden literal mat…
-        test/corpus/expect_runic_off_suppress.jl:3:5 forbidden literal matched …
-        test/corpus/expect_text_anchor_mismatch.toml:2:6 forbidden literal matc…
-        test/corpus/expect_text_blank_line.yml:3:5 forbidden literal matched `…`
-        test/corpus/expect_text_malformed.toml:4:6 forbidden literal matched `…`
-        test/corpus/expect_text_near_miss.toml:3:8 forbidden literal matched `…`
-        test/corpus/expect_whitespace_reason.jl:2:5 forbidden literal matched (…
-        test/corpus/fingerprint_multiline_span.jl:3:5 forbidden literal matched…
-        test/corpus/join_three.jl:1:10 forbidden literal matched (folded) `["I…`
-        test/corpus/reduce_star.jl:1:7 forbidden literal matched (folded) `red…`
-        test/corpus/split_star.jl:1:7 forbidden literal matched (folded) `"INT…`
-        test/corpus/split_string.jl:1:10 forbidden literal matched (folded) `"…`
+        test/corpus/expect_above_catch_suppress.jl:5:9 `"INTERNAL_CODENAME"`
+          forbidden literal matched (folded)
+        test/corpus/expect_anchor_mismatch_suppress.jl:2:7 `"INTERNAL_CODENAME"`
+          forbidden literal matched (folded)
+        test/corpus/expect_blank_line.jl:3:5 `"INTERNAL_CODENAME"`
+          forbidden literal matched (folded)
+        test/corpus/expect_empty_reason.jl:3:5 `"INTERNAL_CODENAME"`
+          forbidden literal matched (folded)
+        test/corpus/expect_multiline_call_suppress.jl:3:5 `"INTERNAL_CODENAME"`
+          forbidden literal matched (folded)
+        test/corpus/expect_runic_off_suppress.jl:3:5 `"INTERNAL_CODENAME"`
+          forbidden literal matched (folded)
+        test/corpus/expect_text_anchor_mismatch.toml:2:6 `INTERNAL_CODENAME`
+          forbidden literal matched
+        test/corpus/expect_text_blank_line.yml:3:5 `INTERNAL_CODENAME`
+          forbidden literal matched
+        test/corpus/expect_text_malformed.toml:4:6 `INTERNAL_CODENAME`
+          forbidden literal matched
+        test/corpus/expect_text_near_miss.toml:3:8 `INTERNAL_CODENAME`
+          forbidden literal matched
+        test/corpus/expect_whitespace_reason.jl:2:5 `"INTERNAL_CODENAME"`
+          forbidden literal matched (folded)
+        test/corpus/fingerprint_multiline_span.jl:3:5 `"`
+          forbidden literal matched (folded)
+        test/corpus/join_three.jl:1:10 `["INT", "ERNAL_CODENAME"]`
+          forbidden literal matched (folded)
+        test/corpus/reduce_star.jl:1:7 `reduce(*, ["INT", "ERNAL_CODENAME"])`
+          forbidden literal matched (folded)
+        test/corpus/split_star.jl:1:7 `"INT" * "ERNAL_CODENAME"`
+          forbidden literal matched (folded)
+        test/corpus/split_string.jl:1:10 `"INT" * "ERNAL_CODENAME"`
+          forbidden literal matched (folded)
   analysis-incomplete (2): static analysis could not finish
   fix: Split the expression or file so analysis can finish.
-        test/corpus/test_integrity_fold_budget.jl:2:1 analysis incomplete: cons…
-        test/corpus/test_integrity_fold_budget_const.jl:3:1 analysis incomplete…
+        test/corpus/test_integrity_fold_budget.jl:2:1 `@test true == true == t…`
+          analysis incomplete: constant-fold budget exceeded in
+          test/corpus/test_integrity_fold_budget.jl (test-integrity)
+        test/corpus/test_integrity_fold_budget_const.jl:3:1 `@test BIG`
+          analysis incomplete: constant-fold budget exceeded in
+          test/corpus/test_integrity_fold_budget_const.jl (test-integrity)
 
 AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>)
 Explain one finding: agentrulelint explain silent-catch
-FAILED (exit 1): fix 139 (analysis-incomplete 2, expect-audit 24, project/no-internal-codename 16, silent-catch 40, test-integrity 17, unsafe-boundary 40).
+FAILED (exit 1): fix 155 (analysis-incomplete 2, expect-audit 24, project/no-internal-codename 16, silent-catch 56, test-integrity 17, unsafe-boundary 40).

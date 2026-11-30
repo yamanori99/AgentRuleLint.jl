@@ -6,6 +6,7 @@ Needs approval:
           @@ -1,2 +1,2 @@
           -line2
           +changed
+          (3 more hunks)
 
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
 Explain one finding: agentrulelint explain protected-paths

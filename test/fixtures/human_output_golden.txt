@@ -3,9 +3,11 @@ Must fix:
 
   expect-audit (1): invalid or misplaced expect comment
   fix: Place the expect on its anchor line with a non-empty reason, or remove it.
-        test/corpus/block_expect.jl:1:1 block comment expect forbidden `#= block agentrulelint-exp…`
+        test/corpus/block_expect.jl:1:1 `#= block agentrulelint-expect: expect-audit reason="nope"…`
+          block comment expect forbidden
   project/no-internal-codename (1): project/no-internal-codename
-        test/corpus/split_string.jl:1:10 forbidden literal matched (folded) `"INT" * "ERNAL_CODENA…`
+        test/corpus/split_string.jl:1:10 `"INT" * "ERNAL_CODENAME"`
+          forbidden literal matched (folded)
 
 AgentRuleLint v<VERSION> (policy bundle base: origin/main @ 9f2c1a4e, pos: utf8-line-col)
 Explain one finding: agentrulelint explain expect-audit

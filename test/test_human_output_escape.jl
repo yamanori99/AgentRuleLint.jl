@@ -58,7 +58,7 @@ end
 
     @testset "human_output_lines splits before escape" begin
         @test AgentRuleLint.human_output_lines("a\nb") == ["a", "b"]
-        @test AgentRuleLint.human_output_lines("x\ty") == ["x\ty"]
+        @test AgentRuleLint.human_output_lines("x\ty") == ["x\\ty"]
         out = AgentRuleLint.human_output_lines("only")
         @test out == ["only"]
     end
