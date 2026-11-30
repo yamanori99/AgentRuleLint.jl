@@ -21,22 +21,22 @@
 
     @testset "built-in rules reject intent and do_not" begin
         for (id, frag) in [
-            ("silent-catch", "[rules.silent-catch]\nlevel = \"deny\"\nintent = \"custom\"\n"),
-            ("silent-catch", "[rules.silent-catch]\nlevel = \"deny\"\ndo_not = \"custom\"\n"),
-            (
-                "manifest-sync",
-                "[rules.manifest-sync]\nlevel = \"deny\"\nintent = \"custom\"\n",
-            ),
-            (
-                "shell-safety/process-pattern",
-                """
-                presets = [\"shell-safety\"]
-                [rules.\"shell-safety/process-pattern\"]
-                level = \"deny\"
-                do_not = \"custom\"
-                """,
-            ),
-        ]
+                ("silent-catch", "[rules.silent-catch]\nlevel = \"deny\"\nintent = \"custom\"\n"),
+                ("silent-catch", "[rules.silent-catch]\nlevel = \"deny\"\ndo_not = \"custom\"\n"),
+                (
+                    "manifest-sync",
+                    "[rules.manifest-sync]\nlevel = \"deny\"\nintent = \"custom\"\n",
+                ),
+                (
+                    "shell-safety/process-pattern",
+                    """
+                    presets = [\"shell-safety\"]
+                    [rules.\"shell-safety/process-pattern\"]
+                    level = \"deny\"
+                    do_not = \"custom\"
+                    """,
+                ),
+            ]
             msg = config_msg(frag)
             msg === nothing && error("expected ConfigError for $id")
             @test occursin("rules.$id.", msg)
