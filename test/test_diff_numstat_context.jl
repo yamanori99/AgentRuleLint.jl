@@ -39,9 +39,18 @@ const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
                 "expect.jl",
             )
             def_ns = strip(git_read(dir, "diff", "--numstat", base, "--", "expect.jl"))
-            u0_ns = strip(
-                git_read(dir, "-c", "diff.renames=true", "diff", "-U0", "--numstat", base, "--", "expect.jl"),
+            u0_raw = git_read(
+                dir,
+                "-c",
+                "diff.renames=true",
+                "diff",
+                "-U0",
+                "--numstat",
+                base,
+                "--",
+                "expect.jl",
             )
+            u0_ns = strip(first(split(u0_raw, '\n'; limit = 2)))
             @test def_ns != u0_ns
             stats = AgentRuleLint._parse_unified_hunk_stats(hunk_body)
             u0_add, u0_del, _ = AgentRuleLint._numstat_totals(u0_ns * "\n")
