@@ -378,7 +378,7 @@
             )
             git_commit_all!(dir, "c")
             cd(dir) do
-                AgentRuleLint.cli_main(["ratchet", "--write"]) == 1
+                @test AgentRuleLint.cli_main(["ratchet", "--write"]) == 0
                 loaded = AgentRuleLint.load_ceilings(dir, AgentRuleLint.resolve_policy(dir))
                 @test !haskey(loaded.violations, "ceiling-ratchet")
                 @test get(loaded.violations["project/ratchet-lit"], "hit.jl", 0) == 1
@@ -405,10 +405,51 @@
             )
             git_commit_all!(dir, "c")
             cd(dir) do
-                @test AgentRuleLint.cli_main(["ratchet", "--write", "hit.jl"]) == 1
+                @test AgentRuleLint.cli_main(["ratchet", "--write", "hit.jl"]) == 0
                 loaded = AgentRuleLint.load_ceilings(dir, AgentRuleLint.resolve_policy(dir))
                 @test loaded.violations["project/ratchet-lit"]["other.jl"] == 3
                 @test loaded.violations["project/ratchet-lit"]["hit.jl"] == 1
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "CLI ratchet --write exit is write outcome" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, "hit.jl"), "x = \"CEILING_TOKEN\"\n")
+            write_ceilings!(
+                dir,
+                """
+                [violations."project/ratchet-lit"]
+                "hit.jl" = 0
+                """,
+            )
+            git_commit_all!(dir, "c")
+            cd(dir) do
+                res_check = AgentRuleLint.check(dir)
+                @test res_check.exit_code != 0
+                @test AgentRuleLint.cli_main(["ratchet", "--write"]) == 0
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "CLI ratchet --write non-zero when ceilings cannot be written" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, "hit.jl"), "x = \"CEILING_TOKEN\"\n")
+            write(joinpath(dir, ".agentrulelint"), "not a directory\n")
+            git_commit_all!(dir, "c")
+            cd(dir) do
+                @test AgentRuleLint.cli_main(["ratchet", "--write"]) == 3
+                @test !isfile(joinpath(dir, ".agentrulelint", "ceilings.toml"))
             end
         finally
             rm(dir, recursive = true, force = true)
