@@ -348,13 +348,10 @@ function _numstat_line_from_stats(stats::AbstractString, path::AbstractString)
     return parts[1] * "\t" * parts[2] * "\t" * normalize_path(path)
 end
 
-"""True when a `-z` payload record is an add/del stats line (not a `-U0` unified diff trailer)."""
-function _numstat_z_record_stats(rec::AbstractString)
-    tabs = split(String(rec), '\t'; limit = 3)
-    length(tabs) >= 2 || return false
-    a = tabs[1]
-    d = tabs[2]
-    return (a == "-" && d == "-") || (tryparse(Int, a) !== nothing && tryparse(Int, d) !== nothing)
+"""True when a `-z` record is a `-U0 --numstat` unified diff trailer (not a stats line)."""
+function _numstat_z_unified_trailer(rec::AbstractString)
+    s = String(rec)
+    return startswith(s, "diff --git") || startswith(s, "diff --cc")
 end
 
 """
@@ -368,7 +365,7 @@ function _parse_numstat_z_by_path(payload::AbstractString)
     i = 1
     while i <= length(parts)
         rec = String(parts[i])
-        if !_numstat_z_record_stats(rec)
+        if _numstat_z_unified_trailer(rec)
             i += 1
             continue
         end
