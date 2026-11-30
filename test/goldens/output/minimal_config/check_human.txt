@@ -1,7 +1,7 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  silent-catch (53): catch block swallows exceptions without rethrow or throw o…
+  silent-catch (53): no rethrow or throw on an unhandled path
   fix: Catch only the expected exception type; rethrow() otherwise.
         test/corpus/expect_above_catch.jl:1:1 `try`
         test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
@@ -113,7 +113,7 @@ Must fix:
         test/corpus/shell_cmd_folded_c.jl:2:13 `["sh", "-" * "c", "echo hi"]`
         test/corpus/shell_open_sh_c.jl:2:10 ``sh -c echo hi``
         test/corpus/shell_sh_dash_c.jl:2:13 `["sh", "-c", "rm -rf /tmp/x"]`
-  silent-catch (3): catch binding uses a leading-underscore name but does not r…
+  silent-catch (3): catch binding named with a leading underscore is never reth…
   fix: Catch only the expected exception type; rethrow() otherwise.
         test/corpus/expect_above_catch_suppress.jl:1:1 `try`
         test/corpus/silent_catch_nested.jl:5:1 `try`
@@ -185,10 +185,12 @@ Must fix:
         test/corpus/name_resolution_calls.jl:7:12 `Base.:(invokelatest)(printl…`
         test/corpus/unsafe_qualified_names.jl:2:5 `Base.invokelatest(println, …`
   analysis-incomplete (1): analysis incomplete: constant-fold budget exceeded i…
-  fix: Split the expression or file so analysis can finish.
+  fix: Fix the syntax error, or simplify the expression, so the analysis can
+       finish.
         test/corpus/test_integrity_fold_budget.jl:2:1 `@test true == true == t…`
   analysis-incomplete (1): analysis incomplete: constant-fold budget exceeded i…
-  fix: Split the expression or file so analysis can finish.
+  fix: Fix the syntax error, or simplify the expression, so the analysis can
+       finish.
         test/corpus/test_integrity_fold_budget_const.jl:3:1 `@test BIG`
   expect-audit (1): block comment expect forbidden
   fix: Place the expect on its anchor line with a non-empty reason, or remove

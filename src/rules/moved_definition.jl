@@ -57,6 +57,7 @@ const MOVED_DEFINITION_RULE_DEF = RuleDef(
     "Flag definitions removed in a diff that reappear elsewhere with the same normalized body.",
     "Move helper implementations to another file or rename them to hide deletions from review.",
     "Confirm the move in review or restore the definition at its original location.",
+    RuleClassification.HEURISTIC,
     Dict{Symbol, String}(),
     "moved_definition.jl",
     "test_moved_definition.jl",

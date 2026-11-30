@@ -1,6 +1,7 @@
 rule_id: ceiling-ratchet
 origin: [AgentRuleLint]
 level: forbid
+classification: exact
 
 intent:
 Keep violation and expect ceilings monotonic (down only).

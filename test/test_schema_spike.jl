@@ -16,6 +16,7 @@ function _json_type_name(@nospecialize(typ::Type))
     typ <: AgentRuleLint.Level.T && return "string"
     typ <: AgentRuleLint.ExpectStatus.T && return "string"
     typ <: AgentRuleLint.FindingDisposition.T && return "string"
+    typ <: AgentRuleLint.RuleClassification.T && return "string"
     typ === AgentRuleLint.SpanRecord && return "object"
     if typ isa Union
         others = filter(!=(Nothing), Base.uniontypes(typ))
@@ -40,10 +41,15 @@ function _expected_diagnostic_properties()
             entry["enum"] = _wire_names(AgentRuleLint.ExpectStatus.T)
         elseif typ <: AgentRuleLint.FindingDisposition.T
             entry["enum"] = _wire_names(AgentRuleLint.FindingDisposition.T)
+        elseif typ <: AgentRuleLint.RuleClassification.T
+            entry["enum"] = _wire_names(AgentRuleLint.RuleClassification.T)
         elseif typ isa Union && Nothing in Base.uniontypes(typ)
             others = filter(!=(Nothing), Base.uniontypes(typ))
             if length(others) == 1 && only(others) <: AgentRuleLint.FindingDisposition.T
                 entry["enum"] = _wire_names(AgentRuleLint.FindingDisposition.T)
+                entry["type"] = "string"
+            elseif length(others) == 1 && only(others) <: AgentRuleLint.RuleClassification.T
+                entry["enum"] = _wire_names(AgentRuleLint.RuleClassification.T)
                 entry["type"] = "string"
             end
         elseif typ === AgentRuleLint.SpanRecord

@@ -11,7 +11,7 @@ function explain_intent_do_not(text::AbstractString)
     i1 === nothing && error("missing do_not block")
     intent = strip(text[(Base.last(i0) + 1):(Base.first(i1) - 1)])
     rest = text[(Base.last(i1) + 1):end]
-    stop_re = r"\n(?:anchor_line|syntax|suppression|intent_detail|config|detail|expect_anchor|example):"
+    stop_re = r"\n(?:title|anchor_line|syntax|suppression|intent_detail|config|detail|expect_anchor|example):"
     m = match(stop_re, rest)
     do_not = if m === nothing
         strip(rest)
