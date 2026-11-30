@@ -6,7 +6,7 @@ const _FIXTURE = normpath(joinpath(@__DIR__, "fixtures", "diff_numstat_context")
 
 function _default_context_u0_alive()::Bool
     dir = abspath(mktempdir())
-    try
+    return try
         init_git_repo!(dir)
         write(joinpath(dir, "expect.jl"), read(joinpath(_FIXTURE, "expect_base.snapshot"), String))
         git_commit_all!(dir, "base")
