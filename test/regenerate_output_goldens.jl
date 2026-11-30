@@ -6,6 +6,7 @@ using AgentRuleLint
 const TEST_DIR = @__DIR__
 const ROOT = dirname(TEST_DIR)
 include(joinpath(TEST_DIR, "golden_test_helpers.jl"))
+include(joinpath(TEST_DIR, "git_test_helpers.jl"))
 
 const OUTPUT_GOLDEN_DIR = joinpath(ROOT, "test", "goldens", "output")
 const OUTPUT_GOLDEN_WIDTH = 80
@@ -33,6 +34,10 @@ function _temp_corpus_root(; config_text::Union{Nothing, AbstractString} = nothi
     cp(joinpath(ROOT, "test", "corpus"), joinpath(tmp, "test", "corpus"); force = true)
     if config_text !== nothing
         write(joinpath(tmp, ".AgentRuleLint.jl.toml"), config_text)
+    end
+    AgentRuleLint.git_run_scope() do
+        init_git_repo!(tmp)
+        git_commit_all!(tmp, "golden")
     end
     return tmp
 end

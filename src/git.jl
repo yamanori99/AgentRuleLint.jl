@@ -241,6 +241,8 @@ function _git_cmd_argv_prefix(root::AbstractString)
         "safe.directory=$(r)",
         "-c",
         "core.attributesFile=$(empty_attrs)",
+        "-c",
+        "core.excludesFile=$(empty_attrs)",
     ]
     # Git_jll on macOS lacks a working UTF-8-MAC iconv (system git has one); git add on NFC
     # filenames fails with "precomposed unicode is not supported" without this setting.

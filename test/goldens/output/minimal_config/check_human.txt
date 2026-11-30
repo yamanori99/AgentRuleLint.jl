@@ -226,6 +226,6 @@ Must fix:
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_qualified_names.jl:5:12 `Base.unsafe_load(C_NULL)`
 
-AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>)
+AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 157 tracked, 0 untracked, 0 skipped (not in worktree))
 Explain one finding: agentrulelint explain silent-catch
 FAILED (exit 1): fix 137 (analysis-incomplete 2, expect-audit 20, shell-safety/process-pattern 12, silent-catch 56, test-integrity 17, unsafe-boundary 30).

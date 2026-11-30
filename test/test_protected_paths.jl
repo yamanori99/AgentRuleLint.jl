@@ -42,6 +42,7 @@ RULE = "protected-paths"
         try
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
             write(joinpath(dir, ".JETLSConfig.toml"), "x = 1\n")
+            prepare_plain_check_root!(dir)
             res = AgentRuleLint.check(dir)
             @test isempty(protected_hits(res))
         finally

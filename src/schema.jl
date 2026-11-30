@@ -49,9 +49,12 @@ function schema_overrides(::Type{DiagnosticRecord})
 end
 
 function schema_overrides(::Type{SummaryRecord})
+    null_int = Dict{String, Any}("type" => ["integer", "null"])
     return Dict(
         :type => Dict{String, Any}("const" => "summary"),
         :exit_code => Dict{String, Any}("minimum" => 0, "maximum" => 3),
+        :files_tracked => null_int,
+        :files_untracked => null_int,
     )
 end
 
