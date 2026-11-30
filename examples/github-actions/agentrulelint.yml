@@ -1,0 +1,89 @@
+name: AgentRuleLint
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guardrails:
+    name: Guardrails (AgentRuleLint.jl)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # check --diff needs merge-base with the PR base branch
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: "1.13"
+
+      - name: Install AgentRuleLint
+        shell: bash
+        run: |
+          set -euo pipefail
+          julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl", rev="v0.1.0-rc1")'
+
+      - name: Lint PR diff
+        shell: bash
+        run: |
+          set -euo pipefail
+          ~/.julia/bin/agentrulelint check --diff "origin/${{ github.base_ref }}"
+
+  # Optional second check: uncomment when Guardrails uses --approval-by-review
+  # and you want a separate red status for needs-human-approval findings.
+  #
+  # needs-approval:
+  #   name: Needs approval (AgentRuleLint.jl)
+  #   needs: guardrails
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 15
+  #   steps:
+  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  #       with:
+  #         fetch-depth: 0
+  #         persist-credentials: false
+  #
+  #     - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+  #       with:
+  #         version: "1.13"
+  #
+  #     - name: Install AgentRuleLint
+  #       shell: bash
+  #       run: |
+  #         set -euo pipefail
+  #         julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl", rev="v0.1.0-rc1")'
+  #
+  #     - name: Fail when findings need human approval
+  #       shell: bash
+  #       run: |
+  #         set -euo pipefail
+  #         out="$(mktemp)"
+  #         ~/.julia/bin/agentrulelint check --diff "origin/${{ github.base_ref }}" --approval-by-review --format json > "${out}"
+  #         count="$(python3 - "${out}" <<'PY'
+  #         import json, sys
+  #         path = sys.argv[1]
+  #         n = 0
+  #         with open(path, encoding="utf-8") as f:
+  #             for line in f:
+  #                 if not line.strip():
+  #                     continue
+  #                 rec = json.loads(line)
+  #                 if rec.get("type") != "diagnostic":
+  #                     continue
+  #                 if rec.get("suppressed") is True:
+  #                     continue
+  #                 if rec.get("disposition") == "needs-human-approval":
+  #                     n += 1
+  #         print(n)
+  #         PY
+  #         )"
+  #         if [[ "${count}" =~ ^[0-9]+$ ]] && (( count > 0 )); then
+  #           echo "Needs approval: ${count} finding(s)" >&2
+  #           exit 1
+  #         fi
+  #         echo "No findings need approval."
