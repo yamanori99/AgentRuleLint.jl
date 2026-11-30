@@ -61,7 +61,7 @@ function _write_check_goldens(golden_dir::AbstractString, root::AbstractString; 
         );
         git_kw...,
     )
-    json = _golden_json_without_header(AgentRuleLint.format_json(res))
+    json = _golden_normalize_text(AgentRuleLint.format_json(res); git_kw...)
     write(joinpath(golden_dir, "check_human.txt"), human)
     write(joinpath(golden_dir, "check_agent.txt"), agent)
     write(joinpath(golden_dir, "check_json.txt"), json)
