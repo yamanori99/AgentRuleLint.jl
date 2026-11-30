@@ -79,6 +79,8 @@
             skip = filter(d -> d.rule_id == "test-integrity-skip-reason" && !d.suppressed, res.violations)
             @test !isempty(ti)
             @test length(skip) >= 2
+            var_lines = Set(d.span.start_line for d in skip if d.span.start_line in (5, 8))
+            @test var_lines == Set((5, 8))
         finally
             rm(dir, recursive = true, force = true)
         end
