@@ -129,4 +129,29 @@ const _NUMSTAT_FIXTURE = joinpath(@__DIR__, "fixtures", "diff_numstat_context")
             AgentRuleLint._changed_lines_from_diff_output(body, "", "target.jl")
         end
     end
+
+    @testset "untracked src/new.jl under --diff yields full line scope" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            mkpath(joinpath(dir, "src"))
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            write(joinpath(dir, "src", "kept.jl"), "a = 1\n")
+            git_commit_all!(dir, "base")
+            write(
+                joinpath(dir, "src", "new.jl"),
+                "a = 1\nx = \"FORBIDDEN_DIFF_TOKEN\"\na = 3\n",
+            )
+            scope = AgentRuleLint.build_diff_scope(dir, "HEAD")
+            @test AgentRuleLint.diff_path_status(scope, "src/new.jl") == 'A'
+            @test AgentRuleLint.diff_changed_lines(scope, "src/new.jl") == Set([1, 2, 3])
+            res = AgentRuleLint.check(dir; diff_base = "HEAD")
+            @test any(
+                d -> d.path == "src/new.jl" && d.span.start_line == 2 && d.span.end_line == 2,
+                res.violations,
+            )
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
 end
