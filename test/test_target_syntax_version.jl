@@ -193,8 +193,6 @@ end
                 true,
                 0,
                 AgentRuleLint.ConfigSource(),
-                AgentRuleLint.OutputFormat.JSON,
-                20,
                 0,
                 0;
                 syntax_version = sv,

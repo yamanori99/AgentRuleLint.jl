@@ -45,7 +45,7 @@ run_source_mutation(;
             diff_preview = "@@\\n-x\\n+y",
         ))
         res = AgentRuleLint.CheckResult(vs, true, 1, AgentRuleLint.ConfigSource(),
-            AgentRuleLint.OutputFormat.HUMAN, 20, 0, length(vs))
+            0, length(vs))
         out = AgentRuleLint.format_human(res; root = pwd(), io = IOContext(IOBuffer(), :color => false))
         occursin("Needs approval:", out) && occursin("secret.txt", out) ? exit(0) : exit($_DETECT)
         """
@@ -80,7 +80,7 @@ run_source_mutation(;
             ))
         end
         res = AgentRuleLint.CheckResult(vs, true, 1, AgentRuleLint.ConfigSource(),
-            AgentRuleLint.OutputFormat.HUMAN, 20, 0, length(vs))
+            0, length(vs))
         out = AgentRuleLint.format_human(res; root = pwd(), io = IOContext(IOBuffer(), :color => false))
         occursin("finding locations omitted", out) ? exit(0) : exit($_DETECT)
         """

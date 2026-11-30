@@ -129,16 +129,10 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
                 "[rules.manifest-sync]\nlevel = \"mystery\"\n",
                 "unknown rule level 'mystery' in rules.manifest-sync.level",
             ),
-            AgentRuleLint.ConfigValueKind.OUTPUT_FORMAT => (
-                "default_format = \"xml\"\n",
-                "unknown default_format 'xml' in .AgentRuleLint.jl.toml",
-            ),
             AgentRuleLint.ConfigValueKind.EXIT_SEVERITY => (
                 "exit_severity = \"allow\"\n",
                 "unknown exit_severity 'allow' in .AgentRuleLint.jl.toml",
             ),
-            AgentRuleLint.ConfigValueKind.INTEGER =>
-                ("max_hits_per_rule = \"twenty\"\n", "max_hits_per_rule must be an integer"),
             AgentRuleLint.ConfigValueKind.BOOL => (
                 "[rules.silent-catch]\nlevel = \"deny\"\nwarn_counts_as_handling = 1\n",
                 "expected boolean for rules.silent-catch.warn_counts_as_handling",
@@ -217,12 +211,8 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
         for entry in AgentRuleLint.TOP_LEVEL_CONFIG_TABLE
             entry.key == "agentrulelint_version" && continue
             entry.key == "project_rules" && continue
-            extra = if entry.key == "default_format"
-                "default_format = \"human\"\n"
-            elseif entry.key == "exit_severity"
+            extra = if entry.key == "exit_severity"
                 "exit_severity = \"warn\"\n"
-            elseif entry.key == "max_hits_per_rule"
-                "max_hits_per_rule = 3\n"
             elseif entry.key == "presets"
                 "presets = [\"shell-safety\"]\n"
             else
@@ -267,14 +257,12 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
                 end
                 @test load_cfg(frag) isa AgentRuleLint.PolicyBundle
             end
-            level_line = id == "protected-paths" ? "level = \"forbid\"\n" : ""
+            integrity = id in AgentRuleLint.INTEGRITY_FORBID_RULES
+            level_line = integrity ? "level = \"forbid\"\n" : ""
             for common in AgentRuleLint.RULE_COMMON_CONFIG_TABLE
                 if common.key == "level"
-                    if id == "protected-paths"
-                        @test load_cfg("[rules.$id]\nlevel = \"forbid\"\n") isa AgentRuleLint.PolicyBundle
-                    else
-                        @test load_cfg("[rules.$id]\nlevel = \"deny\"\n") isa AgentRuleLint.PolicyBundle
-                    end
+                    wire = integrity ? "forbid" : "deny"
+                    @test load_cfg("[rules.$id]\nlevel = \"$wire\"\n") isa AgentRuleLint.PolicyBundle
                     continue
                 end
                 val = common.key == "intent" ? "i" : "d"

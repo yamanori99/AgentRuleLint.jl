@@ -33,7 +33,7 @@ end
         "i",
         "d",
     )
-    base_args = ([v], true, 0, AgentRuleLint.ConfigSource(), AgentRuleLint.OutputFormat.HUMAN, 20, 0, 0)
+    base_args = ([v], true, 0, AgentRuleLint.ConfigSource(), 0, 0)
 
     @testset "count zero" begin
         AgentRuleLint.CheckResult(base_args...)

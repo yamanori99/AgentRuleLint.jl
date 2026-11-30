@@ -90,6 +90,7 @@ const INTEGRITY_FORBID_RULES = Set(
         PROTECTED_PATHS_RULE,
         CEILING_RATCHET_RULE,
         SCOPE_PATHS_RULE,
+        "expect-audit",
     ]
 )
 const DEFAULT_PROJECT_TOML_POLICY = "semantic"
@@ -144,19 +145,17 @@ function _parse_on_allow_rule(raw, label::String)
     end
 end
 
-function _parse_default_format(raw, label::String)
-    s = raw isa AbstractString ? strip(String(raw)) : ""
-    throw_if_removed_agent_output_format!(s, "in $label as default_format")
-    try
-        return parse_enum(OutputFormat.T, s)
-    catch err
-        err isa ConfigError || rethrow()
-        if occursin("was removed", err.msg)
-            rethrow()
+function _reject_removed_presentation_keys!(raw::Dict)
+    for key in ("default_format", "max_hits_per_rule")
+        haskey(raw, key) || continue
+        msg = if key == "default_format"
+            "default_format was removed from $CONFIG_FILENAME (use agentrulelint check --format human|json)"
+        else
+            "max_hits_per_rule was removed from $CONFIG_FILENAME (not supported)"
         end
-        valid = config_enum_wire_names(OutputFormat.T)
-        throw(ConfigError("unknown default_format '$raw' in $label (expected $valid)"))
+        throw(ConfigError(msg))
     end
+    return nothing
 end
 
 function _parse_preset_list(raw, label::String)
@@ -460,6 +459,30 @@ function _suggest_config_rule_id(unknown::AbstractString)
     return sort(hints)[1]
 end
 
+function _config_rule_default_level(id::String)
+    def = get(RULE_DEFS_BY_ID, id, nothing)
+    return def === nothing ? Level.DENY : def.default_level
+end
+
+"""Rule ids whose `[rules.<id>]` table must include `level` (no implicit default)."""
+const CONFIG_RULE_IDS_REQUIRE_EXPLICIT_LEVEL = ("test-integrity",)
+
+function _config_rule_level_must_be_explicit!(id::String, label::String)
+    default = _config_rule_default_level(id)
+    id in CONFIG_RULE_IDS_REQUIRE_EXPLICIT_LEVEL ||
+        default == Level.ALLOW ||
+        return nothing
+    msg = "rules.$id.level must be set explicitly in $label"
+    if default == Level.ALLOW
+        msg *= " (omitting level would default to allow)"
+    elseif id == TEST_INTEGRITY_RULE
+        msg *= " (test-integrity built-in levels vary by detection row; set level explicitly)"
+    else
+        msg *= " (omitting level would default to \"$(wire_name(default))\")"
+    end
+    throw(ConfigError(msg))
+end
+
 function _validate_config_rule_id!(id::String, label::String)
     haskey(RULE_DEFS_BY_ID, id) && return
     msg = "unknown rule id '$id' in $label"
@@ -482,8 +505,12 @@ function _load_rules_table(raw::Dict)
             end
         end
         _reject_unknown_keys!(content, rule_config_key_table(id), "rules.$id")
-        level = haskey(content, "level") ?
-            _parse_rule_level(content["level"], "rules.$id.level") : Level.DENY
+        level = if haskey(content, "level")
+            _parse_rule_level(content["level"], "rules.$id.level")
+        else
+            _config_rule_level_must_be_explicit!(id, "rules.$id")
+            _config_rule_default_level(id)
+        end
         if id in INTEGRITY_FORBID_RULES && level != Level.FORBID
             throw(
                 ConfigError(
@@ -529,6 +556,9 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     end
     if get(rules, TEST_INTEGRITY_RULE, nothing) === nothing
         rules[TEST_INTEGRITY_RULE] = rule_def_to_spec(TEST_INTEGRITY_RULE_DEF)
+    end
+    if get(rules, "expect-audit", nothing) === nothing
+        rules["expect-audit"] = rule_def_to_spec(EXPECT_AUDIT_RULE_DEF)
     end
     return nothing
 end
@@ -612,22 +642,11 @@ function _reject_unknown_top_level!(raw::Dict)
 end
 
 function build_policy(raw::Dict, config_path::String, config_source::ConfigSource)
+    _reject_removed_presentation_keys!(raw)
     _reject_unknown_top_level!(raw)
     ver_raw = _require_string(raw, "agentrulelint_version", CONFIG_FILENAME)
     ver = _parse_version_pin(ver_raw)
     validate_agentrulelint_version!(ver, AGENTRULELINT_VERSION)
-    fmt = if haskey(raw, "default_format")
-        _parse_default_format(raw["default_format"], CONFIG_FILENAME)
-    else
-        OutputFormat.HUMAN
-    end
-    max_hits = if haskey(raw, "max_hits_per_rule")
-        v = raw["max_hits_per_rule"]
-        v isa Integer || throw(ConfigError("max_hits_per_rule must be an integer"))
-        Int(v)
-    else
-        20
-    end
     exit_from_config = haskey(raw, "exit_severity")
     exit_sev = if exit_from_config
         _parse_exit_severity(raw["exit_severity"], CONFIG_FILENAME)
@@ -661,10 +680,8 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     pglobs = merge_agent_instructions_preset_globs(pglobs, raw, rules, presets)
     return PolicyBundle(
         ver,
-        fmt,
         exit_sev,
         exit_src,
-        max_hits,
         presets,
         rules,
         project,
@@ -835,10 +852,8 @@ function default_policy(root::AbstractString)
     cfg = joinpath(abspath(root), CONFIG_FILENAME)
     return PolicyBundle(
         ver,
-        OutputFormat.HUMAN,
         DEFAULT_EXIT_SEVERITY,
         SeveritySource.DEFAULT,
-        20,
         String[],
         rules,
         ProjectRule[],

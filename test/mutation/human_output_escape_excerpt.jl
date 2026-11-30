@@ -29,7 +29,7 @@ run_source_mutation(;
             AgentRuleLint.FindingDisposition.MUST_FIX,
         )
         res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(),
-            AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+            0, 1)
         out = AgentRuleLint.format_human(res; root = dir, io = IOContext(IOBuffer(), :color => false))
         occursin('\\e', out) ? exit($_DETECT) : exit(0)
         """

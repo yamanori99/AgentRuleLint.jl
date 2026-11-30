@@ -12,7 +12,6 @@
             """ : ""
         return """
         agentrulelint_version = "$(ver)"
-        default_format = "human"
         $preset
         [rules.unsafe-boundary]
         level = "deny"
@@ -25,7 +24,6 @@
     function ti_cfg()
         return """
         agentrulelint_version = "$(ver)"
-        default_format = "human"
         [rules.test-integrity]
         level = "deny"
         [rules."test-integrity-skip-reason"]
