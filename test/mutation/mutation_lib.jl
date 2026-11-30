@@ -1,5 +1,5 @@
 # Standalone mutation harness (not run from Pkg.test):
-# copy the repo to a temp dir, patch the copy only, never write real `src/`.
+# snapshot the repo into a temp dir (git clone), patch the copy only, never write real `src/`.
 
 const MUTATION_ROOT = normpath(joinpath(@__DIR__, "..", ".."))
 
