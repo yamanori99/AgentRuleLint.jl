@@ -502,7 +502,6 @@ redirected `human` output likewise does not wrap (`COLUMNS` is ignored). Interac
 TTY `human` still wraps at the terminal width (capped at 80). Exit codes and
 violation counts are unchanged.
 
-
 ### Known limitations
 
 - **Config spec may change in 0.1.0 ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283)).** Rule behavior and
@@ -513,4 +512,3 @@ violation counts are unchanged.
   direction can be wrong in diff mode. Repositories with existing findings should start with `check --diff`. Ceilings record counts; they do not waive findings.
 - **Windows unsupported ([#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99)).** Repository inspection commands
   exit **2** on Windows; full support is not in this release.
-
