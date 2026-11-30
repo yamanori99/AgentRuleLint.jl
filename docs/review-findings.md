@@ -27,7 +27,7 @@ it through `.AgentRuleLint.jl.toml`.
 finding.
 
 **With the flag:** `needs-human-approval` findings appear in a separate section
-in `human` and `agent` output and carry optional `disposition` in JSON. They do
+in `human` output and carry optional `disposition` in JSON. They do
 **not** affect the exit code. `must-fix` findings behave as without the flag.
 `sarif` / `github` formats are unchanged.
 

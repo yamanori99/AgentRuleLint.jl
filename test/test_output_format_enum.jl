@@ -14,7 +14,18 @@ end
             @test AgentRuleLint.parse_enum(AgentRuleLint.OutputFormat.T, AgentRuleLint.wire_name(x)) === x
         end
         @test collect(AgentRuleLint.wire_name.(instances(AgentRuleLint.OutputFormat.T))) ==
-            ["human", "json", "agent"]
+            ["human", "json"]
+    end
+
+    @testset "parse_enum agent is ConfigError with removal message" begin
+        err = @test_throws AgentRuleLint.ConfigError AgentRuleLint.parse_enum(
+            AgentRuleLint.OutputFormat.T,
+            "agent",
+        )
+        msg = sprint(showerror, err.value)
+        @test occursin("output format 'agent' was removed", msg)
+        @test occursin("human", msg)
+        @test occursin("json", msg)
     end
 
     @testset "parse_enum unknown input is ConfigError listing wire names" begin
@@ -23,7 +34,7 @@ end
             "xml",
         )
         msg = sprint(showerror, err.value)
-        @test occursin("human|json|agent", msg)
+        @test occursin("human|json", msg)
         @test occursin("xml", msg)
     end
 

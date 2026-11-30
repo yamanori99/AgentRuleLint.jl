@@ -56,8 +56,12 @@
                 r = AgentRuleLint.check(dir; diff_base = "HEAD^1", approval_by_review = true)
                 @test r.exit_code == 0
                 @test r.violation_count == 0
-                text = AgentRuleLint.format_agent(r; root = dir)
-                @test occursin("NEEDS HUMAN APPROVAL", text)
+                text = AgentRuleLint.format_human(
+                    r;
+                    root = dir,
+                    io = IOContext(IOBuffer(), :color => false),
+                )
+                @test occursin("Needs owner approval", text)
                 hits = protected_hits(r)
                 @test all(
                     d -> d.disposition == AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL,
