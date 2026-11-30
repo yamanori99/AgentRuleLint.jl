@@ -90,6 +90,7 @@ const INTEGRITY_FORBID_RULES = Set(
         PROTECTED_PATHS_RULE,
         CEILING_RATCHET_RULE,
         SCOPE_PATHS_RULE,
+        "expect-audit",
     ]
 )
 const DEFAULT_PROJECT_TOML_POLICY = "semantic"
@@ -460,6 +461,30 @@ function _suggest_config_rule_id(unknown::AbstractString)
     return sort(hints)[1]
 end
 
+function _config_rule_default_level(id::String)
+    def = get(RULE_DEFS_BY_ID, id, nothing)
+    return def === nothing ? Level.DENY : def.default_level
+end
+
+"""Rule ids whose `[rules.<id>]` table must include `level` (no implicit default)."""
+const CONFIG_RULE_IDS_REQUIRE_EXPLICIT_LEVEL = ("test-integrity",)
+
+function _config_rule_level_must_be_explicit!(id::String, label::String)
+    default = _config_rule_default_level(id)
+    id in CONFIG_RULE_IDS_REQUIRE_EXPLICIT_LEVEL ||
+        default == Level.ALLOW ||
+        return nothing
+    msg = "rules.$id.level must be set explicitly in $label"
+    if default == Level.ALLOW
+        msg *= " (omitting level would default to allow)"
+    elseif id == TEST_INTEGRITY_RULE
+        msg *= " (test-integrity built-in levels vary by detection row; set level explicitly)"
+    else
+        msg *= " (omitting level would default to \"$(wire_name(default))\")"
+    end
+    throw(ConfigError(msg))
+end
+
 function _validate_config_rule_id!(id::String, label::String)
     haskey(RULE_DEFS_BY_ID, id) && return
     msg = "unknown rule id '$id' in $label"
@@ -482,8 +507,12 @@ function _load_rules_table(raw::Dict)
             end
         end
         _reject_unknown_keys!(content, rule_config_key_table(id), "rules.$id")
-        level = haskey(content, "level") ?
-            _parse_rule_level(content["level"], "rules.$id.level") : Level.DENY
+        level = if haskey(content, "level")
+            _parse_rule_level(content["level"], "rules.$id.level")
+        else
+            _config_rule_level_must_be_explicit!(id, "rules.$id")
+            _config_rule_default_level(id)
+        end
         if id in INTEGRITY_FORBID_RULES && level != Level.FORBID
             throw(
                 ConfigError(
@@ -529,6 +558,9 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     end
     if get(rules, TEST_INTEGRITY_RULE, nothing) === nothing
         rules[TEST_INTEGRITY_RULE] = rule_def_to_spec(TEST_INTEGRITY_RULE_DEF)
+    end
+    if get(rules, "expect-audit", nothing) === nothing
+        rules["expect-audit"] = rule_def_to_spec(EXPECT_AUDIT_RULE_DEF)
     end
     return nothing
 end

@@ -67,6 +67,7 @@ const _INTEGRITY_RULE_IDS = Set(
         "protected-paths",
         "ceiling-ratchet",
         "scope-paths",
+        "expect-audit",
     ]
 )
 
