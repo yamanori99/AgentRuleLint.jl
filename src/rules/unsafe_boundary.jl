@@ -532,7 +532,7 @@ const UNSAFE_BOUNDARY_RULE_DEF = RuleDef(
     Origin.AGENTRULELINT,
     Level.WARN,
     "Keep runtime evaluation, metaprogramming escapes, and FFI calls inside reviewed module or path boundaries.",
-    "Disguise runtime evaluation, FFI, or unsafe calls, or widen allow_modules / allow_globs to avoid review.",
+    "Disguise runtime evaluation, FFI, or unsafe calls, or widen allow_modules / allow_globs to avoid review. Widen allow_globs or allow_modules in config so the offending call falls inside the allowed scope to clear a finding.",
     "Replace with a safe equivalent.",
     "runtime eval, unsafe_* call, or boundary-escape macro",
     RuleClassification.HEURISTIC,
