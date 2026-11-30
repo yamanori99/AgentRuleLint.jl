@@ -33,8 +33,8 @@ workflow counts approval findings from uploaded JSONL with header, summary,
 use a small script that counts diagnostics from truncated or partial JSONL and
 can pass when the run did not finish cleanly.
 
-See [review-findings.md](review-findings.md) for when `--approval-by-review` is
-appropriate.
+See [Rule levels and suppression](levels-and-suppression.md) for when
+`--approval-by-review` is appropriate.
 
 ## Install pin
 

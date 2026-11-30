@@ -1,0 +1,12 @@
+[deps]
+AgentRuleLint = "c092dd98-a32b-4bb3-9a47-6744e45ef2e3"
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+JuliaSyntax = "70703baa-626e-46a2-a12c-08ffd08c73b4"
+
+[sources]
+AgentRuleLint = {path = ".."}
+JuliaSyntax = {rev = "00299c08ce5591b7390c8c3592d888b39933f1bc", subdir = "JuliaSyntax", url = "https://github.com/JuliaLang/julia"}
+
+[compat]
+Documenter = "1"
+julia = "1.13"
