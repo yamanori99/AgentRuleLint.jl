@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# One Daily run at a time: a manual run waits for a scheduled one (and the reverse),
+# so the report job never writes to the tracking issue twice at once.
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
 jobs:
   test:
     name: Pkg.test - Julia ${{ matrix.julia-label }} - ${{ matrix.os }} - ${{ matrix.arch }}
