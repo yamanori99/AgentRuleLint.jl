@@ -52,6 +52,30 @@ function assert_detector_alive(cmd::Cmd; dir::AbstractString = MUTATION_ROOT)
     return true
 end
 
+const _MUTATION_SNAPSHOT_PATHS = ("src", "test")
+
+function _mutation_snapshot_git_status!(root::AbstractString = MUTATION_ROOT)
+    return read(
+        `git -C $(root) status --porcelain -- src test`,
+        String,
+    )
+end
+
+function _mutation_snapshot_worktree_porcelain(root::AbstractString = MUTATION_ROOT)
+    return _mutation_snapshot_git_status!(root)
+end
+
+"""Refuse when `git clone` would omit uncommitted work under `src/` or `test/`."""
+function assert_mutation_snapshot_worktree_clean!(ctx::AbstractString; root::AbstractString = MUTATION_ROOT)
+    status = strip(_mutation_snapshot_worktree_porcelain(root))
+    isempty(status) ||
+        error(
+        "$ctx: working tree under src/ or test/ is not committed; " *
+            "git clone snapshot would omit these changes:\n$status",
+    )
+    return nothing
+end
+
 function assert_real_src_clean(root::AbstractString = MUTATION_ROOT)
     status = read(`git -C $(root) status --porcelain -- src`, String)
     isempty(strip(status)) || error("real src/ is dirty after mutation harness:\n$status")
@@ -156,6 +180,7 @@ function run_source_mutation(;
         extra_patches::Vector{Pair{String, String}} = Pair{String, String}[],
     )
     try
+        assert_mutation_snapshot_worktree_clean!(name)
         real_path = joinpath(MUTATION_ROOT, String(rel_path))
         isfile(real_path) || error("$name: missing source $rel_path")
         orig = read(real_path, String)
@@ -181,9 +206,6 @@ function run_source_mutation(;
         try
             path = joinpath(tmp, String(rel_path))
             isfile(path) || error("$name: missing source in temp copy $rel_path")
-            real_status = read(`git -C $(MUTATION_ROOT) status --porcelain -- src`, String)
-            isempty(strip(real_status)) ||
-                error("$name: real src/ dirty while mutating temp copy:\n$real_status")
             if verify(tmp)
                 error("$name: verify is vacuous (reports mutation detected on unmutated copy)")
             end

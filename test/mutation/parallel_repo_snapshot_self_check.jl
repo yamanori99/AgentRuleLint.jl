@@ -6,9 +6,10 @@ const _ROUNDS = 12
 const _WORKERS = 4
 
 function _one_round()
+    assert_mutation_snapshot_worktree_clean!("parallel repo snapshot self-check")
     parent, repo = _mutation_temp_repo()
     try
-        read(`git -C $(MUTATION_ROOT) status --porcelain -- src`, String)
+        _mutation_snapshot_git_status!(MUTATION_ROOT)
         isfile(joinpath(repo, "Project.toml")) || error("snapshot missing Project.toml")
         return true
     finally
