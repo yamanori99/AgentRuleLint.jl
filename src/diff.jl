@@ -348,9 +348,19 @@ function _numstat_line_from_stats(stats::AbstractString, path::AbstractString)
     return parts[1] * "\t" * parts[2] * "\t" * normalize_path(path)
 end
 
+"""True when a `-z` payload record is an add/del stats line (not a `-U0` unified diff trailer)."""
+function _numstat_z_record_stats(rec::AbstractString)
+    tabs = split(String(rec), '\t'; limit = 3)
+    length(tabs) >= 2 || return false
+    a = tabs[1]
+    d = tabs[2]
+    return (a == "-" && d == "-") || (tryparse(Int, a) !== nothing && tryparse(Int, d) !== nothing)
+end
+
 """
 Parse `git diff -z --numstat -M` into path → `add\\tdel\\tpath` lines (keys match name-status paths).
-Rename/copy records use `add\\tdel\\t\\0old\\0new`.
+Rename/copy records use `add\\tdel\\t\\0old\\0new`. With `-U0`, git may append unified diff
+records after each stats line; those trailers are ignored.
 """
 function _parse_numstat_z_by_path(payload::AbstractString)
     parts = split(String(payload), '\0'; keepempty = false)
@@ -358,6 +368,10 @@ function _parse_numstat_z_by_path(payload::AbstractString)
     i = 1
     while i <= length(parts)
         rec = String(parts[i])
+        if !_numstat_z_record_stats(rec)
+            i += 1
+            continue
+        end
         tabs = split(rec, '\t'; limit = 3)
         length(tabs) >= 2 ||
             throw(GitError("malformed git diff --numstat -z record: $(repr(rec))"))
@@ -443,6 +457,7 @@ function _git_diff_numstat_cmd(
         "-c",
         "diff.renames=true",
         "diff",
+        "-U0",
         "-z",
         "-M",
         "--numstat",
