@@ -81,6 +81,7 @@ const SHELL_SAFETY_RULE_DEF = RuleDef(
     Level.DENY,
     "Reject hazardous process patterns in statically known shell/Cmd literals (pkill, killall, remote shells, sudo).",
     "Split command names (\"pk\" * \"ill\"), alias binaries, or build Cmd from runtime values to evade folding.",
+    "Target the exact process; do not escalate privileges or run remote or opaque shells.",
     Dict{Symbol, String}(),
     "shell_safety.jl",
     "test_shell_safety.jl",

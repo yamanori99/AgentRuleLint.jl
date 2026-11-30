@@ -1,0 +1,12 @@
+Needs owner approval:
+  (ask the owner; do not edit these files to clear the finding)
+
+  protected-paths (1): protected path changed; changed lines 1 (+1 -0)
+        docs/owned.txt:1:1 (+1 -0)
+          @@ -1 +1 @@
+          -old
+          +new
+
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
+Explain one finding: agentrulelint explain protected-paths
+PASSED (exit 0): ask 1 (protected-paths 1). Do not edit protected files to clear them.

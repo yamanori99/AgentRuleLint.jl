@@ -84,7 +84,8 @@ end
         json_a = AgentRuleLint.format_json(res)
         json_b = AgentRuleLint.format_json(res)
         @test json_a == json_b
-        @test !occursin("\e[", json_a)
+        esc = string(Char(0x1b), '[')
+        @test !occursin(esc, json_a)
     end
 
     @testset "human color strips to plain" begin
@@ -92,8 +93,9 @@ end
         plain = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
         colored = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => true))
         @test strip_ansi_local(colored) == plain
-        @test !occursin("\e[36m", colored)
-        @test occursin("\e[31mError\e[39m", colored)
+        @test !occursin(string(Char(0x1b), "[36m"), colored)
+        @test occursin("Must fix:", colored)
+        @test !human_output_uses_box_drawing(plain)
     end
 
     @testset "json schema validation" begin
@@ -174,7 +176,8 @@ end
         res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus", "split_string.jl")])
         human = AgentRuleLint.format_human(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
         agent = AgentRuleLint.format_agent(res; root = ROOT, io = IOContext(IOBuffer(), :color => false))
-        @test occursin("ceiling 0)", human)
+        @test occursin("FAILED (exit", human)
+        @test !occursin("ceiling 0)", human)
         @test occursin("ceiling=-", agent)
     end
 
@@ -190,7 +193,7 @@ end
         @test _golden_normalize_text(out) == _golden_normalize_text(expected)
     end
 
-    @testset "human non-TTY ignores COLUMNS for code gutter" begin
+    @testset "human non-TTY ignores COLUMNS" begin
         res = human_fixture_result([joinpath("test", "corpus")])
         plain = IOContext(IOBuffer(), :color => false)
         out_narrow = AgentRuleLint.format_human(res; root = ROOT, io = plain)

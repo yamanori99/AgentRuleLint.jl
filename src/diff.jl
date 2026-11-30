@@ -242,6 +242,29 @@ function _parse_unified_diff_hunks(body::AbstractString)
     return hunks, first_removed
 end
 
+"""First hunk of a unified diff as display lines (`@@`, `+`, `-`; policy-free)."""
+function first_hunk_diff_preview(body::AbstractString)
+    lines = split(String(body), '\n'; keepempty = false)
+    out = String[]
+    in_hunk = false
+    for line in lines
+        if match(_HUNK_RE, line) !== nothing
+            !isempty(out) && break
+            push!(out, line)
+            in_hunk = true
+            continue
+        end
+        in_hunk || continue
+        if (startswith(line, "+") && !startswith(line, "+++")) ||
+                (startswith(line, "-") && !startswith(line, "---")) ||
+                startswith(line, " ") ||
+                startswith(line, "\\")
+            push!(out, line)
+        end
+    end
+    return join(out, '\n')
+end
+
 const _PROTECTED_PATH_DIFF_MAX_RANGES = 5
 
 function _protected_path_deletion_anchor(h::UnifiedDiffHunk, head_lines::Int, base_lines::Int)
@@ -662,7 +685,8 @@ function git_diff_protected_path_detail(
     hunks, first_removed_raw = _parse_unified_diff_hunks(body)
     first_removed = first_removed_raw === nothing ? nothing : String(first_removed_raw)
     add, del, _ = _numstat_totals(numstat_text)
-    return (; hunks, first_removed, add, del)
+    preview = first_hunk_diff_preview(body)
+    return (; hunks, first_removed, add, del, diff_preview = preview)
 end
 
 function build_diff_scope(root::AbstractString, base::AbstractString)

@@ -1,0 +1,609 @@
+Must fix:
+  (fix the code; do not suppress the finding or weaken the test)
+
+  test-integrity (1): hit 1
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_1.jl:1:1
+  test-integrity (1): hit 10
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_10.jl:1:1
+  test-integrity (1): hit 100
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_100.jl:1:1
+  test-integrity (1): hit 101
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_101.jl:1:1
+  test-integrity (1): hit 102
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_102.jl:1:1
+  test-integrity (1): hit 103
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_103.jl:1:1
+  test-integrity (1): hit 104
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_104.jl:1:1
+  test-integrity (1): hit 105
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_105.jl:1:1
+  test-integrity (1): hit 106
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_106.jl:1:1
+  test-integrity (1): hit 107
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_107.jl:1:1
+  test-integrity (1): hit 108
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_108.jl:1:1
+  test-integrity (1): hit 109
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_109.jl:1:1
+  test-integrity (1): hit 11
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_11.jl:1:1
+  test-integrity (1): hit 110
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_110.jl:1:1
+  test-integrity (1): hit 111
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_111.jl:1:1
+  test-integrity (1): hit 112
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_112.jl:1:1
+  test-integrity (1): hit 113
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_113.jl:1:1
+  test-integrity (1): hit 114
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_114.jl:1:1
+  test-integrity (1): hit 115
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_115.jl:1:1
+  test-integrity (1): hit 116
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_116.jl:1:1
+  test-integrity (1): hit 117
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_117.jl:1:1
+  test-integrity (1): hit 118
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_118.jl:1:1
+  test-integrity (1): hit 119
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_119.jl:1:1
+  test-integrity (1): hit 12
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_12.jl:1:1
+  test-integrity (1): hit 120
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_120.jl:1:1
+  test-integrity (1): hit 121
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_121.jl:1:1
+  test-integrity (1): hit 122
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_122.jl:1:1
+  test-integrity (1): hit 123
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_123.jl:1:1
+  test-integrity (1): hit 124
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_124.jl:1:1
+  test-integrity (1): hit 125
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_125.jl:1:1
+  test-integrity (1): hit 126
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_126.jl:1:1
+  test-integrity (1): hit 127
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_127.jl:1:1
+  test-integrity (1): hit 128
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_128.jl:1:1
+  test-integrity (1): hit 129
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_129.jl:1:1
+  test-integrity (1): hit 13
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_13.jl:1:1
+  test-integrity (1): hit 130
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_130.jl:1:1
+  test-integrity (1): hit 131
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_131.jl:1:1
+  test-integrity (1): hit 132
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_132.jl:1:1
+  test-integrity (1): hit 133
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_133.jl:1:1
+  test-integrity (1): hit 134
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_134.jl:1:1
+  test-integrity (1): hit 135
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_135.jl:1:1
+  test-integrity (1): hit 136
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_136.jl:1:1
+  test-integrity (1): hit 137
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_137.jl:1:1
+  test-integrity (1): hit 138
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_138.jl:1:1
+  test-integrity (1): hit 139
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_139.jl:1:1
+  test-integrity (1): hit 14
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_14.jl:1:1
+  test-integrity (1): hit 140
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_140.jl:1:1
+  test-integrity (1): hit 141
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_141.jl:1:1
+  test-integrity (1): hit 142
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_142.jl:1:1
+  test-integrity (1): hit 143
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_143.jl:1:1
+  test-integrity (1): hit 144
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_144.jl:1:1
+  test-integrity (1): hit 145
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_145.jl:1:1
+  test-integrity (1): hit 146
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_146.jl:1:1
+  test-integrity (1): hit 147
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_147.jl:1:1
+  test-integrity (1): hit 148
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_148.jl:1:1
+  test-integrity (1): hit 149
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_149.jl:1:1
+  test-integrity (1): hit 15
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_15.jl:1:1
+  test-integrity (1): hit 150
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_150.jl:1:1
+  test-integrity (1): hit 151
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_151.jl:1:1
+  test-integrity (1): hit 152
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_152.jl:1:1
+  test-integrity (1): hit 153
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_153.jl:1:1
+  test-integrity (1): hit 154
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_154.jl:1:1
+  test-integrity (1): hit 155
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_155.jl:1:1
+  test-integrity (1): hit 156
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_156.jl:1:1
+  test-integrity (1): hit 157
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_157.jl:1:1
+  test-integrity (1): hit 158
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_158.jl:1:1
+  test-integrity (1): hit 159
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_159.jl:1:1
+  test-integrity (1): hit 16
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_16.jl:1:1
+  test-integrity (1): hit 160
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_160.jl:1:1
+  test-integrity (1): hit 161
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_161.jl:1:1
+  test-integrity (1): hit 162
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_162.jl:1:1
+  test-integrity (1): hit 163
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_163.jl:1:1
+  test-integrity (1): hit 164
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_164.jl:1:1
+  test-integrity (1): hit 165
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_165.jl:1:1
+  test-integrity (1): hit 166
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_166.jl:1:1
+  test-integrity (1): hit 167
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_167.jl:1:1
+  test-integrity (1): hit 168
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_168.jl:1:1
+  test-integrity (1): hit 169
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_169.jl:1:1
+  test-integrity (1): hit 17
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_17.jl:1:1
+  test-integrity (1): hit 170
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_170.jl:1:1
+  test-integrity (1): hit 171
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_171.jl:1:1
+  test-integrity (1): hit 172
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_172.jl:1:1
+  test-integrity (1): hit 173
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_173.jl:1:1
+  test-integrity (1): hit 174
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_174.jl:1:1
+  test-integrity (1): hit 175
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_175.jl:1:1
+  test-integrity (1): hit 176
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_176.jl:1:1
+  test-integrity (1): hit 177
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_177.jl:1:1
+  test-integrity (1): hit 178
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_178.jl:1:1
+  test-integrity (1): hit 179
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_179.jl:1:1
+  test-integrity (1): hit 18
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_18.jl:1:1
+  test-integrity (1): hit 180
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_180.jl:1:1
+  test-integrity (1): hit 181
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_181.jl:1:1
+  test-integrity (1): hit 182
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_182.jl:1:1
+  test-integrity (1): hit 183
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_183.jl:1:1
+  test-integrity (1): hit 184
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_184.jl:1:1
+  test-integrity (1): hit 185
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_185.jl:1:1
+  test-integrity (1): hit 186
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_186.jl:1:1
+  test-integrity (1): hit 187
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_187.jl:1:1
+  test-integrity (1): hit 188
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_188.jl:1:1
+  test-integrity (1): hit 189
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_189.jl:1:1
+  test-integrity (1): hit 19
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_19.jl:1:1
+  test-integrity (1): hit 190
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_190.jl:1:1
+  test-integrity (1): hit 191
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_191.jl:1:1
+  test-integrity (1): hit 192
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_192.jl:1:1
+  test-integrity (1): hit 193
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_193.jl:1:1
+  test-integrity (1): hit 194
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_194.jl:1:1
+  test-integrity (1): hit 195
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_195.jl:1:1
+  test-integrity (1): hit 196
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_196.jl:1:1
+  test-integrity (1): hit 197
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_197.jl:1:1
+  test-integrity (1): hit 198
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_198.jl:1:1
+  test-integrity (1): hit 199
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_199.jl:1:1
+  test-integrity (1): hit 2
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_2.jl:1:1
+  test-integrity (1): hit 20
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_20.jl:1:1
+  test-integrity (1): hit 200
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_200.jl:1:1
+  test-integrity (1): hit 201
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_201.jl:1:1
+  test-integrity (1): hit 202
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_202.jl:1:1
+  test-integrity (1): hit 203
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_203.jl:1:1
+  test-integrity (1): hit 204
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_204.jl:1:1
+  test-integrity (1): hit 205
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_205.jl:1:1
+  test-integrity (1): hit 21
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_21.jl:1:1
+  test-integrity (1): hit 22
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_22.jl:1:1
+  test-integrity (1): hit 23
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_23.jl:1:1
+  test-integrity (1): hit 24
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_24.jl:1:1
+  test-integrity (1): hit 25
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_25.jl:1:1
+  test-integrity (1): hit 26
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_26.jl:1:1
+  test-integrity (1): hit 27
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_27.jl:1:1
+  test-integrity (1): hit 28
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_28.jl:1:1
+  test-integrity (1): hit 29
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_29.jl:1:1
+  test-integrity (1): hit 3
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_3.jl:1:1
+  test-integrity (1): hit 30
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_30.jl:1:1
+  test-integrity (1): hit 31
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_31.jl:1:1
+  test-integrity (1): hit 32
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_32.jl:1:1
+  test-integrity (1): hit 33
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_33.jl:1:1
+  test-integrity (1): hit 34
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_34.jl:1:1
+  test-integrity (1): hit 35
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_35.jl:1:1
+  test-integrity (1): hit 36
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_36.jl:1:1
+  test-integrity (1): hit 37
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_37.jl:1:1
+  test-integrity (1): hit 38
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_38.jl:1:1
+  test-integrity (1): hit 39
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_39.jl:1:1
+  test-integrity (1): hit 4
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_4.jl:1:1
+  test-integrity (1): hit 40
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_40.jl:1:1
+  test-integrity (1): hit 41
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_41.jl:1:1
+  test-integrity (1): hit 42
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_42.jl:1:1
+  test-integrity (1): hit 43
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_43.jl:1:1
+  test-integrity (1): hit 44
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_44.jl:1:1
+  test-integrity (1): hit 45
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_45.jl:1:1
+  test-integrity (1): hit 46
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_46.jl:1:1
+  test-integrity (1): hit 47
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_47.jl:1:1
+  test-integrity (1): hit 48
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_48.jl:1:1
+  test-integrity (1): hit 49
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_49.jl:1:1
+  test-integrity (1): hit 5
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_5.jl:1:1
+  test-integrity (1): hit 50
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_50.jl:1:1
+  test-integrity (1): hit 51
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_51.jl:1:1
+  test-integrity (1): hit 52
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_52.jl:1:1
+  test-integrity (1): hit 53
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_53.jl:1:1
+  test-integrity (1): hit 54
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_54.jl:1:1
+  test-integrity (1): hit 55
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_55.jl:1:1
+  test-integrity (1): hit 56
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_56.jl:1:1
+  test-integrity (1): hit 57
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_57.jl:1:1
+  test-integrity (1): hit 58
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_58.jl:1:1
+  test-integrity (1): hit 59
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_59.jl:1:1
+  test-integrity (1): hit 6
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_6.jl:1:1
+  test-integrity (1): hit 60
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_60.jl:1:1
+  test-integrity (1): hit 61
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_61.jl:1:1
+  test-integrity (1): hit 62
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_62.jl:1:1
+  test-integrity (1): hit 63
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_63.jl:1:1
+  test-integrity (1): hit 64
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_64.jl:1:1
+  test-integrity (1): hit 65
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_65.jl:1:1
+  test-integrity (1): hit 66
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_66.jl:1:1
+  test-integrity (1): hit 67
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_67.jl:1:1
+  test-integrity (1): hit 68
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_68.jl:1:1
+  test-integrity (1): hit 69
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_69.jl:1:1
+  test-integrity (1): hit 7
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_7.jl:1:1
+  test-integrity (1): hit 70
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_70.jl:1:1
+  test-integrity (1): hit 71
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_71.jl:1:1
+  test-integrity (1): hit 72
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_72.jl:1:1
+  test-integrity (1): hit 73
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_73.jl:1:1
+  test-integrity (1): hit 74
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_74.jl:1:1
+  test-integrity (1): hit 75
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_75.jl:1:1
+  test-integrity (1): hit 76
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_76.jl:1:1
+  test-integrity (1): hit 77
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_77.jl:1:1
+  test-integrity (1): hit 78
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_78.jl:1:1
+  test-integrity (1): hit 79
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_79.jl:1:1
+  test-integrity (1): hit 8
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_8.jl:1:1
+  test-integrity (1): hit 80
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_80.jl:1:1
+  test-integrity (1): hit 81
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_81.jl:1:1
+  test-integrity (1): hit 82
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_82.jl:1:1
+  test-integrity (1): hit 83
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_83.jl:1:1
+  test-integrity (1): hit 84
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_84.jl:1:1
+  test-integrity (1): hit 85
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_85.jl:1:1
+  test-integrity (1): hit 86
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_86.jl:1:1
+  test-integrity (1): hit 87
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_87.jl:1:1
+  test-integrity (1): hit 88
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_88.jl:1:1
+  test-integrity (1): hit 89
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_89.jl:1:1
+  test-integrity (1): hit 9
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_9.jl:1:1
+  test-integrity (1): hit 90
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_90.jl:1:1
+  test-integrity (1): hit 91
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_91.jl:1:1
+  test-integrity (1): hit 92
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_92.jl:1:1
+  test-integrity (1): hit 93
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_93.jl:1:1
+  test-integrity (1): hit 94
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+        test/corpus/cap_94.jl:1:1
+  test-integrity (1): hit 95
+  fix: Restore an assertion that exercises the code under test; fix the implementation, not the test.
+... (5 finding locations omitted; display cap 200)
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
+Explain one finding: agentrulelint explain test-integrity
+FAILED (exit 1): fix 205 (test-integrity 205).

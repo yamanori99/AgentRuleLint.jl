@@ -142,7 +142,7 @@ end
                     @test occursin(OUTPUT_GOLDEN_PARSER_PLACEHOLDER, body)
                     @test occursin(OUTPUT_GOLDEN_SYNTAX_VERSION_PLACEHOLDER, body)
                 end
-                if occursin("check_agent", rel) || occursin("check_human", rel)
+                if occursin("check_agent", rel)
                     @test occursin(OUTPUT_GOLDEN_GIT_EXECUTABLE_PLACEHOLDER, body)
                     @test occursin(OUTPUT_GOLDEN_GIT_VERSION_PLACEHOLDER, body)
                 end

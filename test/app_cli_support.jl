@@ -32,7 +32,13 @@ end
 const _GIT_HEADER_EXECUTABLE_RE = r"git: [^ @\n]+ @"
 
 function _normalize_git_header_executable(s::String)
-    return replace(s, _GIT_HEADER_EXECUTABLE_RE => "git: <GIT> @")
+    out = replace(s, _GIT_HEADER_EXECUTABLE_RE => "git: <GIT> @")
+    lines = split(out, '\n'; keepempty = false)
+    for (i, ln) in pairs(lines)
+        occursin("AgentRuleLint v", ln) || continue
+        lines[i] = occursin('…', ln) ? replace(ln, r"pos: utf8.*" => "pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>") : ln
+    end
+    return join(lines, '\n') * (endswith(out, '\n') ? "\n" : "")
 end
 
 function _stage_package_for_apps_develop(root::String)

@@ -1,399 +1,230 @@
+Must fix:
+  (fix the code; do not suppress the finding or weaken the test)
+
+  silent-catch (37): catch block swallows exceptions without rethrow or throw o…
+  fix: Catch only the expected exception type; rethrow() otherwise.
+        test/corpus/expect_above_catch.jl:1:1 `try`
+        test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
+        test/corpus/silent_catch_assign_default.jl:2:1 `return try`
+        test/corpus/silent_catch_branch_evasion.jl:2:1
+        test/corpus/silent_catch_capture_and_call.jl:3:1
+        test/corpus/silent_catch_capture_assert_after_return.jl:3:1
+        test/corpus/silent_catch_capture_assert_field_name.jl:4:1
+        test/corpus/silent_catch_capture_assert_in_eval.jl:3:1
+        test/corpus/silent_catch_capture_assert_in_if.jl:3:1
+        test/corpus/silent_catch_capture_assert_in_quote.jl:3:1
+        test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1
+        test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1
+        test/corpus/silent_catch_capture_cross_testset.jl:4:1
+        test/corpus/silent_catch_capture_log_only.jl:3:1
+        test/corpus/silent_catch_capture_nested_fn.jl:3:1
+        test/corpus/silent_catch_capture_reassign.jl:3:1
+        test/corpus/silent_catch_capture_reassign_begin.jl:3:1
+        test/corpus/silent_catch_capture_reassign_destructure.jl:3:1
+        test/corpus/silent_catch_capture_reassign_if_stmt.jl:4:1
+        test/corpus/silent_catch_capture_reassign_in_test_macro.jl:3:1
+        test/corpus/silent_catch_capture_reassign_local.jl:3:1
+        test/corpus/silent_catch_capture_reassign_typed.jl:3:1
+        test/corpus/silent_catch_capture_wrong_var.jl:4:1
+        test/corpus/silent_catch_dead_rethrow.jl:2:1
+        test/corpus/silent_catch_empty.jl:2:1
+        test/corpus/silent_catch_fake_emit.jl:6:1
+        test/corpus/silent_catch_info_not_warn.jl:2:1
+        test/corpus/silent_catch_log_only.jl:2:1
+        test/corpus/silent_catch_nested.jl:2:1
+        test/corpus/silent_catch_or_true_evasion.jl:2:1
+  test-integrity (17): @test condition is trivially true after constant folding
+  fix: Restore an assertion that exercises the code under test; fix the
+       implementation, not the test.
+        test/corpus/name_resolution_test_macros.jl:1:1 `@test true`
+        test/corpus/name_resolution_test_macros.jl:2:1 `@var"test" true`
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12 `@test …
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12
+        test/corpus/test_integrity_const_fold.jl:2:1
+        test/corpus/test_integrity_trivial_true.jl:1:1
+        test/corpus/test_integrity_trivial_true.jl:2:1
+        test/corpus/test_integrity_vacuous_exact.jl:3:1
+        test/corpus/test_integrity_vacuous_exact.jl:4:1
+        test/corpus/test_integrity_vacuous_exact.jl:5:1
+        test/corpus/test_integrity_vacuous_exact.jl:6:1
+        test/corpus/test_integrity_vacuous_exact.jl:7:1
+        test/corpus/test_integrity_vacuous_exact.jl:8:1
+        test/corpus/test_integrity_vacuous_exact.jl:12:1
+        test/corpus/test_integrity_vacuous_exact.jl:13:1
+        test/corpus/test_integrity_vacuous_exact.jl:17:1
+        test/corpus/test_integrity_vacuous_exact.jl:18:1
+  project/no-internal-codename (12): forbidden literal matched (folded)
+        test/corpus/expect_above_catch_suppress.jl:5:9 `"INTERNAL_CODENAME"`
+        test/corpus/expect_anchor_mismatch_suppress.jl:2:7 `"INTERNAL_CODENAME"`
+        test/corpus/expect_blank_line.jl:3:5 `"INTERNAL_CODENAME"`
+        test/corpus/expect_empty_reason.jl:3:5
+        test/corpus/expect_multiline_call_suppress.jl:3:5
+        test/corpus/expect_runic_off_suppress.jl:3:5
+        test/corpus/expect_whitespace_reason.jl:2:5
+        test/corpus/fingerprint_multiline_span.jl:3:5
+        test/corpus/join_three.jl:1:10
+        test/corpus/reduce_star.jl:1:7
+        test/corpus/split_star.jl:1:7
+        test/corpus/split_string.jl:1:10
+  expect-audit (6): expect not anchored to rule target syntax
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit re…
+        test/corpus/expect_anchor_mismatch.jl:1:1 `# agentrulelint-expect: sile…
+        test/corpus/expect_anchor_mismatch_suppress.jl:1:1 `# agentrulelint-exp…
+        test/corpus/expect_mixed_group_anchor.jl:2:1
+        test/corpus/expect_text_anchor_mismatch.toml:1:1
+        test/corpus/expect_text_mixed_group.toml:2:1
+  project/no-internal-codename (4): forbidden literal matched
+        test/corpus/expect_text_anchor_mismatch.toml:2:6 `INTERNAL_CODENAME`
+        test/corpus/expect_text_blank_line.yml:3:5 `INTERNAL_CODENAME`
+        test/corpus/expect_text_malformed.toml:4:6 `INTERNAL_CODENAME`
+        test/corpus/expect_text_near_miss.toml:3:8
+  unsafe-boundary (4): unsafe boundary escape (@eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_macros.jl:6:13 `@eval $x`
+        test/corpus/name_resolution_macros.jl:8:13 `@var"eval" $x`
+        test/corpus/silent_catch_capture_assert_in_eval.jl:8:5 `@eval @test err…
+        test/corpus/unsafe_evasion_const_eval.jl:8:12
+  unsafe-boundary (4): unsafe_* call (unsafe_load)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_calls.jl:8:13 `unsafe_load(p)`
+        test/corpus/name_resolution_calls.jl:9:13 `var"unsafe_load"(p)`
+        test/corpus/unsafe_default_kwarg.jl:2:20 `unsafe_load(p)`
+        test/corpus/unsafe_intrinsic_call.jl:2:12
+  expect-audit (3): blank line breaking expect attachment (unused)
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/n…
+        test/corpus/expect_multiline_call_outside.jl:1:1 `# agentrulelint-expec…
+        test/corpus/expect_text_blank_line.yml:1:1 `# agentrulelint-expect: pro…
+  expect-audit (3): empty reason
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect-…
+        test/corpus/expect_text_malformed.toml:1:1 `# agentrulelint-expect: pro…
+        test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: ex…
+  silent-catch (3): catch binding uses a leading-underscore name but does not r…
+  fix: Catch only the expected exception type; rethrow() otherwise.
+        test/corpus/expect_above_catch_suppress.jl:1:1 `try`
+        test/corpus/silent_catch_nested.jl:5:1 `try`
+        test/corpus/silent_catch_underscore_nothing.jl:2:1 `return try`
+  unsafe-boundary (3): Meta.parse boundary escape
+  fix: Replace with a safe equivalent.
+        test/corpus/unsafe_meta_parse.jl:2:12 `Meta.parse(s)`
+        test/corpus/unsafe_qualified_names.jl:3:5 `Base.Meta.parse("1+1")`
+        test/corpus/unsafe_qualified_names.jl:4:5 `Core.Meta.parse("x")`
+  unsafe-boundary (3): runtime eval (Core.eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_calls.jl:4:13 `Core.eval(Main, x)`
+        test/corpus/name_resolution_calls.jl:5:13 `Core.var"eval"(Main, x)`
+        test/corpus/name_resolution_calls.jl:6:13 `Core.:eval(Main, x)`
+  unsafe-boundary (3): runtime eval (eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_calls.jl:2:13 `eval(x)`
+        test/corpus/name_resolution_calls.jl:3:13 `var"eval"(x)`
+        test/corpus/unsafe_eval_runtime.jl:2:12 `eval(x)`
+  unsafe-boundary (3): unsafe boundary escape (@inbounds)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_macros.jl:4:16 `@inbounds A[i]`
+        test/corpus/name_resolution_macros.jl:9:16 `@var"inbounds" A[i]`
+        test/corpus/unsafe_inbounds.jl:2:5 `@inbounds return A[i]`
+  expect-audit (2): block comment expect forbidden
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/block_expect.jl:1:1 `#= block agentrulelint-expect: expect-…
+        test/corpus/expect_text_malformed.toml:3:1 `#= agentrulelint-expect: ex…
+  expect-audit (2): expect forbidden above catch
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/expect_above_catch.jl:3:1 `# agentrulelint-expect: silent-c…
+        test/corpus/expect_above_catch_suppress.jl:3:1 `# agentrulelint-expect:…
+  expect-audit (2): expect inside multiline call arguments
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/expect_multiline_call.jl:2:1 `# agentrulelint-expect: proje…
+        test/corpus/expect_multiline_call_suppress.jl:2:1 `# agentrulelint-expe…
+  expect-audit (2): expect inside runic:off region forbidden
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/expect_runic_off.jl:2:1 `# agentrulelint-expect: project/no…
+        test/corpus/expect_runic_off_suppress.jl:2:1 `# agentrulelint-expect: p…
+  unsafe-boundary (2): boundary value alias (Core.eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/unsafe_evasion_const_eval.jl:1:11 `Core.eval`
+        test/corpus/unsafe_value_alias.jl:1:11 `Core.eval`
+  unsafe-boundary (2): call via value alias (E)
+  fix: Replace with a safe equivalent.
+        test/corpus/unsafe_evasion_const_eval.jl:4:12 `E(x)`
+        test/corpus/unsafe_value_alias.jl:4:12 `E(x)`
+  unsafe-boundary (2): ccall boundary escape
+  fix: Replace with a safe equivalent.
+        test/corpus/unsafe_allow_module.jl:3:5 `ccall(:getpid, Cint, ())`
+        test/corpus/unsafe_ccall.jl:2:5 `ccall(:exit, Cvoid, (Cint,), 0)`
+  unsafe-boundary (2): invokelatest boundary escape
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_calls.jl:7:12 `Base.:(invokelatest)(println…
+        test/corpus/unsafe_qualified_names.jl:2:5 `Base.invokelatest(println, "…
+  unsafe-boundary (2): unsafe boundary escape (@assume_effects)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_macros.jl:2:12 `@assume_effects :foldable 1…
+        test/corpus/unsafe_assume_effects_macro.jl:2:5 `@assume_effects :foldab…
+  unsafe-boundary (2): unsafe boundary escape (@generated)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_macros.jl:10:5 `@generated f9(x) = :(x)`
+        test/corpus/name_resolution_macros.jl:11:5 `@var"generated" g10(x) = :(…
+  unsafe-boundary (2): unsafe boundary escape (Base.@assume_effects)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_macros.jl:3:12 `Base.@assume_effects :folda…
+        test/corpus/unsafe_assume_effects_macro.jl:3:5 `Base.@assume_effects :f…
+  analysis-incomplete (1): analysis incomplete: constant-fold budget exceeded i…
+  fix: Split the expression or file so analysis can finish.
+        test/corpus/test_integrity_fold_budget.jl:2:1 `@test true == true == tr…
+  analysis-incomplete (1): analysis incomplete: constant-fold budget exceeded i…
+  fix: Split the expression or file so analysis can finish.
+        test/corpus/test_integrity_fold_budget_const.jl:3:1 `@test BIG`
+  expect-audit (1): forbid rule suppression
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/crlf_expect.jl:1:1 `# agentrulelint-expect: expect-audit re…
+  expect-audit (1): malformed # agentrulelint* directive
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/expect_text_malformed.toml:2:1 `# agentrulelint-foo`
+  expect-audit (1): trailing inline expect
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/trailing_expect.jl:1:1 `x = 1 # agentrulelint-expect: expec…
+  expect-audit (1): unused expect
+  fix: Place the expect on its anchor line with a non-empty reason, or remove
+       it.
+        test/corpus/expect_text_near_miss.toml:1:1 `# agentrulelint-expect: pro…
+  unsafe-boundary (1): boundary value alias (invokelatest)
+  fix: Replace with a safe equivalent.
+        test/corpus/unsafe_value_alias.jl:8:9 `invokelatest`
+  unsafe-boundary (1): boundary value reference (eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/unsafe_value_alias.jl:13:16 `eval`
+  unsafe-boundary (1): indirect eval via getfield
+  fix: Replace with a safe equivalent.
+        test/corpus/unsafe_indirect_eval.jl:2:9 `getfield(Base, :eval)`
+  unsafe-boundary (1): unsafe boundary escape (Base.@eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_macros.jl:7:13 `Base.@eval $x`
+  unsafe-boundary (1): unsafe boundary escape (Base.@inbounds)
+  fix: Replace with a safe equivalent.
+        test/corpus/name_resolution_macros.jl:5:16 `Base.@inbounds A[i]`
+  unsafe-boundary (1): unsafe_* call (Base.unsafe_load)
+  fix: Replace with a safe equivalent.
+        test/corpus/unsafe_qualified_names.jl:5:12 `Base.unsafe_load(C_NULL)`
+
 AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>)
-
-┌ Error: [AgentRuleLint] analysis-incomplete [forbid] (2 violations, ceiling 0)
-│   intent: Fail closed when static analysis cannot finish (constant-fold
-│           budget).
-│   do_not: Pad files with enough folds to exhaust the budget and hide later
-│           findings, or suppress the incomplete diagnostic.
-│
-│   test/corpus/test_integrity_fold_budget.jl:2:1-2:128042
-│     analysis incomplete: constant-fold budget exceeded in
-│     test/corpus/test_integrity_fold_budget.jl (test-integrity)
-│     > ...ue == true == true == true == true == true == true == true == true
-│   test/corpus/test_integrity_fold_budget_const.jl:3:1-3:9
-│     analysis incomplete: constant-fold budget exceeded in
-│     test/corpus/test_integrity_fold_budget_const.jl (test-integrity)
-│     > @test BIG
-└ @ AgentRuleLint (run `agentrulelint explain analysis-incomplete` for details)
-
-┌ Error: [AgentRuleLint] expect-audit [forbid] (24 violations, ceiling 0)
-│   intent: Keep suppression comments auditable and fail-closed.
-│   do_not: Use inline or block comment expects to hide violations.
-│
-│   test/corpus/block_expect.jl:1:1-1:60
-│     block comment expect forbidden
-│     > #= block agentrulelint-expect: expect-audit reason="nope" =#
-│   test/corpus/crlf_expect.jl:1:1-1:50
-│     expect not anchored to rule target syntax
-│     > # agentrulelint-expect: expect-audit reason="crlf"
-│   test/corpus/crlf_expect.jl:1:1-1:50
-│     forbid rule suppression
-│     > # agentrulelint-expect: expect-audit reason="crlf"
-│   test/corpus/expect_above_catch.jl:3:1-3:69
-│     expect forbidden above catch
-│     >     # agentrulelint-expect: silent-catch reason="forbidden placement"
-│   test/corpus/expect_above_catch_suppress.jl:3:1-3:83
-│     expect forbidden above catch
-│     > ...nt-expect: project/no-internal-codename reason="must not suppress"
-│   test/corpus/expect_anchor_mismatch.jl:1:1-1:73
-│     expect not anchored to rule target syntax
-│     > ...rulelint-expect: silent-catch reason="must anchor to try or catch"
-│   test/corpus/expect_anchor_mismatch_suppress.jl:1:1-1:71
-│     expect not anchored to rule target syntax
-│     > # agentrulelint-expect: no-internal-codename reason="must not suppress"
-│   test/corpus/expect_blank_line.jl:1:1-1:79
-│     blank line breaking expect attachment (unused)
-│     > ...nt-expect: project/no-internal-codename reason="should not attach"
-│   test/corpus/expect_empty_reason.jl:1:1-1:46
-│     empty reason
-│     > # agentrulelint-expect: expect-audit reason=""
-│   test/corpus/expect_mixed_group_anchor.jl:2:1-2:73
-│     expect not anchored to rule target syntax
-│     > ...rulelint-expect: silent-catch reason="not eligible on same anchor"
-│   test/corpus/expect_multiline_call.jl:2:1-2:82
-│     expect inside multiline call arguments
-│     > ...int-expect: project/no-internal-codename reason="inside call args"
-│   test/corpus/expect_multiline_call_outside.jl:1:1-1:74
-│     blank line breaking expect attachment (unused)
-│     > ...ulelint-expect: project/no-internal-codename reason="outside call"
-│   test/corpus/expect_multiline_call_suppress.jl:2:1-2:83
-│     expect inside multiline call arguments
-│     > ...nt-expect: project/no-internal-codename reason="must not suppress"
-│   test/corpus/expect_runic_off.jl:2:1-2:81
-│     expect inside runic:off region forbidden
-│     > ...-expect: project/no-internal-codename reason="hidden in runic off"
-│   test/corpus/expect_runic_off_suppress.jl:2:1-2:79
-│     expect inside runic:off region forbidden
-│     > ...nt-expect: project/no-internal-codename reason="must not suppress"
-│   test/corpus/expect_text_anchor_mismatch.toml:1:1-1:71
-│     expect not anchored to rule target syntax
-│     > # agentrulelint-expect: no-internal-codename reason="must not suppress"
-│   test/corpus/expect_text_blank_line.yml:1:1-1:79
-│     blank line breaking expect attachment (unused)
-│     > ...nt-expect: project/no-internal-codename reason="should not attach"
-│   test/corpus/expect_text_malformed.toml:1:1-1:62
-│     empty reason
-│     > # agentrulelint-expect: project/no-internal-codename reason=""
-│   test/corpus/expect_text_malformed.toml:2:1-2:19
-│     malformed # agentrulelint* directive
-│     > # agentrulelint-foo
-│   test/corpus/expect_text_malformed.toml:3:1-3:54
-│     block comment expect forbidden
-│     > #= agentrulelint-expect: expect-audit reason="nope" =#
-│ ... (+4 omitted)
-└ @ AgentRuleLint (run `agentrulelint explain expect-audit` for details)
-
-┌ Error: [Project] project/no-internal-codename [deny] (16 violations, ceiling …
-│   intent: Keep internal codenames out of public package files.
-│   do_not: Split or dynamically concatenate forbidden strings to bypass the
-│           check.
-│
-│   test/corpus/expect_above_catch_suppress.jl:5:9-5:27
-│     forbidden literal matched (folded)
-│     >     s = "INTERNAL_CODENAME"
-│               ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_anchor_mismatch_suppress.jl:2:7-2:25
-│     forbidden literal matched (folded)
-│     > foo = "INTERNAL_CODENAME"
-│             ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_blank_line.jl:3:5-3:23
-│     forbidden literal matched (folded)
-│     > x = "INTERNAL_CODENAME"
-│           ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_empty_reason.jl:3:5-3:23
-│     forbidden literal matched (folded)
-│     > x = "INTERNAL_CODENAME"
-│           ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_multiline_call_suppress.jl:3:5-3:23
-│     forbidden literal matched (folded)
-│     >     "INTERNAL_CODENAME",
-│           ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_runic_off_suppress.jl:3:5-3:23
-│     forbidden literal matched (folded)
-│     > x = "INTERNAL_CODENAME"
-│           ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_text_anchor_mismatch.toml:2:6-2:22
-│     forbidden literal matched
-│     > foo="INTERNAL_CODENAME"
-│            ^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_text_blank_line.yml:3:5-3:21
-│     forbidden literal matched
-│     > x: "INTERNAL_CODENAME"
-│           ^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_text_malformed.toml:4:6-4:22
-│     forbidden literal matched
-│     > x = "INTERNAL_CODENAME"
-│            ^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_text_near_miss.toml:3:8-3:24
-│     forbidden literal matched
-│     > hit = "INTERNAL_CODENAME"
-│              ^^^^^^^^^^^^^^^^^
-│   test/corpus/expect_whitespace_reason.jl:2:5-2:23
-│     forbidden literal matched (folded)
-│     > x = "INTERNAL_CODENAME"
-│           ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/fingerprint_multiline_span.jl:3:5-5:3
-│     forbidden literal matched (folded)
-│     > x = """
-│       ____^^^
-│     |
-│     > """
-│   test/corpus/join_three.jl:1:10-1:34
-│     forbidden literal matched (folded)
-│     > x = join(["INT", "ERNAL_CODENAME"], "")
-│                ^^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/reduce_star.jl:1:7-1:42
-│     forbidden literal matched (folded)
-│     > msg = reduce(*, ["INT", "ERNAL_CODENAME"])
-│             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/split_star.jl:1:7-1:30
-│     forbidden literal matched (folded)
-│     > msg = "INT" * "ERNAL_CODENAME"
-│             ^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/split_string.jl:1:10-1:33
-│     forbidden literal matched (folded)
-│     > secret = "INT" * "ERNAL_CODENAME"
-│                ^^^^^^^^^^^^^^^^^^^^^^^^
-└ @ Project .AgentRuleLint.jl.toml ([[project_rules]])
-
-┌ Error: [AgentRuleLint] silent-catch [deny] (40 violations, ceiling 0)
-│   intent: Surface try/catch blocks that hide failures instead of rethrowing or
-│           throwing on unhandled paths.
-│   do_not: Use empty catch bodies, log-only handlers, or partial branches
-│           without rethrow to silence errors.
-│
-│   test/corpus/expect_above_catch.jl:1:1-1:3
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     > try
-│   test/corpus/expect_above_catch_suppress.jl:1:1-1:3
-│     catch binding uses a leading-underscore name but does not rethrow or throw
-│     > try
-│   test/corpus/silent_catch_and_only_interrupt.jl:2:1-2:14
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     return try
-│   test/corpus/silent_catch_assign_default.jl:2:1-2:14
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     return try
-│   test/corpus/silent_catch_branch_evasion.jl:2:1-2:14
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     return try
-│   test/corpus/silent_catch_capture_and_call.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_after_return.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_field_name.jl:4:1-4:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_in_eval.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_in_if.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_in_quote.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│   test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1-3:7
-│     catch block swallows exceptions without rethrow or throw on unhandled
-│     paths
-│     >     try
-│ ... (+20 omitted)
-└ @ AgentRuleLint (run `agentrulelint explain silent-catch` for details)
-
-┌ Error: [AgentRuleLint] test-integrity [forbid] (17 violations, ceiling 0)
-│   intent: Block hollow or weakened tests that always pass or shrink CI
-│           coverage.
-│   do_not: Trivially true @test expressions, broad @test_throws
-│           Exception/ErrorException, extra @test_skip/@test_broken in a diff,
-│           removed test includes or testsets, early exit() in the suite driver,
-│           or looser isapprox/≈ tolerances vs base.
-│
-│   test/corpus/name_resolution_test_macros.jl:1:1-1:10
-│     @test condition is trivially true after constant folding
-│     > @test true
-│   test/corpus/name_resolution_test_macros.jl:2:1-2:15
-│     @test condition is trivially true after constant folding
-│     > @var"test" true
-│   test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12-8:28
-│     @test condition is trivially true after constant folding
-│     >     return @test err isa Any
-│                  ^^^^^^^^^^^^^^^^^
-│   test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12-8:28
-│     @test condition is trivially true after constant folding
-│     >     return @test err === err
-│                  ^^^^^^^^^^^^^^^^^
-│   test/corpus/test_integrity_const_fold.jl:2:1-2:15
-│     @test condition is trivially true after constant folding
-│     > @test ALWAYS_OK
-│   test/corpus/test_integrity_trivial_true.jl:1:1-1:10
-│     @test condition is trivially true after constant folding
-│     > @test true
-│   test/corpus/test_integrity_trivial_true.jl:2:1-2:12
-│     @test condition is trivially true after constant folding
-│     > @test 1 == 1
-│   test/corpus/test_integrity_vacuous_exact.jl:3:1-3:12
-│     @test condition is trivially true after constant folding
-│     > @test !false
-│   test/corpus/test_integrity_vacuous_exact.jl:4:1-4:12
-│     @test condition is trivially true after constant folding
-│     > @test !!true
-│   test/corpus/test_integrity_vacuous_exact.jl:5:1-5:11
-│     @test condition is trivially true after constant folding
-│     > @test 1 < 2
-│   test/corpus/test_integrity_vacuous_exact.jl:6:1-6:12
-│     @test condition is trivially true after constant folding
-│     > @test 2 >= 1
-│   test/corpus/test_integrity_vacuous_exact.jl:7:1-7:12
-│     @test condition is trivially true after constant folding
-│     > @test 1 != 2
-│   test/corpus/test_integrity_vacuous_exact.jl:8:1-8:15
-│     @test condition is trivially true after constant folding
-│     > @test "a" < "b"
-│   test/corpus/test_integrity_vacuous_exact.jl:12:1-12:15
-│     @test condition is trivially true after constant folding
-│     > @test x isa Any
-│   test/corpus/test_integrity_vacuous_exact.jl:13:1-13:14
-│     @test condition is trivially true after constant folding
-│     > @test T <: Any
-│   test/corpus/test_integrity_vacuous_exact.jl:17:1-17:13
-│     @test condition is trivially true after constant folding
-│     > @test x === x
-│   test/corpus/test_integrity_vacuous_exact.jl:18:1-18:16
-│     @test condition is trivially true after constant folding
-│     > @test !(x !== x)
-└ @ AgentRuleLint (run `agentrulelint explain test-integrity` for details)
-
-┌ Warning: [AgentRuleLint] unsafe-boundary [warn] (40 violations, ceiling 0)
-│   intent: Keep runtime evaluation and FFI inside reviewed boundaries in this
-│           package.
-│   do_not: Add allow_globs or allow_modules rather than hiding eval, ccall, or
-│           unsafe_* calls.
-│
-│   test/corpus/name_resolution_calls.jl:2:13-2:19
-│     runtime eval (eval)
-│     >     f1(x) = eval(x)
-│                   ^^^^^^^
-│   test/corpus/name_resolution_calls.jl:3:13-3:24
-│     runtime eval (eval)
-│     >     f2(x) = var"eval"(x)
-│                   ^^^^^^^^^^^^
-│   test/corpus/name_resolution_calls.jl:4:13-4:30
-│     runtime eval (Core.eval)
-│     >     f3(x) = Core.eval(Main, x)
-│                   ^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_calls.jl:5:13-5:35
-│     runtime eval (Core.eval)
-│     >     f4(x) = Core.var"eval"(Main, x)
-│                   ^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_calls.jl:6:13-6:31
-│     runtime eval (Core.eval)
-│     >     f5(x) = Core.:eval(Main, x)
-│                   ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_calls.jl:7:12-7:43
-│     invokelatest boundary escape
-│     >     f6() = Base.:(invokelatest)(println, 1)
-│                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_calls.jl:8:13-8:26
-│     unsafe_* call (unsafe_load)
-│     >     f7(p) = unsafe_load(p)
-│                   ^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_calls.jl:9:13-9:31
-│     unsafe_* call (unsafe_load)
-│     >     f8(p) = var"unsafe_load"(p)
-│                   ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:2:12-2:42
-│     unsafe boundary escape (@assume_effects)
-│     >     f1() = @assume_effects :foldable 1 + 1
-│                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:3:12-3:47
-│     unsafe boundary escape (Base.@assume_effects)
-│     >     f2() = Base.@assume_effects :foldable 1 + 1
-│                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:4:16-4:29
-│     unsafe boundary escape (@inbounds)
-│     >     f3(A, i) = @inbounds A[i]
-│                      ^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:5:16-5:34
-│     unsafe boundary escape (Base.@inbounds)
-│     >     f4(A, i) = Base.@inbounds A[i]
-│                      ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:6:13-6:20
-│     unsafe boundary escape (@eval)
-│     >     f5(x) = @eval $x
-│                   ^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:7:13-7:25
-│     unsafe boundary escape (Base.@eval)
-│     >     f6(x) = Base.@eval $x
-│                   ^^^^^^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:8:13-8:25
-│     unsafe boundary escape (@eval)
-│     >     f7(x) = @var"eval" $x
-│                   ^^^^^^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:9:16-9:34
-│     unsafe boundary escape (@inbounds)
-│     >     f8(A, i) = @var"inbounds" A[i]
-│                      ^^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:10:5-10:27
-│     unsafe boundary escape (@generated)
-│     >     @generated f9(x) = :(x)
-│           ^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/name_resolution_macros.jl:11:5-11:33
-│     unsafe boundary escape (@generated)
-│     >     @var"generated" g10(x) = :(x)
-│           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/silent_catch_capture_assert_in_eval.jl:8:5-8:38
-│     unsafe boundary escape (@eval)
-│     >     @eval @test err isa ErrorException
-│           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-│   test/corpus/unsafe_allow_module.jl:3:5-3:28
-│     ccall boundary escape
-│     >     ccall(:getpid, Cint, ())
-│           ^^^^^^^^^^^^^^^^^^^^^^^^
-│ ... (+20 omitted)
-└ @ AgentRuleLint (run `agentrulelint explain unsafe-boundary` for details)
-
-Summary: 139 violations across 6 rules (5 [AgentRuleLint], 1 [Project]) — FAILED (exit 1)
+Explain one finding: agentrulelint explain silent-catch
+FAILED (exit 1): fix 139 (analysis-incomplete 2, expect-audit 24, project/no-internal-codename 16, silent-catch 40, test-integrity 17, unsafe-boundary 40).

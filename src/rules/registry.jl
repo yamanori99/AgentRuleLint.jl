@@ -8,7 +8,8 @@ function fill_builtin_docs!(spec::RuleSpec)
     def === nothing && return spec
     intent = isempty(spec.intent) ? def.intent : spec.intent
     do_not = isempty(spec.do_not) ? def.do_not : spec.do_not
-    return RuleSpec(spec.id, spec.origin, spec.level, intent, do_not, spec.extra)
+    fix = isempty(spec.fix) ? def.fix : spec.fix
+    return RuleSpec(spec.id, spec.origin, spec.level, intent, do_not, fix, spec.extra)
 end
 
 """Attach built-in explain text that lives with the rule definition (config may override intent/do_not only)."""
@@ -35,7 +36,7 @@ function attach_rule_explain_docs(spec::RuleSpec)
     for (k, v) in extras
         haskey(extra, k) || (extra[k] = v)
     end
-    return RuleSpec(spec.id, spec.origin, spec.level, spec.intent, spec.do_not, extra)
+    return RuleSpec(spec.id, spec.origin, spec.level, spec.intent, spec.do_not, spec.fix, extra)
 end
 
 function _register_builtin!(rules::Dict{String, RuleSpec}, r::RuleSpec)

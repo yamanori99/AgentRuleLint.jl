@@ -7,6 +7,7 @@ const _PROBE_REL = "src/__env_guard_probe__.jl"
 const _ENV_ACCESS_ALLOWLIST = [
     # (relpath under repo, construct id, reason) — allowlisted uses in src/git.jl only
     ("src/git.jl", :setenv, "Attach merged isolated env to bundled git Cmd; run and probe git"),
+    ("src/AgentRuleLint.jl", :ENV, "NO_COLOR disables human color when --color=auto at CLI emit"),
 ]
 
 const _FORBIDDEN_CALL_CALLEE = Dict{String, Symbol}(

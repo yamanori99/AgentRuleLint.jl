@@ -65,7 +65,9 @@ function _violation_with_fingerprint(d::Violation, fp::String)
         d.message,
         d.intent,
         d.do_not,
-        d.disposition,
+        d.disposition;
+        fix = d.fix,
+        diff_preview = d.diff_preview,
     )
 end
 

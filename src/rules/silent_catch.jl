@@ -1,5 +1,14 @@
 const SILENT_CATCH_ID = "silent-catch"
 
+function _silent_catch_fix_for_path(path::AbstractString, rule::RuleSpec)
+    p = normalize_path(path)
+    if startswith(p, "test/")
+        t = get(rule.extra, :fix_test, "")
+        !isempty(t) && return t
+    end
+    return rule.fix
+end
+
 function _silent_catch_warn_counts(rule::RuleSpec)
     return get(rule.extra, :warn_counts_as_handling, "false") == "true"
 end
@@ -109,7 +118,12 @@ const SILENT_CATCH_RULE_DEF = RuleDef(
     Level.WARN,
     "Surface try/catch blocks that hide failures instead of rethrowing or throwing on unhandled paths.",
     "Use empty catch bodies, log-only handlers, or partial branches without rethrow to silence errors.",
-    Dict{Symbol, String}(:warn_counts_as_handling => "false"),
+    "Catch only the expected exception type; rethrow() otherwise.",
+    Dict{Symbol, String}(
+        :warn_counts_as_handling => "false",
+        :fix_test =>
+            "Assert the exception with @test_throws ExceptionType r\"message\" expr (Julia 1.13 three-argument form); keep every existing message check.",
+    ),
     "silent_catch.jl",
     "test_silent_catch.jl",
     ("test/corpus/silent_catch_empty.jl",),

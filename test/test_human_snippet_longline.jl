@@ -1,5 +1,4 @@
-# Hermetic long-line protected-paths gutter (#196-style); goldens pinned under test/goldens/human_snippet_longline/.
-# Before gutters pinned from origin/main at 66cb2eb; after gutters from this branch formatter.
+# Hermetic long-line protected-paths diff preview (#110 human layout).
 
 const LONGLINE_GOLDEN_DIR = joinpath(ROOT, "test", "goldens", "human_snippet_longline")
 const textwidth = Base.Unicode.textwidth
@@ -32,40 +31,43 @@ function setup_longline_repo!(dir::AbstractString)
     return nothing
 end
 
-function protected_paths_gutter_lines(human::AbstractString)
-    lines = split(human, '\n'; keepempty = true)
+function protected_paths_section(text::AbstractString)
+    lines = split(text, '\n'; keepempty = true)
     out = String[]
     grab = false
-    cp = AgentRuleLint.HUMAN_CODE_PREFIX
-    up = AgentRuleLint.HUMAN_UNDERLINE_PREFIX
     for line in lines
-        if occursin("protected-paths", line) && startswith(strip(line), "┌")
+        if startswith(AgentRuleLint.strip_ansi(line), "Needs owner approval:")
             grab = true
             continue
         end
         grab || continue
-        startswith(strip(line), "└") && break
-        s = AgentRuleLint.strip_ansi(line)
-        if startswith(s, cp)
-            push!(out, s)
-        elseif startswith(s, up) && (occursin('^', s) || occursin('_', s))
-            push!(out, s)
+        if startswith(AgentRuleLint.strip_ansi(line), "Must fix:") ||
+                startswith(AgentRuleLint.strip_ansi(line), "Explain one finding:")
+            break
         end
+        occursin("protected-paths", line) && push!(out, AgentRuleLint.strip_ansi(line))
+        occursin("schemas/config.schema.json", line) && push!(out, AgentRuleLint.strip_ansi(line))
+        startswith(strip(AgentRuleLint.strip_ansi(line)), "@@") && push!(out, AgentRuleLint.strip_ansi(line))
+        startswith(strip(AgentRuleLint.strip_ansi(line)), "+") && push!(out, AgentRuleLint.strip_ansi(line))
+        startswith(strip(AgentRuleLint.strip_ansi(line)), "-") && push!(out, AgentRuleLint.strip_ansi(line))
     end
     return join(out, '\n')
 end
 
 function assert_human_width_cap(text::AbstractString, cap::Int)
     for line in split(text, '\n'; keepempty = false)
-        startswith(line, "Summary:") && continue
-        startswith(AgentRuleLint.strip_ansi(line), "AgentRuleLint v") && continue
-        @test textwidth(AgentRuleLint.strip_ansi(line)) <= cap
+        s = AgentRuleLint.strip_ansi(line)
+        startswith(s, "FAILED (exit") && continue
+        startswith(s, "PASSED (exit") && continue
+        startswith(s, "AgentRuleLint v") && continue
+        startswith(s, "Explain one finding:") && continue
+        @test textwidth(s) <= cap
     end
     return nothing
 end
 
 @testset "human snippet longline protected-paths" begin
-    @testset "hermetic repo gutter goldens" begin
+    @testset "hermetic repo diff preview goldens" begin
         AgentRuleLint.git_run_scope() do
             dir = abspath(mktempdir())
             try
@@ -73,38 +75,24 @@ end
                 res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
                 hits = filter(d -> d.rule_id == "protected-paths" && d.path == "schemas/config.schema.json", res.violations)
                 @test length(hits) == 1
+                @test !isempty(only(hits).diff_preview)
                 io = IOContext(IOBuffer(), :color => false)
                 for w in (80, 140)
                     human = AgentRuleLint.format_human(res; root = dir, io = io, output_width = w)
                     assert_human_width_cap(human, w)
-                    gutter = protected_paths_gutter_lines(human)
+                    @test !human_output_uses_box_drawing(human)
+                    section = protected_paths_section(human)
                     want_after = read(joinpath(LONGLINE_GOLDEN_DIR, "after_w$(w)_gutter.txt"), String)
-                    @test gutter == chomp(want_after)
+                    @test section == chomp(want_after)
                     out_pin = AgentRuleLint.format_human(res; root = dir, io = io, output_width = w)
                     out_cols = withenv("COLUMNS" => string(w)) do
                         AgentRuleLint.format_human(res; root = dir, io = io, output_width = w)
                     end
                     @test out_cols == out_pin
-                    prefix = AgentRuleLint.HUMAN_CODE_PREFIX
-                    code_line = only(filter(l -> startswith(l, prefix), split(gutter, '\n'; keepempty = true)))
-                    body = strip(code_line[(length(prefix) + 1):end])
-                    budget = AgentRuleLint.human_codeblock_body_budget(w)
-                    @test textwidth(body) <= budget
-                    @test !occursin("(+", body)
-                    @test !occursin("chars omitted)", body)
-                    @test !occursin('~', gutter)
                 end
             finally
                 rm(dir; recursive = true, force = true)
             end
         end
-    end
-
-    @testset "codeblock budget is output width minus gutter prefix" begin
-        w = 80
-        b = AgentRuleLint.human_codeblock_body_budget(w)
-        @test b == w - AgentRuleLint.visible_textwidth(AgentRuleLint.HUMAN_CODE_PREFIX)
-        @test textwidth(AgentRuleLint.HUMAN_CODE_PREFIX) == 8
-        @test b == 72
     end
 end

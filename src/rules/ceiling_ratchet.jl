@@ -7,6 +7,7 @@ const CEILING_RATCHET_RULE_DEF = RuleDef(
     Level.FORBID,
     "Keep violation and expect ceilings monotonic (down only).",
     "Raise ceilings or leave stale slack after counts decrease.",
+    "",
     Dict{Symbol, String}(),
     "ceiling_ratchet.jl",
     "test_ceiling_ratchet.jl",
