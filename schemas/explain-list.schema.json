@@ -2,10 +2,10 @@
   "$id": "https://github.com/yamanori99/AgentRuleLint.jl/schemas/explain-list.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "JSON object from `agentrulelint explain --list --format=json` for AgentRuleLint 0.1.0-DEV. Values are RuleDef defaults, not the current config.",
+  "description": "JSON object from `agentrulelint explain --list --format=json` for AgentRuleLint 0.1.0-DEV. No-config defaults from RuleDef; the current config is not applied.",
   "properties": {
     "note": {
-      "const": "Built-in rule defaults from RuleDef (the current config is not applied).",
+      "const": "Defaults when no config file is present (from RuleDef; the current config is not applied).",
       "type": "string"
     },
     "rules": {
@@ -29,18 +29,24 @@
             ],
             "type": "string"
           },
+          "enabled_by_default": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
           "preset": {
-            "description": "Preset that activates this rule, or \"-\" when none.",
+            "description": "Preset that activates this rule, or null when none.",
             "enum": [
-              "-",
               "moved-definition",
               "shell-safety",
-              "unsafe-boundary/strict"
+              "unsafe-boundary/strict",
+              null
             ],
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "title": {
             "type": "string"
@@ -49,8 +55,8 @@
         "required": [
           "classification",
           "default_level",
+          "enabled_by_default",
           "id",
-          "preset",
           "title"
         ],
         "type": "object"

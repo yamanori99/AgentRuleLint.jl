@@ -44,6 +44,28 @@ end
         @test human_ids == json_ids
     end
 
+    @testset "enabled_by_default matches DEFAULT_ACTIVE_BUILTIN_RULE_IDS" begin
+        active = Set(String.(AgentRuleLint.DEFAULT_ACTIVE_BUILTIN_RULE_IDS))
+        for line in split(strip(AgentRuleLint.format_explain_list_human()), '\n'; keepempty = false)[2:end]
+            parts = split(line, '\t')
+            @test length(parts) == 6
+            id, en = parts[1], parts[3]
+            @test en in ("on", "off")
+            @test (id in active) == (en == "on")
+        end
+        obj = JSON.parse(AgentRuleLint.format_explain_list_json(); dicttype = Dict{String, Any})
+        for row in obj["rules"]
+            id = String(row["id"])
+            eb = Bool(row["enabled_by_default"])
+            @test (id in active) == eb
+            if row["preset"] === nothing
+                @test AgentRuleLint.rule_def_preset_name(AgentRuleLint.RULE_DEFS_BY_ID[id]) == "-"
+            else
+                @test row["preset"] isa String
+            end
+        end
+    end
+
     @testset "cli" begin
         cd(ROOT) do
             @test AgentRuleLint.cli_main(["explain", "--list"]) == 0

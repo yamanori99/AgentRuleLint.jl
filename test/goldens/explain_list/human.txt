@@ -1,14 +1,14 @@
-Built-in rule defaults from RuleDef (the current config is not applied).
-analysis-incomplete	forbid	-	exact	static analysis could not finish
-ceiling-ratchet	forbid	-	exact	ceiling count increased above baseline
-expect-audit	forbid	-	exact	invalid or misplaced expect comment
-manifest-sync	deny	-	exact	manifest out of sync with Project.toml
-moved-definition	warn	moved-definition	heuristic	definition moved elsewhere in the diff
-protected-paths	forbid	-	exact	protected file changed
-scope-paths	forbid	-	exact	change outside allowed paths
-shell-safety/process-pattern	deny	shell-safety	heuristic	hazardous shell or process pattern
-silent-catch	warn	-	heuristic	catch block swallows exceptions
-test-integrity	deny	-	per-row	vacuous or weakened test assertion
-test-integrity-skip-reason	allow	-	per-row	skip or broken test without a machine-checkable reason
-unsafe-boundary	warn	-	heuristic	runtime eval, unsafe_* call, or boundary-escape macro
-unsafe-boundary/strict	warn	unsafe-boundary/strict	exact	@inbounds, @generated, or @assume_effects
+Defaults when no config file is present (from RuleDef; the current config is not applied).
+analysis-incomplete	forbid	on	-	exact	static analysis could not finish
+ceiling-ratchet	forbid	on	-	exact	ceiling count increased above baseline
+expect-audit	forbid	on	-	exact	invalid or misplaced expect comment
+manifest-sync	deny	on	-	exact	manifest out of sync with Project.toml
+moved-definition	warn	off	moved-definition	heuristic	definition moved elsewhere in the diff
+protected-paths	forbid	on	-	exact	protected file changed
+scope-paths	forbid	off	-	exact	change outside allowed paths
+shell-safety/process-pattern	deny	off	shell-safety	heuristic	hazardous shell or process pattern
+silent-catch	warn	on	-	heuristic	catch block swallows exceptions
+test-integrity	deny	on	-	per-row	vacuous or weakened test assertion
+test-integrity-skip-reason	allow	off	-	per-row	skip or broken test without a machine-checkable reason
+unsafe-boundary	warn	off	-	heuristic	runtime eval, unsafe_* call, or boundary-escape macro
+unsafe-boundary/strict	warn	off	unsafe-boundary/strict	exact	@inbounds, @generated, or @assume_effects

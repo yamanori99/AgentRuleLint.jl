@@ -260,12 +260,12 @@ function _rules_section_schema()
 end
 
 function schema_overrides(::Type{ExplainListRuleRecord})
-    preset_enum = sort(vcat(["-"], collect(String, keys(PRESET_RULE_TABLE_IDS))))
+    preset_enum = sort(collect(String, keys(PRESET_RULE_TABLE_IDS)))
     return Dict(
         :preset => Dict{String, Any}(
-            "type" => "string",
-            "description" => "Preset that activates this rule, or \"-\" when none.",
-            "enum" => preset_enum,
+            "type" => ["string", "null"],
+            "description" => "Preset that activates this rule, or null when none.",
+            "enum" => vcat(preset_enum, [nothing]),
         ),
     )
 end
@@ -278,7 +278,7 @@ function explain_list_schema()
         "\$id" => EXPLAIN_LIST_SCHEMA_ID,
         "title" => "AgentRuleLint explain --list JSON",
         "description" =>
-            "JSON object from \`agentrulelint explain --list --format=json\` for AgentRuleLint $ver. Values are RuleDef defaults, not the current config.",
+            "JSON object from \`agentrulelint explain --list --format=json\` for AgentRuleLint $ver. No-config defaults from RuleDef; the current config is not applied.",
         "type" => "object",
         "required" => ["note", "rules"],
         "properties" => Dict{String, Any}(

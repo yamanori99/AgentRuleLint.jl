@@ -2,8 +2,9 @@
 struct ExplainListRuleRecord
     classification::RuleClassification.T
     default_level::Level.T
+    enabled_by_default::Bool
     id::String
-    preset::String
+    preset::Union{Nothing, String}
     title::String
 end
 
@@ -11,14 +12,29 @@ function ExplainListRuleRecord(def::RuleDef)
     return ExplainListRuleRecord(
         def.classification,
         def.default_level,
+        rule_enabled_by_default(def),
         def.id,
-        rule_def_preset_name(def),
+        explain_list_json_preset(def),
         def.title,
     )
 end
 
 const EXPLAIN_LIST_DEFAULTS_NOTE =
-    "Built-in rule defaults from RuleDef (the current config is not applied)."
+    "Defaults when no config file is present (from RuleDef; the current config is not applied)."
+
+"""True when the rule is enabled under `default_policy` (no config file)."""
+function rule_enabled_by_default(def::RuleDef)::Bool
+    return def.id in DEFAULT_ACTIVE_BUILTIN_RULE_IDS
+end
+
+function rule_enabled_by_default_wire(def::RuleDef)::String
+    return rule_enabled_by_default(def) ? "on" : "off"
+end
+
+function explain_list_json_preset(def::RuleDef)
+    p = rule_def_preset_name(def)
+    return p == "-" ? nothing : p
+end
 
 function format_explain_list_human()
     buf = IOBuffer()
@@ -29,6 +45,8 @@ function format_explain_list_human()
             def.id,
             '\t',
             wire_name(def.default_level),
+            '\t',
+            rule_enabled_by_default_wire(def),
             '\t',
             rule_def_preset_name(def),
             '\t',
@@ -46,8 +64,9 @@ function _explain_list_rule_object(def::RuleDef)
     return Dict{String, Any}(
         "classification" => wire_name(def.classification),
         "default_level" => wire_name(def.default_level),
+        "enabled_by_default" => rule_enabled_by_default(def),
         "id" => def.id,
-        "preset" => rule_def_preset_name(def),
+        "preset" => explain_list_json_preset(def),
         "title" => def.title,
     )
 end
