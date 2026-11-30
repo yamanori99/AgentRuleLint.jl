@@ -46,7 +46,8 @@ agentrulelint explain <rule-id>
 
 `check --diff` checks only the changes since the given ref, and reads the rules
 from that ref, so a change cannot relax the rules that judge it. Coding agents
-should run `check --format agent`; [docs/for-agents.md](docs/for-agents.md)
+should run `check` (human output) or `check --format json` for automation;
+[docs/for-agents.md](docs/for-agents.md) has the full workflow.
 says how to act on the result.
 
 The exit status is 0 when nothing at or above the threshold was found, 1 when

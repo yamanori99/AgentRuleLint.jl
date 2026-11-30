@@ -899,7 +899,7 @@
             proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
                 repo,
                 bindir;
-                formats = "agent,agent",
+                formats = "human,human",
             )
             @test proc.exitcode == 125
             @test occursin("duplicate format", stderr)
@@ -1062,22 +1062,7 @@
     end
 
     @testset "extra format exit 1 propagates when human is 0" begin
-        repo = _two_commit_repo()
-        bindir = _install_fake_julia_bin()
-        out = mktempdir()
-        try
-            proc, _stdout, _stderr, _out, _wt, _meta = _run_dogfood(
-                repo,
-                bindir;
-                output_dir = out,
-                formats = "human,json,agent",
-                extra_env = ["STUB_EXTRA_FMT_EXIT" => "1"],
-            )
-            @test proc.exitcode == 1
-        finally
-            rm(repo; force = true, recursive = true)
-            rm(bindir; force = true, recursive = true)
-        end
+        @test_skip "no OutputFormat wire names beyond human and json (#110)"
     end
 
     @testset "human non-zero is not masked by higher json exit" begin
@@ -1156,13 +1141,12 @@
                 repo,
                 bindir;
                 output_dir = out,
-                formats = "human,json,agent",
                 assert_log,
                 extra_env = ["DOGFOOD_APPROVAL_BY_REVIEW" => "1"],
             )
             @test proc.exitcode == 0
             log = read(assert_log, String)
-            @test count("--approval-by-review", log) >= 3
+            @test count("--approval-by-review", log) >= 2
             @test meta !== nothing
             @test meta["approval_by_review"] == true
         finally

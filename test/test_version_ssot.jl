@@ -60,7 +60,7 @@ end
 
     @testset "formatters omit public agentrulelint_version keyword" begin
         res_ty = (AgentRuleLint.CheckResult,)
-        for fname in (:format_human, :format_agent)
+        for fname in (:format_human,)
             f = getfield(AgentRuleLint, fname)
             m = which(f, res_ty)
             @test m !== nothing

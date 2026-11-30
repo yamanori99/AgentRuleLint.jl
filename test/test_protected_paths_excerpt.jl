@@ -182,7 +182,7 @@ const RULE = "protected-paths"
         end
     end
 
-    @testset "human agent json lines one case" begin
+    @testset "human json lines one case" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
@@ -199,9 +199,6 @@ const RULE = "protected-paths"
                 human = AgentRuleLint.format_human(res; root = dir, io = plain)
                 @test occursin(".JETLSConfig.toml:2:", human)
                 @test occursin("edit", human)
-                agent = AgentRuleLint.format_agent(res; root = dir)
-                @test occursin("HIT .JETLSConfig.toml:2:", agent)
-                @test occursin("edit", agent)
                 json = AgentRuleLint.format_json(res)
                 rec = nothing
                 for line in split(strip(json), '\n'; keepempty = false)

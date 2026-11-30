@@ -4,6 +4,12 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Drop `agent` output format ([#110](https://github.com/yamanori99/AgentRuleLint.jl/issues/110))
+
+**[CI-breaking]** `--format agent` and `default_format = "agent"` are removed. They exit 2
+with a `ConfigError` naming `human` and `json` (no silent fallback). Coding agents read
+`human`; programs use `json`. The `check_agent.txt` goldens and `format_agent` are gone.
+
 ### `silent-catch`: capture-then-`@test` in `test/` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
 
 Findings no longer fire under `test/` for capture-then-assert patterns: assign `err = nothing`

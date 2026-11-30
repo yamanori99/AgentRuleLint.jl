@@ -5,4 +5,4 @@ contact_links:
     about: Report bypasses of protected-paths, --config-from, or other trust boundaries — not public issues.
   - name: Contributing guide
     url: https://github.com/yamanori99/AgentRuleLint.jl/blob/main/CONTRIBUTING.md
-    about: How to file issues with agentrulelint report, --format=agent, and golden corpus consent.
+    about: How to file issues with agentrulelint report, check output, and golden corpus consent.

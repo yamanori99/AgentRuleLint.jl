@@ -126,6 +126,19 @@
         end
     end
 
+    @testset "config default_format agent removed" begin
+        root = mktempdir()
+        try
+            write(
+                joinpath(root, ".AgentRuleLint.jl.toml"),
+                minimal_config("default_format = \"agent\"\n"),
+            )
+            @test_throws AgentRuleLint.ConfigError AgentRuleLint.check(root)
+        finally
+            rm(root, recursive = true, force = true)
+        end
+    end
+
     @testset "config invalid on_allow_rule" begin
         root = mktempdir()
         try
@@ -153,6 +166,7 @@
         cd(ROOT) do
             @test AgentRuleLint.cli_main(["check", "--format", "xml"]) == 2
             @test AgentRuleLint.cli_main(["check", "--format=yaml"]) == 2
+            @test AgentRuleLint.cli_main(["check", "--format", "agent"]) == 2
         end
     end
 
