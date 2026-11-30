@@ -5,8 +5,8 @@ const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 run_source_mutation(;
     name = "human path escape bypassed",
     rel_path = "src/format/common.jl",
-    needle = "path = escape_human_output_text(d.path)",
-    replacement = "path = d.path",
+    needle = "function format_human_loc(d::Violation)\n    path = escape_human_output_text(d.path)",
+    replacement = "function format_human_loc(d::Violation)\n    path = d.path",
     verify = root -> begin
         script = """
         using AgentRuleLint
@@ -29,7 +29,8 @@ run_source_mutation(;
         res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(),
             AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
         out = AgentRuleLint.format_human(res; root = pwd(), io = IOContext(IOBuffer(), :color => false))
-        any(l -> occursin("p\\nx.jl", l), split(out, '\\n'; keepempty = false)) ? exit(0) : exit($_DETECT)
+        findings = filter(l -> startswith(l, "        "), split(out, '\\n'; keepempty = false))
+        (length(findings) == 1 && occursin("\\\\n", only(findings))) ? exit(0) : exit($_DETECT)
         """
         return mutation_verify_script(root, script; dir = root)
     end,
