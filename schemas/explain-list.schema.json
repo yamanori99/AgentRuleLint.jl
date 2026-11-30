@@ -1,0 +1,69 @@
+{
+  "$id": "https://github.com/yamanori99/AgentRuleLint.jl/schemas/explain-list.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "JSON object from `agentrulelint explain --list --format=json` for AgentRuleLint 0.1.0-DEV. Values are RuleDef defaults, not the current config.",
+  "properties": {
+    "note": {
+      "const": "Built-in rule defaults from RuleDef (the current config is not applied).",
+      "type": "string"
+    },
+    "rules": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "enum": [
+              "exact",
+              "heuristic",
+              "per-row"
+            ],
+            "type": "string"
+          },
+          "default_level": {
+            "enum": [
+              "allow",
+              "deny",
+              "forbid",
+              "warn"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "preset": {
+            "description": "Preset that activates this rule, or \"-\" when none.",
+            "enum": [
+              "-",
+              "moved-definition",
+              "shell-safety",
+              "unsafe-boundary/strict"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "default_level",
+          "id",
+          "preset",
+          "title"
+        ],
+        "type": "object"
+      },
+      "maxItems": 13,
+      "minItems": 13,
+      "type": "array"
+    }
+  },
+  "required": [
+    "note",
+    "rules"
+  ],
+  "title": "AgentRuleLint explain --list JSON",
+  "type": "object"
+}

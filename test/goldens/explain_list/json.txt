@@ -1,0 +1,96 @@
+{
+  "note": "Built-in rule defaults from RuleDef (the current config is not applied).",
+  "rules": [
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "id": "analysis-incomplete",
+      "preset": "-",
+      "title": "static analysis could not finish"
+    },
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "id": "ceiling-ratchet",
+      "preset": "-",
+      "title": "ceiling count increased above baseline"
+    },
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "id": "expect-audit",
+      "preset": "-",
+      "title": "invalid or misplaced expect comment"
+    },
+    {
+      "classification": "exact",
+      "default_level": "deny",
+      "id": "manifest-sync",
+      "preset": "-",
+      "title": "manifest out of sync with Project.toml"
+    },
+    {
+      "classification": "heuristic",
+      "default_level": "warn",
+      "id": "moved-definition",
+      "preset": "moved-definition",
+      "title": "definition moved elsewhere in the diff"
+    },
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "id": "protected-paths",
+      "preset": "-",
+      "title": "protected file changed"
+    },
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "id": "scope-paths",
+      "preset": "-",
+      "title": "change outside allowed paths"
+    },
+    {
+      "classification": "heuristic",
+      "default_level": "deny",
+      "id": "shell-safety/process-pattern",
+      "preset": "shell-safety",
+      "title": "hazardous shell or process pattern"
+    },
+    {
+      "classification": "heuristic",
+      "default_level": "warn",
+      "id": "silent-catch",
+      "preset": "-",
+      "title": "catch block swallows exceptions"
+    },
+    {
+      "classification": "per-row",
+      "default_level": "deny",
+      "id": "test-integrity",
+      "preset": "-",
+      "title": "vacuous or weakened test assertion"
+    },
+    {
+      "classification": "per-row",
+      "default_level": "allow",
+      "id": "test-integrity-skip-reason",
+      "preset": "-",
+      "title": "skip or broken test without a machine-checkable reason"
+    },
+    {
+      "classification": "heuristic",
+      "default_level": "warn",
+      "id": "unsafe-boundary",
+      "preset": "-",
+      "title": "runtime eval, unsafe_* call, or boundary-escape macro"
+    },
+    {
+      "classification": "exact",
+      "default_level": "warn",
+      "id": "unsafe-boundary/strict",
+      "preset": "unsafe-boundary/strict",
+      "title": "@inbounds, @generated, or @assume_effects"
+    }
+  ]
+}

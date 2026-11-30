@@ -4,6 +4,8 @@ const CHECK_JSONL_SCHEMA_ID =
     "https://github.com/yamanori99/AgentRuleLint.jl/schemas/check-jsonl.schema.json"
 const CONFIG_SCHEMA_ID =
     "https://github.com/yamanori99/AgentRuleLint.jl/schemas/config.schema.json"
+const EXPLAIN_LIST_SCHEMA_ID =
+    "https://github.com/yamanori99/AgentRuleLint.jl/schemas/explain-list.schema.json"
 const JSON_SCHEMA_DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
 const CONFIG_SCHEMA_RULE_ID_PATTERN = KEBAB_ID.pattern
@@ -85,7 +87,7 @@ end
 
 function _is_record_struct(@nospecialize(typ::Type))
     return typ === SpanRecord || typ === ConfigSourceRecord || typ === HeaderRecord ||
-        typ === DiagnosticRecord || typ === SummaryRecord
+        typ === DiagnosticRecord || typ === SummaryRecord || typ === ExplainListRuleRecord
 end
 
 function _is_optional_union(@nospecialize(typ::Type))
@@ -257,6 +259,44 @@ function _rules_section_schema()
     )
 end
 
+function schema_overrides(::Type{ExplainListRuleRecord})
+    preset_enum = sort(vcat(["-"], collect(String, keys(PRESET_RULE_TABLE_IDS))))
+    return Dict(
+        :preset => Dict{String, Any}(
+            "type" => "string",
+            "description" => "Preset that activates this rule, or \"-\" when none.",
+            "enum" => preset_enum,
+        ),
+    )
+end
+
+function explain_list_schema()
+    ver = string(AGENTRULELINT_VERSION)
+    rule_schema = _record_object_schema(ExplainListRuleRecord)
+    return Dict{String, Any}(
+        "\$schema" => JSON_SCHEMA_DRAFT,
+        "\$id" => EXPLAIN_LIST_SCHEMA_ID,
+        "title" => "AgentRuleLint explain --list JSON",
+        "description" =>
+            "JSON object from \`agentrulelint explain --list --format=json\` for AgentRuleLint $ver. Values are RuleDef defaults, not the current config.",
+        "type" => "object",
+        "required" => ["note", "rules"],
+        "properties" => Dict{String, Any}(
+            "note" => Dict{String, Any}(
+                "type" => "string",
+                "const" => EXPLAIN_LIST_DEFAULTS_NOTE,
+            ),
+            "rules" => Dict{String, Any}(
+                "type" => "array",
+                "items" => rule_schema,
+                "minItems" => length(RULE_DEFS),
+                "maxItems" => length(RULE_DEFS),
+            ),
+        ),
+        "additionalProperties" => false,
+    )
+end
+
 function config_schema()
     ver = string(AGENTRULELINT_VERSION)
     loader_only = join("- " .* collect(String, CONFIG_SCHEMA_LOADER_ONLY_RULES), "\n")
@@ -285,6 +325,7 @@ function write_schemas()
     mkpath(SCHEMAS_DIR)
     write(joinpath(SCHEMAS_DIR, "check-jsonl.schema.json"), schema_json_text(output_schema()))
     write(joinpath(SCHEMAS_DIR, "config.schema.json"), schema_json_text(config_schema()))
+    write(joinpath(SCHEMAS_DIR, "explain-list.schema.json"), schema_json_text(explain_list_schema()))
     return nothing
 end
 public config_schema, output_schema, write_schemas

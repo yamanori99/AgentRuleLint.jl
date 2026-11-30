@@ -68,6 +68,16 @@ const PRESET_RULE_TABLE_IDS = Dict{String, String}(
     "unsafe-boundary/strict" => "unsafe-boundary/strict",
 )
 
+const RULE_DEF_PRESET_NAME = Dict{String, String}(
+    k => String(p) for (p, k) in PRESET_RULE_TABLE_IDS
+)
+
+"""Preset name that activates a built-in rule, or `"-"` when it is not preset-gated."""
+function rule_def_preset_name(def::RuleDef)::String
+    def.origin == Origin.PRESET || return "-"
+    return get(RULE_DEF_PRESET_NAME, def.id, "-")
+end
+
 """Presets that adjust loader policy without a dedicated `rules.<id>` table."""
 const POLICY_ONLY_PRESET_NAMES = (AGENT_INSTRUCTIONS_PRESET,)
 
