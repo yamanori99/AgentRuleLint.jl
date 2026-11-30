@@ -1594,10 +1594,10 @@
                 @test res.exit_code != 0
                 case_inc = filter(
                     d ->
-                        d.rule_id == "analysis-incomplete" &&
-                            d.path == "test/case.jl" &&
-                            occursin("(test-integrity)", d.message) &&
-                            !d.suppressed,
+                    d.rule_id == "analysis-incomplete" &&
+                        d.path == "test/case.jl" &&
+                        occursin("(test-integrity)", d.message) &&
+                        !d.suppressed,
                     res.violations,
                 )
                 @test length(case_inc) == 1
