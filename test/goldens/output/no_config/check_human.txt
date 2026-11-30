@@ -1,13 +1,39 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  silent-catch (11): catch block swallows exceptions without rethrow or throw o…
+  silent-catch (37): catch block swallows exceptions without rethrow or throw o…
   fix: Assert the exception with @test_throws ExceptionType r"message" expr
        (Julia <SYNTAX_VERSION> three-argument form); keep every existing message check.
         test/corpus/expect_above_catch.jl:1:1 `try`
         test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
         test/corpus/silent_catch_assign_default.jl:2:1 `return try`
         test/corpus/silent_catch_branch_evasion.jl:2:1
+        test/corpus/silent_catch_capture_and_call.jl:3:1
+        test/corpus/silent_catch_capture_assert_after_return.jl:3:1
+        test/corpus/silent_catch_capture_assert_field_name.jl:4:1
+        test/corpus/silent_catch_capture_assert_in_eval.jl:3:1
+        test/corpus/silent_catch_capture_assert_in_if.jl:3:1
+        test/corpus/silent_catch_capture_assert_in_quote.jl:3:1
+        test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1
+        test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1
+        test/corpus/silent_catch_capture_cross_testset.jl:4:1
+        test/corpus/silent_catch_capture_log_only.jl:3:1
+        test/corpus/silent_catch_capture_nested_fn.jl:3:1
+        test/corpus/silent_catch_capture_reassign.jl:3:1
+        test/corpus/silent_catch_capture_reassign_begin.jl:3:1
+        test/corpus/silent_catch_capture_reassign_destructure.jl:3:1
+        test/corpus/silent_catch_capture_reassign_if_stmt.jl:4:1
+        test/corpus/silent_catch_capture_reassign_in_test_macro.jl:3:1
+        test/corpus/silent_catch_capture_reassign_local.jl:3:1
+        test/corpus/silent_catch_capture_reassign_typed.jl:3:1
+        test/corpus/silent_catch_capture_wrong_var.jl:4:1
         test/corpus/silent_catch_dead_rethrow.jl:2:1
         test/corpus/silent_catch_empty.jl:2:1
         test/corpus/silent_catch_fake_emit.jl:6:1
@@ -74,4 +100,4 @@ Must fix:
 
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>)
 Explain one finding: agentrulelint explain silent-catch
-FAILED (exit 1): fix 34 (expect-audit 20, silent-catch 14).
+FAILED (exit 1): fix 60 (expect-audit 20, silent-catch 40).

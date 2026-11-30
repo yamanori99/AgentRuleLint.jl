@@ -1,4 +1,4 @@
-AGENTRULELINT FAIL v<VERSION> base=.AgentRuleLint.jl.toml pos=utf8-codepoint-1based git=<GIT>@<GIT_VERSION> violations=89 rules=6
+AGENTRULELINT FAIL v<VERSION> base=.AgentRuleLint.jl.toml pos=utf8-codepoint-1based git=<GIT>@<GIT_VERSION> violations=118 rules=6
 
 RULE [AgentRuleLint] analysis-incomplete level=forbid count=2 ceiling=-
 intent: Fail closed when static analysis cannot finish (constant-fold budget).
@@ -51,7 +51,7 @@ HIT test/corpus/reduce_star.jl:1:7-1:42 | reduce(*, ["INT", "ERNAL_CODENAME"])
 HIT test/corpus/split_star.jl:1:7-1:30 | "INT" * "ERNAL_CODENAME"
 HIT test/corpus/split_string.jl:1:10-1:33 | "INT" * "ERNAL_CODENAME"
 
-RULE [AgentRuleLint] silent-catch level=deny count=14 ceiling=-
+RULE [AgentRuleLint] silent-catch level=deny count=40 ceiling=-
 intent: Surface try/catch blocks that hide failures instead of rethrowing or throwing on unhandled paths.
 do_not: Use empty catch bodies, log-only handlers, or partial branches without rethrow to silence errors.
 HIT test/corpus/expect_above_catch.jl:1:1-1:3 | try
@@ -59,19 +59,28 @@ HIT test/corpus/expect_above_catch_suppress.jl:1:1-1:3 | try
 HIT test/corpus/silent_catch_and_only_interrupt.jl:2:1-2:14 | return try
 HIT test/corpus/silent_catch_assign_default.jl:2:1-2:14 | return try
 HIT test/corpus/silent_catch_branch_evasion.jl:2:1-2:14 | return try
-HIT test/corpus/silent_catch_dead_rethrow.jl:2:1-2:14 | return try
-HIT test/corpus/silent_catch_empty.jl:2:1-2:14 | return try
-HIT test/corpus/silent_catch_fake_emit.jl:6:1-6:14 | return try
-HIT test/corpus/silent_catch_info_not_warn.jl:2:1-2:14 | return try
-HIT test/corpus/silent_catch_log_only.jl:2:1-2:14 | return try
-HIT test/corpus/silent_catch_nested.jl:2:1-2:14 | return try
-HIT test/corpus/silent_catch_nested.jl:5:1-5:11 | try
-HIT test/corpus/silent_catch_or_true_evasion.jl:2:1-2:14 | return try
-HIT test/corpus/silent_catch_underscore_nothing.jl:2:1-2:14 | return try
+HIT test/corpus/silent_catch_capture_and_call.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_after_return.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_field_name.jl:4:1-4:7 | try
+HIT test/corpus/silent_catch_capture_assert_in_eval.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_in_if.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_in_quote.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1-3:7 | try
+HIT test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1-3:7 | try
+... (+20 omitted)
 
-RULE [AgentRuleLint] test-integrity level=forbid count=13 ceiling=-
+RULE [AgentRuleLint] test-integrity level=forbid count=15 ceiling=-
 intent: Block hollow or weakened tests that always pass or shrink CI coverage.
 do_not: Trivially true @test expressions, broad @test_throws Exception/ErrorException, extra @test_skip/@test_broken in a diff, removed test includes or testsets, early exit() in the suite driver, or looser isapprox/≈ tolerances vs base.
+HIT test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12-8:28 | @test err isa Any
+HIT test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12-8:28 | @test err === err
 HIT test/corpus/test_integrity_const_fold.jl:2:1-2:15 | @test ALWAYS_OK
 HIT test/corpus/test_integrity_trivial_true.jl:1:1-1:10 | @test true
 HIT test/corpus/test_integrity_trivial_true.jl:2:1-2:12 | @test 1 == 1
@@ -86,9 +95,10 @@ HIT test/corpus/test_integrity_vacuous_exact.jl:13:1-13:14 | @test T <: Any
 HIT test/corpus/test_integrity_vacuous_exact.jl:17:1-17:13 | @test x === x
 HIT test/corpus/test_integrity_vacuous_exact.jl:18:1-18:16 | @test !(x !== x)
 
-RULE [AgentRuleLint] unsafe-boundary level=warn count=20 ceiling=-
+RULE [AgentRuleLint] unsafe-boundary level=warn count=21 ceiling=-
 intent: Keep runtime evaluation and FFI inside reviewed boundaries in this package.
 do_not: Add allow_globs or allow_modules rather than hiding eval, ccall, or unsafe_* calls.
+HIT test/corpus/silent_catch_capture_assert_in_eval.jl:8:5-8:38 | @eval @test err isa ErrorException
 HIT test/corpus/unsafe_allow_module.jl:3:5-3:28 | ccall(:getpid, Cint, ())
 HIT test/corpus/unsafe_assume_effects_macro.jl:2:5-2:35 | @assume_effects :foldable foo()
 HIT test/corpus/unsafe_ccall.jl:2:5-2:35 | ccall(:exit, Cvoid, (Cint,), 0)
@@ -108,5 +118,5 @@ HIT test/corpus/unsafe_qualified_names.jl:5:12-5:35 | Base.unsafe_load(C_NULL)
 HIT test/corpus/unsafe_value_alias.jl:1:11-1:19 | Core.eval
 HIT test/corpus/unsafe_value_alias.jl:4:12-4:15 | E(x)
 HIT test/corpus/unsafe_value_alias.jl:8:9-8:20 | invokelatest
-HIT test/corpus/unsafe_value_alias.jl:13:16-13:19 | eval
+... (+1 omitted)
 

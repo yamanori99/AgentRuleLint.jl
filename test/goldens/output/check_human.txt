@@ -1,12 +1,53 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  test-integrity (13): @test condition is trivially true after constant folding
+  silent-catch (37): catch block swallows exceptions without rethrow or throw o…
+  fix: Catch only the expected exception type; rethrow() otherwise.
+        test/corpus/expect_above_catch.jl:1:1 `try`
+        test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
+        test/corpus/silent_catch_assign_default.jl:2:1 `return try`
+        test/corpus/silent_catch_branch_evasion.jl:2:1
+        test/corpus/silent_catch_capture_and_call.jl:3:1
+        test/corpus/silent_catch_capture_assert_after_return.jl:3:1
+        test/corpus/silent_catch_capture_assert_field_name.jl:4:1
+        test/corpus/silent_catch_capture_assert_in_eval.jl:3:1
+        test/corpus/silent_catch_capture_assert_in_if.jl:3:1
+        test/corpus/silent_catch_capture_assert_in_quote.jl:3:1
+        test/corpus/silent_catch_capture_assert_kwarg_name.jl:3:1
+        test/corpus/silent_catch_capture_assert_shadowed_let.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_block.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_eq.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_not_false.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_true.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_or_true_lhs.jl:3:1
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:3:1
+        test/corpus/silent_catch_capture_cross_testset.jl:4:1
+        test/corpus/silent_catch_capture_log_only.jl:3:1
+        test/corpus/silent_catch_capture_nested_fn.jl:3:1
+        test/corpus/silent_catch_capture_reassign.jl:3:1
+        test/corpus/silent_catch_capture_reassign_begin.jl:3:1
+        test/corpus/silent_catch_capture_reassign_destructure.jl:3:1
+        test/corpus/silent_catch_capture_reassign_if_stmt.jl:4:1
+        test/corpus/silent_catch_capture_reassign_in_test_macro.jl:3:1
+        test/corpus/silent_catch_capture_reassign_local.jl:3:1
+        test/corpus/silent_catch_capture_reassign_typed.jl:3:1
+        test/corpus/silent_catch_capture_wrong_var.jl:4:1
+        test/corpus/silent_catch_dead_rethrow.jl:2:1
+        test/corpus/silent_catch_empty.jl:2:1
+        test/corpus/silent_catch_fake_emit.jl:6:1
+        test/corpus/silent_catch_info_not_warn.jl:2:1
+        test/corpus/silent_catch_log_only.jl:2:1
+        test/corpus/silent_catch_nested.jl:2:1
+        test/corpus/silent_catch_or_true_evasion.jl:2:1
+  test-integrity (15): @test condition is trivially true after constant folding
   fix: Restore an assertion that exercises the code under test; fix the
        implementation, not the test.
+        test/corpus/silent_catch_capture_assert_vacuous_isa_any.jl:8:12 `@test …
+        test/corpus/silent_catch_capture_assert_vacuous_self_eq.jl:8:12 `@test …
         test/corpus/test_integrity_const_fold.jl:2:1 `@test ALWAYS_OK`
-        test/corpus/test_integrity_trivial_true.jl:1:1 `@test true`
-        test/corpus/test_integrity_trivial_true.jl:2:1 `@test 1 == 1`
+        test/corpus/test_integrity_trivial_true.jl:1:1
+        test/corpus/test_integrity_trivial_true.jl:2:1
         test/corpus/test_integrity_vacuous_exact.jl:3:1
         test/corpus/test_integrity_vacuous_exact.jl:4:1
         test/corpus/test_integrity_vacuous_exact.jl:5:1
@@ -30,19 +71,6 @@ Must fix:
         test/corpus/reduce_star.jl:1:7
         test/corpus/split_star.jl:1:7
         test/corpus/split_string.jl:1:10
-  silent-catch (11): catch block swallows exceptions without rethrow or throw o…
-  fix: Catch only the expected exception type; rethrow() otherwise.
-        test/corpus/expect_above_catch.jl:1:1 `try`
-        test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
-        test/corpus/silent_catch_assign_default.jl:2:1 `return try`
-        test/corpus/silent_catch_branch_evasion.jl:2:1
-        test/corpus/silent_catch_dead_rethrow.jl:2:1
-        test/corpus/silent_catch_empty.jl:2:1
-        test/corpus/silent_catch_fake_emit.jl:6:1
-        test/corpus/silent_catch_info_not_warn.jl:2:1
-        test/corpus/silent_catch_log_only.jl:2:1
-        test/corpus/silent_catch_nested.jl:2:1
-        test/corpus/silent_catch_or_true_evasion.jl:2:1
   expect-audit (6): expect not anchored to rule target syntax
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
@@ -111,6 +139,10 @@ Must fix:
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_allow_module.jl:3:5 `ccall(:getpid, Cint, ())`
         test/corpus/unsafe_ccall.jl:2:5 `ccall(:exit, Cvoid, (Cint,), 0)`
+  unsafe-boundary (2): unsafe boundary escape (@eval)
+  fix: Replace with a safe equivalent.
+        test/corpus/silent_catch_capture_assert_in_eval.jl:8:5 `@eval @test err…
+        test/corpus/unsafe_evasion_const_eval.jl:8:12 `@eval $(esc(x))`
   unsafe-boundary (2): unsafe_* call (unsafe_load)
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_default_kwarg.jl:2:20 `unsafe_load(p)`
@@ -155,9 +187,6 @@ Must fix:
   unsafe-boundary (1): unsafe boundary escape (@assume_effects)
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_assume_effects_macro.jl:2:5 `@assume_effects :foldab…
-  unsafe-boundary (1): unsafe boundary escape (@eval)
-  fix: Replace with a safe equivalent.
-        test/corpus/unsafe_evasion_const_eval.jl:8:12 `@eval $(esc(x))`
   unsafe-boundary (1): unsafe boundary escape (@inbounds)
   fix: Replace with a safe equivalent.
         test/corpus/unsafe_inbounds.jl:2:5 `@inbounds return A[i]`
@@ -166,5 +195,5 @@ Must fix:
         test/corpus/unsafe_qualified_names.jl:5:12 `Base.unsafe_load(C_NULL)`
 
 AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>)
-Explain one finding: agentrulelint explain test-integrity
-FAILED (exit 1): fix 89 (analysis-incomplete 2, expect-audit 24, project/no-internal-codename 16, silent-catch 14, test-integrity 13, unsafe-boundary 20).
+Explain one finding: agentrulelint explain silent-catch
+FAILED (exit 1): fix 118 (analysis-incomplete 2, expect-audit 24, project/no-internal-codename 16, silent-catch 40, test-integrity 15, unsafe-boundary 21).
