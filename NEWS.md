@@ -4,6 +4,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### `silent-catch`: capture-then-`@test` in `test/` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
+
+Findings no longer fire under `test/` for capture-then-assert patterns: assign `err = nothing`
+then `try` / `catch` with `err = e`, or `err = try ... catch e; e end`, followed in the same
+block by a direct `@test` on `err` (or `return @test ...`) before any reassignment. Other paths
+are unchanged.
+
 ### Opt-in preset `agent-instructions` ([#28](https://github.com/yamanori99/AgentRuleLint.jl/issues/28))
 
 Enable with `presets = ["agent-instructions"]` to extend `protected-paths` with agent

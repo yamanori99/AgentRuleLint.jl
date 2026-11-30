@@ -45,6 +45,11 @@ const KToplevel = JuliaSyntax.K"toplevel"
 const KTry = JuliaSyntax.K"try"
 const KTuple = JuliaSyntax.K"tuple"
 const KVect = JuliaSyntax.K"vect"
+const KFor = JuliaSyntax.K"for"
+const KWhile = JuliaSyntax.K"while"
+const KLocal = JuliaSyntax.K"local"
+const KLet = JuliaSyntax.K"let"
+const KColonColon = JuliaSyntax.K"::"
 
 const _CALL_KINDS = (KCall, KMacrocall, KMacro)
 const _STMT_TRIVIA_KINDS = (KNewlineWs, KSemicolon)
