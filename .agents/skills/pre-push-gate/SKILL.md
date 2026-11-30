@@ -95,15 +95,24 @@ Before asking for review, report CI for the pushed head verbatim, including all
 
 ### Dogfood record (in the PR description)
 
-Every PR description has a "Dogfood record" section:
-- The first dogfood run on this branch and the final run on the pushed head: commit SHA
-  and the verdict line, copied verbatim.
-- One line per finding from the first run, with exactly one action:
-  `fixed` (commit SHA and what changed), `expected` (why), or `suppressed`
-  (the expect line and its reason, verbatim).
-- Any finding that disappeared for a reason other than a fix (code moved, file renamed,
-  string split, test removed) is listed with that reason. Never make a finding disappear
-  that way to get a clean run.
+Add this section to every PR description. One line per finding that dogfood reported
+on this branch, each marked `fixed`, `expected`, `suppressed`, or `gone without a fix`,
+then the final verdict on the pushed head, copied verbatim:
+
+```markdown
+## Dogfood record
+
+Findings before fixing (`<SHA>`):
+- `src/io.jl:40` silent-catch: fixed in `<SHA>`, catch only ArgumentError and rethrow
+- `schemas/config.schema.json:33` protected-paths: expected, regenerated with write_schemas()
+
+Final verdict (pushed head `<SHA>`): `PASSED (exit 0): ask 1 (protected-paths 1).`
+```
+
+If dogfood never reported a finding, write `No findings on any run.` For `suppressed`,
+quote the expect line. For `gone without a fix`, say how it disappeared (code moved,
+file renamed, string split, test removed); never make a finding disappear that way to
+get a clean run.
 
 On `Pkg.test` failure, read the digest at the end of
 the log or `test/last_failures.txt`. Do not re-run the full suite only to see
