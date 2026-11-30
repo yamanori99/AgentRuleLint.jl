@@ -1,6 +1,7 @@
 rule_id: scope-paths
 origin: [AgentRuleLint]
 level: forbid
+classification: exact
 
 intent:
 Reject diff changes outside a trusted path allowlist.

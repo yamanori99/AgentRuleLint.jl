@@ -40,6 +40,22 @@ function parse_source(
     end
 end
 
+"""Parse suite files ignoring syntax errors (mutation-harness negative control only)."""
+function parse_source_relaxed_syntax_errors(
+        text::AbstractString;
+        syntax_version::VersionNumber = DEFAULT_PARSE_SYNTAX_VERSION,
+        filename = nothing,
+    )
+    return parseall(
+        PARSER_TREE,
+        text;
+        version = syntax_version,
+        filename = filename,
+        ignore_errors = true,
+        ignore_warnings = true,
+    )
+end
+
 function _manifest_candidate_paths(root_pkgdir::AbstractString)::Vector{String}
     out = String[]
     seen = Set{String}()

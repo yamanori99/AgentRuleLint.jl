@@ -42,10 +42,19 @@ end
     BROAD_THROWS
     HEURISTIC_SELF_EQ
     TOL_LOOSENED
+    ASSERTION_COUNT_DECREASED
 end
 
 """How a finding participates in exit status when review preconditions are met."""
 @enumx FindingDisposition MUST_FIX NEEDS_HUMAN_APPROVAL INFORMATION
+
+"""Static checker precision for built-in rules (`explain` and JSON diagnostics)."""
+@enumx RuleClassification EXACT HEURISTIC PER_ROW
+
+function wire_name(x::RuleClassification.T)::String
+    s = lowercase(String(Symbol(x)))
+    return replace(s, "_" => "-")
+end
 
 function wire_name(x::ConfigValueKind.T)::String
     return lowercase(String(Symbol(x)))

@@ -49,9 +49,12 @@ function schema_overrides(::Type{DiagnosticRecord})
 end
 
 function schema_overrides(::Type{SummaryRecord})
+    null_int = Dict{String, Any}("type" => ["integer", "null"])
     return Dict(
         :type => Dict{String, Any}("const" => "summary"),
         :exit_code => Dict{String, Any}("minimum" => 0, "maximum" => 3),
+        :files_tracked => null_int,
+        :files_untracked => null_int,
     )
 end
 
@@ -74,6 +77,7 @@ function _field_type_schema(@nospecialize(typ::Type))
     typ <: SeveritySource.T && return _schema_enum(SeveritySource.T)
     typ <: SyntaxVersionSource.T && return _schema_enum(SyntaxVersionSource.T)
     typ <: FindingDisposition.T && return _schema_enum(FindingDisposition.T)
+    typ <: RuleClassification.T && return _schema_enum(RuleClassification.T)
     typ isa Union && _is_optional_union(typ) && return _field_type_schema(optional_union_some(typ))
     _is_record_struct(typ) && return _record_object_schema(typ)
     throw(InternalError("no JSON schema mapping for field type $typ"))

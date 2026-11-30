@@ -42,6 +42,7 @@ RULE = "protected-paths"
         try
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
             write(joinpath(dir, ".JETLSConfig.toml"), "x = 1\n")
+            prepare_plain_check_root!(dir)
             res = AgentRuleLint.check(dir)
             @test isempty(protected_hits(res))
         finally
@@ -561,7 +562,9 @@ RULE = "protected-paths"
             diff_base = "HEAD^1"
             ev = AgentRuleLint.DiffPathEvent('M', sample, "")
             diags = AgentRuleLint._handle_protected_event(dir, diff_base, ev, policy)
-            @test isempty(diags)
+            @test length(diags) == 1
+            @test first(diags).disposition == AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL
+            @test occursin("modified", first(diags).message)
             write_stub_file(dir, sample)
             git_commit_all!(dir, "restore")
             rm(joinpath(dir, sample))
@@ -593,7 +596,10 @@ RULE = "protected-paths"
             git_commit_all!(dir, "modify")
             diff_base = "HEAD^1"
             ev_m = AgentRuleLint.DiffPathEvent('M', sample, "")
-            @test isempty(AgentRuleLint._handle_protected_event(dir, diff_base, ev_m, policy))
+            diags_m = AgentRuleLint._handle_protected_event(dir, diff_base, ev_m, policy)
+            @test length(diags_m) == 1
+            @test first(diags_m).disposition == AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL
+            @test occursin("modified", first(diags_m).message)
             write_stub_file(dir, sample)
             git_commit_all!(dir, "restore")
             rm(joinpath(dir, sample))

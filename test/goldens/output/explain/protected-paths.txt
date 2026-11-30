@@ -1,6 +1,7 @@
 rule_id: protected-paths
 origin: [AgentRuleLint]
 level: forbid
+classification: exact
 
 intent:
 Protect designated policy, lockfiles, and workflow paths from silent edits.

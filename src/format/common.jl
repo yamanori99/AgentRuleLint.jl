@@ -39,6 +39,7 @@ end
 
 function format_human_loc(d::Violation)
     path = escape_human_output_text(d.path)
+    violation_is_file_level(d) && return path
     (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && return path
     sl = d.span
     return "$(path):$(sl.start_line):$(sl.start_col)"
@@ -109,7 +110,12 @@ function human_policy_banner(result::CheckResult, version::AbstractString)
     else
         ", git: $(result.git_executable) @ $(result.git_version)"
     end
-    return "AgentRuleLint v$version ($base, pos: utf8-line-col$git_s)"
+    files_s = if result.files_tracked_checked === nothing || result.files_untracked_checked === nothing
+        ""
+    else
+        ", files: $(result.files_tracked_checked) tracked, $(result.files_untracked_checked) untracked, $(result.files_skipped_not_in_worktree) skipped (not in worktree)"
+    end
+    return "AgentRuleLint v$version ($base, pos: utf8-line-col$git_s$files_s)"
 end
 
 function _below_threshold_phrase(result::CheckResult)

@@ -48,7 +48,10 @@ agentrulelint explain <rule-id>
 ```
 
 `check --diff` checks only the changes since the given ref, and reads the rules
-from that ref, so a change cannot relax the rules that judge it. Coding agents
+from that ref, so a change cannot relax the rules that judge it. Plain `check`
+lints tracked files (including those that match `.gitignore`) and untracked files
+that are not ignored; ignored-only paths are skipped locally, while CI still lints
+committed tracked files. Coding agents
 should run `check` (human output) or `check --format json` for automation;
 [docs/for-agents.md](docs/for-agents.md) has the full workflow.
 says how to act on the result.
@@ -65,9 +68,11 @@ run.
 
 ## Configure
 
-`agentrulelint init` writes a starting `.AgentRuleLint.jl.toml`. Run
+`agentrulelint init` writes a starting `.AgentRuleLint.jl.toml` with the same
+built-in rules enabled as when no config file is present. Run
 `agentrulelint explain <rule-id>` for what a rule checks and how to configure
-it.
+it. [docs/levels-and-suppression.md](docs/levels-and-suppression.md)
+describes rule levels, dispositions, and suppression comments.
 
 ## Design
 
@@ -100,22 +105,9 @@ It is reported as `project/no-internal-codename`.
 
 ## CI
 
-```yaml
-on: pull_request
-
-jobs:
-  agentrulelint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
-        with:
-          version: "1.13"
-      - run: julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl")'
-      - run: ~/.julia/bin/agentrulelint check --diff "origin/${GITHUB_BASE_REF}"
-```
+Copy [examples/github-actions/agentrulelint.yml](examples/github-actions/agentrulelint.yml)
+into your repository, or read [docs/ci.md](docs/ci.md) for checkout depth,
+check names, and optional two-job review gates.
 
 The linter reports changes to protected files; who may make them is decided by
 the repository settings.

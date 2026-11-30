@@ -54,6 +54,9 @@ end
 struct SummaryRecord
     complete::Bool
     exit_code::Int
+    files_skipped_not_in_worktree::Int
+    files_tracked::Union{Nothing, Int}
+    files_untracked::Union{Nothing, Int}
     rules::Int
     suppressed::Int
     threshold::Level.T
@@ -72,6 +75,9 @@ function SummaryRecord(result::CheckResult)
     return SummaryRecord(
         result.complete,
         result.exit_code,
+        result.files_skipped_not_in_worktree,
+        result.files_tracked_checked,
+        result.files_untracked_checked,
         n_rules,
         result.suppressed_count,
         result.exit_severity,
@@ -129,7 +135,8 @@ SpanRecord(s::Span) = SpanRecord(s.end_col, s.end_line, s.start_col, s.start_lin
 """One JSONL `diagnostic` object (field order matches sorted JSON key order)."""
 struct DiagnosticRecord
     anchor_line::Int
-    disposition::Union{Nothing, FindingDisposition.T}
+    classification::Union{Nothing, RuleClassification.T}
+    disposition::FindingDisposition.T
     expect_status::ExpectStatus.T
     fingerprint::String
     level::Level.T
@@ -142,11 +149,13 @@ struct DiagnosticRecord
     type::String
 end
 
-function DiagnosticRecord(d::Violation; approval_by_review::Bool = false)::DiagnosticRecord
-    disp = approval_by_review ? d.disposition : nothing
+function DiagnosticRecord(d::Violation)::DiagnosticRecord
+    def = get(RULE_DEFS_BY_ID, d.rule_id, nothing)
+    cls = def === nothing ? nothing : def.classification
     return DiagnosticRecord(
         d.anchor_line,
-        disp,
+        cls,
+        d.disposition,
         d.expect_status,
         d.fingerprint,
         d.level,
@@ -175,15 +184,17 @@ StructUtils.lower(::JSONStyle, x::ExpectStatus.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::SeveritySource.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::SyntaxVersionSource.T) = wire_name(x)
 StructUtils.lower(::JSONStyle, x::FindingDisposition.T) = wire_name(x)
+StructUtils.lower(::JSONStyle, x::RuleClassification.T) = wire_name(x)
 
 function StructUtils.lower(::JSONStyle, r::DiagnosticRecord)
     keys = Symbol[]
     vals = Any[]
     for name in fieldnames(DiagnosticRecord)
         sym = name
-        sym === :disposition && r.disposition === nothing && continue
         val = getfield(r, sym)
+        val === nothing && continue
         val isa FindingDisposition.T && (val = wire_name(val))
+        val isa RuleClassification.T && (val = wire_name(val))
         push!(keys, sym)
         push!(vals, val)
     end

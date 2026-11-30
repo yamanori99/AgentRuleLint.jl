@@ -1,6 +1,7 @@
 rule_id: manifest-sync
 origin: [AgentRuleLint]
 level: deny
+classification: exact
 
 intent:
 Keep git-tracked manifests aligned with Project.toml resolve sections and workspace subprojects.

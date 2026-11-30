@@ -76,6 +76,7 @@
                 "agentrulelint_version = \"$(ver)\"\n",
             )
             cfg_bs = ".\\.AgentRuleLint.jl.toml"
+            prepare_plain_check_root!(root)
             res = AgentRuleLint.check(root; config_path = cfg_bs)
             @test res.exit_code in (0, 1, 2)
         finally

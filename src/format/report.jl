@@ -99,16 +99,20 @@ function format_explain_rule(spec::RuleSpec; enabled::Bool = true)
         "level: $(wire_name(spec.level)) (default when enabled)"
     end
     status_line = enabled ? "" : "\nstatus: not enabled in this config"
+    def = get(RULE_DEFS_BY_ID, spec.id, nothing)
+    classification_line = def === nothing ? "" : "\nclassification: $(wire_name(def.classification))"
     body = """
     rule_id: $(spec.id)
     origin: $(origin_label(spec.origin))
-    $(level_line)$(status_line)
+    $(level_line)$(status_line)$(classification_line)
 
     intent:
     $(spec.intent)
 
     do_not:
     $(spec.do_not)"""
+    title = get(spec.extra, :title, "")
+    !isempty(title) && (body *= "\n\ntitle:\n$title")
     body *= _explain_optional_block("anchor_line", anchor_line)
     body *= _explain_optional_block("syntax", syntax)
     body *= _explain_optional_block("suppression", suppression)
