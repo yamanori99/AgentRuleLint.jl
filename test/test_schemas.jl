@@ -282,16 +282,12 @@ end
 
 function _collect_jsonl_live_outputs()
     outs = String[]
-    res = AgentRuleLint.check(
-        ROOT;
-        paths = [joinpath("test", "corpus")],
-        config_path = MINIMAL_CONFIG_PATH,
-    )
+    res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus")])
     push!(outs, AgentRuleLint.format_json(res))
     res_git = AgentRuleLint.check(
         ROOT;
         paths = [joinpath("test", "corpus", "split_string.jl")],
-        config_path = MINIMAL_CONFIG_PATH,
+        config_from = "HEAD",
     )
     push!(outs, AgentRuleLint.format_json(res_git))
     disp = AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL
@@ -438,10 +434,7 @@ end
         for text in _collect_jsonl_outputs()
             union!(observed, _observed_property_paths(text))
         end
-        # Present when config is loaded via `config_from` (git ref); goldens may omit.
-        optional_git_source = Set(["header.config_source.sha", "header.config_source.ref"])
         for path in required
-            path in optional_git_source && !(path in observed) && continue
             @test path in observed
         end
     end

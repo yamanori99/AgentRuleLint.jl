@@ -76,8 +76,11 @@ catch err
     if err isa MutationSurvived
         println(stderr, err.msg)
         exit(1)
+    elseif err isa MutationVerifyCrashed || err isa ErrorException
+        showerror(stderr, err)
+        println(stderr)
+        exit(3)
+    else
+        rethrow(err)
     end
-    showerror(stderr, err)
-    println(stderr)
-    exit(3)
 end
