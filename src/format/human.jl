@@ -29,7 +29,7 @@ end
 
 function _human_print_protected_diff!(buf::IO, preview::AbstractString, width::Int)
     for ln in split(String(preview), '\n'; keepempty = false)
-        _human_print_line!(buf, width, HUMAN_DIFF_INDENT * ln)
+        _human_print_line!(buf, width, HUMAN_DIFF_INDENT * escape_human_output_text(ln))
     end
     return nothing
 end
@@ -40,6 +40,20 @@ function _human_protected_loc_line(d::Violation)
     return HUMAN_FINDING_INDENT * loc * stats
 end
 
+function _human_backtick_excerpt_line(prefix::AbstractString, snip::AbstractString, width::Int)
+    ticks = " `"
+    close_tick = "`"
+    budget = width - visible_textwidth(prefix) - visible_textwidth(ticks) - visible_textwidth(close_tick)
+    budget < 1 && return _truncate_chars(prefix, width, with_ellipsis = true)
+    while budget >= 1
+        body = _truncate_chars(snip, budget, with_ellipsis = true)
+        line = prefix * ticks * body * close_tick
+        visible_textwidth(line) <= width && return line
+        budget -= 1
+    end
+    return _truncate_chars(prefix, width, with_ellipsis = true)
+end
+
 function _human_finding_line(
         root::AbstractString,
         d::Violation,
@@ -48,19 +62,17 @@ function _human_finding_line(
     )
     loc = format_human_loc(d)
     loc_part = HUMAN_FINDING_INDENT * loc
-    body = isempty(detail_first) ? loc_part : loc_part * " " * detail_first
-    snip = snippet_for_violation(root, d)
-    isempty(snip) && return body
-    line = body * " `$snip`"
-    visible_textwidth(line) <= width && return line
-    budget = width - visible_textwidth(body) - 2
-    budget < 1 && return _truncate_chars(body, width, with_ellipsis = true)
-    return body * " `" * _truncate_chars(snip, budget, with_ellipsis = true) * "`"
+    detail_esc = isempty(detail_first) ? "" : " " * escape_human_output_text(detail_first)
+    body = loc_part * detail_esc
+    raw = snippet_for_violation(root, d)
+    isempty(raw) && return body
+    snip = escape_human_output_text(raw)
+    return _human_backtick_excerpt_line(body, snip, width)
 end
 
 function _human_print_rule_group_header!(buf::IO, width::Int, rg::HumanRuleGroup)
     count = length(rg.findings)
-    title_lines = split(rg.title, '\n'; keepempty = false)
+    title_lines = split(escape_human_output_text(rg.title), '\n'; keepempty = false)
     lead = isempty(title_lines) ? rg.rule_id : first(title_lines)
     head = HUMAN_RULE_INDENT * "$(rg.rule_id) ($count): $(lead)"
     _human_print_line!(buf, width, head)
@@ -77,7 +89,7 @@ function _human_print_finding!(
         detail::AbstractString,
         width::Int,
     )
-    detail_lines = split(String(detail), '\n'; keepempty = false)
+    detail_lines = split(escape_human_output_text(detail), '\n'; keepempty = false)
     if isempty(detail_lines)
         _human_print_line!(buf, width, _human_finding_line(root, d, "", width))
         return nothing
@@ -87,6 +99,18 @@ function _human_print_finding!(
         _human_print_line!(buf, width, HUMAN_FINDING_INDENT * ln)
     end
     return nothing
+end
+
+function _human_location_cap_applies(disp::FindingDisposition.T)
+    return disp != FindingDisposition.NEEDS_HUMAN_APPROVAL
+end
+
+function _human_cappable_location_count(violations::Vector{Violation})
+    n = 0
+    for d in violations
+        _human_location_cap_applies(d.disposition) && (n += 1)
+    end
+    return n
 end
 
 function format_human(
@@ -111,8 +135,10 @@ function format_human(
     sections = group_human_findings(violations)
     locations_shown = 0
     location_cap_hit = false
+    cappable_total = _human_cappable_location_count(violations)
 
     for sec in sections
+        cap_section = _human_location_cap_applies(sec.disposition)
         title = _human_heading_styled(io, human_disposition_title(sec.disposition))
         _human_print_line!(buf, width, title)
         hint = "($(human_disposition_hint(sec.disposition)))"
@@ -122,12 +148,20 @@ function format_human(
         for rg in sec.rule_groups
             _human_print_rule_group_header!(buf, width, rg)
             if !isempty(rg.fix)
-                _human_print_wrapped!(buf, width, HUMAN_RULE_INDENT, "fix: ", rg.fix)
+                _human_print_wrapped!(
+                    buf,
+                    width,
+                    HUMAN_RULE_INDENT,
+                    "fix: ",
+                    escape_human_output_text(rg.fix),
+                )
             end
             protected_diff_shown = false
             for d in rg.findings
-                locations_shown >= HUMAN_LOCATION_CAP_TOTAL && (location_cap_hit = true; break)
-                locations_shown += 1
+                if cap_section
+                    locations_shown >= HUMAN_LOCATION_CAP_TOTAL && (location_cap_hit = true; break)
+                    locations_shown += 1
+                end
                 detail = human_finding_detail(d, rg.title)
                 is_prot = d.rule_id == PROTECTED_PATHS_RULE
                 show_diff = is_prot && !protected_diff_shown && !isempty(d.diff_preview)
@@ -136,9 +170,10 @@ function format_human(
                     _human_print_line!(buf, width, _human_protected_loc_line(d))
                     _human_print_protected_diff!(buf, d.diff_preview, width)
                     if d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL
-                        snip = snippet_for_violation(root, d)
-                        if !isempty(snip)
-                            line = HUMAN_FINDING_INDENT * "`" * snip * "`"
+                        raw = snippet_for_violation(root, d)
+                        if !isempty(raw)
+                            snip = escape_human_output_text(raw)
+                            line = _human_backtick_excerpt_line(HUMAN_FINDING_INDENT, snip, width)
                             _human_print_line!(buf, width, line)
                         end
                     end
@@ -152,14 +187,13 @@ function format_human(
                     _human_print_finding!(buf, root, d, detail, width)
                 end
             end
-            location_cap_hit && break
+            cap_section && location_cap_hit && break
         end
-        location_cap_hit && break
         println(buf)
     end
 
     if location_cap_hit
-        omitted = length(violations) - locations_shown
+        omitted = cappable_total - locations_shown
         omitted > 0 &&
             println(buf, "... ($omitted finding locations omitted; display cap $(HUMAN_LOCATION_CAP_TOTAL))")
     end

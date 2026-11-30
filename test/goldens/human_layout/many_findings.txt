@@ -203,6 +203,7 @@ Must fix:
         test/corpus/cap_92.jl:1:1 hit 92
         test/corpus/cap_93.jl:1:1 hit 93
         test/corpus/cap_94.jl:1:1 hit 94
+
 ... (5 finding locations omitted; display cap 200)
 AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col)
 Explain one finding: agentrulelint explain test-integrity
