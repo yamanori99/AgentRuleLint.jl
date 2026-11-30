@@ -21,7 +21,7 @@ warn_counts_as_handling = false
 [rules.test-integrity]
 level = "deny"
 intent = "Block hollow or weakened tests that always pass or shrink CI coverage."
-do_not = "Trivially true @test expressions, broad @test_throws Exception/ErrorException, extra @test_skip/@test_broken in a diff, removed test includes or testsets, early exit() in the suite driver, or looser isapprox/≈ tolerances vs base."
+do_not = "Weaken, skip, or remove tests so they pass without exercising the code."
 
 [rules.unsafe-boundary]
 level = "warn"
@@ -36,24 +36,35 @@ level = "warn"
 [rules.protected-paths]
 level = "forbid"
 paths = [
-  { glob = "AGENTS.md", reason = "Agent instructions must not be weakened by agents." },
-  { glob = "CONTRIBUTING.md", reason = "Contribution and admission policy must not be weakened by agents." },
-  { glob = "SECURITY.md", reason = "Security policy must not be weakened by agents." },
-  { glob = ".agents/**", reason = "Agent skills must not be weakened by agents." },
-  { glob = ".github/**", reason = "CI workflows, composite actions, scripts, tool pins, and repository settings must not be weakened by agents." },
-  { glob = ".cursor/**", reason = "Agent environment setup must not be changed by agents." },
-  { glob = ".claude/**", reason = "Agent configuration and skill links must not be changed by agents." },
-  { glob = "test/mutation/mutation_lib.jl", reason = "This file decides whether a mutation harness passes (control run, verify exit contract, and child-process flags)." },
-  { glob = "test/mutation/run_all_lib.jl", reason = "This file decides whether mutation run_all passes (shard selection, job parallelism, and aggregate pass/fail)." },
-  { glob = "test/mutation/run_all.jl", reason = "This entrypoint carries mutation_run_all_main's exit code to CI; weakening exit() would pass the job when harnesses fail." },
-  { glob = "test/shard_lib.jl", reason = "This file decides which mutation harnesses and test files each CI shard runs (shard parsing and round-robin selection)." },
-  { glob = "test/shard_select.jl", reason = "This file decides which Pkg.test files each CI shard runs." },
-  { glob = "test/parallel_testsuite_config.jl", reason = "This file lists the test files excluded from the default Pkg.test suite." },
-  { glob = "test/mutation/**/*.jl", on = ["deleted", "renamed"], reason = "Mutation harness scripts and detectors must not be removed or renamed away without review." },
-  { glob = "scripts/whitespace-gate.sh", reason = "This script decides whether the whitespace CI job and the pre-push gate pass." },
-  { glob = "scripts/dogfood.sh", reason = "This script decides what the dogfood job and the pre-push gate report." },
-  { glob = ".github/julia-ci-version", reason = "Defines the Julia version CI and the local gate treat as the baseline." },
-  { glob = "schemas/**", reason = "Generated output and config contracts (#105, #111); regenerate with `write_schemas()`, never hand-edit." },
+  # Instructions agents follow.
+  { glob = "AGENTS.md", reason = "Instructions every agent reads; weakening them changes what agents do." },
+  { glob = "CONTRIBUTING.md", reason = "Rules for contributions; weakening them changes what is accepted." },
+  { glob = "SECURITY.md", reason = "Security policy; weakening it changes how vulnerabilities are handled." },
+  { glob = ".agents/**", reason = "Agent skills, including the pre-push gate; changing one changes what agents check before push." },
+  { glob = ".cursor/**", reason = "Agent environment setup; changing it changes how agents run." },
+  { glob = ".claude/**", reason = "Agent environment setup; changing it changes how agents run." },
+
+  # CI.
+  { glob = ".github/**", reason = "CI workflows, tool pins, and repository settings; changing them changes what CI checks." },
+
+  # Files that decide which tests run and what they check.
+  { glob = "test/runtests.jl", reason = "Lists the test files Pkg.test runs; removing one here skips it." },
+  { glob = "test/parallel_testsuite_config.jl", reason = "Lists test files excluded from Pkg.test; adding one here skips it." },
+  { glob = "test/shard_*.jl", reason = "Splits tests and harnesses across CI shards; a wrong split can leave some unrun." },
+  { glob = "test/*_helpers.jl", reason = "Functions many tests share; changing one changes what all of those tests check." },
+  { glob = "test/failure_digest.jl", reason = "Prints which tests failed; changing it can hide failures." },
+  { glob = "test/suite_git_status_exclusions.jl", reason = "Files the clean-tree test ignores; adding one here hides leftover files." },
+
+  # Files that decide whether a mutation counts as detected. Adding a new one is not flagged.
+  { glob = "test/mutation/**/*.jl", on = ["modified", "deleted", "renamed"], reason = "Mutation harnesses and their runner; changing one changes what the mutation tests prove." },
+  { glob = "test/mutation_verify_*.jl", on = ["modified", "deleted", "renamed"], reason = "Decide whether a mutation was detected; loosening one lets a surviving mutation pass." },
+
+  # Gates agents run before push.
+  { glob = "scripts/whitespace-gate.sh", reason = "Decides whether the whitespace gate passes." },
+  { glob = "scripts/dogfood.sh", reason = "Decides what dogfood checks and reports." },
+
+  # Generated files.
+  { glob = "schemas/**", reason = "Generated by write_schemas(); a hand edit changes the output contract." },
 ]
 
 [[project_rules]]

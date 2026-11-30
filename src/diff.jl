@@ -780,27 +780,46 @@ function _test_integrity_deleted_on_diff(d::Violation, scope::DiffScope, path_ev
     return false
 end
 
+struct DiffViolationFilterStats
+    dropped_off_changed_lines::Int
+    dropped_deleted_path::Int
+end
+
+DiffViolationFilterStats() = DiffViolationFilterStats(0, 0)
+
 function filter_diff_violations!(
         diags::Vector{Violation},
         scope::DiffScope,
         path_events::Vector{DiffPathEvent} = DiffPathEvent[],
     )
     out = Violation[]
+    stats = DiffViolationFilterStats()
     for d in diags
         st = diff_path_status(scope, d.path)
         if st == 'D'
-            _test_integrity_deleted_on_diff(d, scope, path_events) && (push!(out, d); continue)
+            if _test_integrity_deleted_on_diff(d, scope, path_events)
+                push!(out, d)
+            else
+                stats = DiffViolationFilterStats(
+                    stats.dropped_off_changed_lines,
+                    stats.dropped_deleted_path + 1,
+                )
+            end
             continue
         end
         if _test_integrity_deleted_on_diff(d, scope, path_events)
             push!(out, d)
             continue
         end
+        violation_is_file_level(d) && (push!(out, d); continue)
         _test_integrity_assertion_ratchet_on_diff(d, scope) && (push!(out, d); continue)
         _test_integrity_suite_incomplete_on_diff(d, scope) && (push!(out, d); continue)
         changed = diff_changed_lines(scope, d.path)
-        violation_on_changed_lines(d, changed) || continue
-        push!(out, d)
+        if violation_on_changed_lines(d, changed)
+            push!(out, d)
+        else
+            stats = DiffViolationFilterStats(stats.dropped_off_changed_lines + 1, stats.dropped_deleted_path)
+        end
     end
-    return out
+    return out, stats
 end

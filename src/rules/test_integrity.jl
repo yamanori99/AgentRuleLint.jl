@@ -95,6 +95,7 @@ const _BROAD_THROW_TYPES = ("Exception", "ErrorException")
 struct RuntestsEntry
     kind::Symbol
     key::String
+    unresolved::Bool
     line::Int
     byte_start::Int
     byte_end::Int
@@ -306,6 +307,41 @@ function _stmt_nodes_in_blocklike(node::SyntaxTree, pos::Int)
         return out
     end
     return Tuple{SyntaxTree, Int}[(node, pos)]
+end
+
+function _runtests_unresolved_key(node::SyntaxTree, pos::Int, src::AbstractString)
+    raw = strip(_node_text(src, pos, node))
+    return normalize_source(raw)
+end
+
+function _push_test_integrity_file!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        det::TestIntegrityDetection.T,
+        path::String,
+        msg::String,
+    )
+    lvl = _test_integrity_effective_level(policy, det)
+    lvl == Level.ALLOW && return
+    intent, do_not = _test_integrity_spec(policy)
+    push!(
+        diags,
+        Violation(
+            TEST_INTEGRITY_RULE,
+            Origin.AGENTRULELINT,
+            lvl,
+            path,
+            Span(),
+            0,
+            "",
+            ExpectStatus.NONE,
+            false,
+            msg,
+            intent,
+            do_not,
+        ),
+    )
+    return nothing
 end
 
 function _testset_bool_kw_fold(node::SyntaxTree, src::AbstractString, pos::Int)
@@ -669,28 +705,41 @@ function _runtests_entries(tree::SyntaxTree, src::AbstractString)::Vector{Runtes
             end
             lit === nothing && continue
             path = _folded_string_arg(lit, src, litp)
-            path === nothing && continue
+            if path === nothing
+                key = _runtests_unresolved_key(node, pos, src)
+                unresolved = true
+            else
+                key = path
+                unresolved = false
+                path in seen_inc && continue
+                push!(seen_inc, path)
+            end
             sp = span_from_byte_range(src, pos, pos + syntax_span(node) - 1)
             push!(
                 out,
-                RuntestsEntry(:include, path, sp.start_line, pos, pos + syntax_span(node) - 1),
+                RuntestsEntry(:include, key, unresolved, sp.start_line, pos, pos + syntax_span(node) - 1),
             )
-            push!(seen_inc, path)
         elseif syntax_kind(node) == KMacrocall && _ti_macrocall_name(node, src, pos) == "testset"
             args, argpos = _macrocall_args(node, pos)
             isempty(args) && continue
             name = _folded_string_arg(args[1], src, argpos[1])
-            name === nothing && continue
+            if name === nothing
+                key = _runtests_unresolved_key(node, pos, src)
+                unresolved = true
+            else
+                key = name
+                unresolved = false
+            end
             sp = span_from_byte_range(src, pos, pos + syntax_span(node) - 1)
             push!(
                 out,
-                RuntestsEntry(:testset, name, sp.start_line, pos, pos + syntax_span(node) - 1),
+                RuntestsEntry(:testset, key, unresolved, sp.start_line, pos, pos + syntax_span(node) - 1),
             )
             nested = _driver_reachable_include_paths_from_testset(node, src, pos)
             for path in nested
                 path in seen_inc && continue
                 push!(seen_inc, path)
-                push!(out, RuntestsEntry(:include, path, sp.start_line, pos, pos + syntax_span(node) - 1))
+                push!(out, RuntestsEntry(:include, path, false, sp.start_line, pos, pos + syntax_span(node) - 1))
             end
         end
     end
@@ -1514,15 +1563,15 @@ function _diff_runtests_removed!(
     base_tree = parse_source(base_src; filename = path, syntax_version = syntax_version)
     ht = _head_syntax_tree_fail_closed(head_tree, head_src, path, syntax_version)
     ht === nothing && return nothing
-    base_entries = Set((e.kind, e.key) for e in _runtests_entries(base_tree, base_src))
-    head_entries = Set((e.kind, e.key) for e in _runtests_entries(ht, head_src))
+    base_entries = Set((e.kind, e.key, e.unresolved) for e in _runtests_entries(base_tree, base_src))
+    head_entries = Set((e.kind, e.key, e.unresolved) for e in _runtests_entries(ht, head_src))
     base_driver_includes = Set(_include_key_normalize(p) for p in _driver_reachable_include_paths(base_tree, base_src))
     head_driver_includes = Set(_include_key_normalize(p) for p in _driver_reachable_include_paths(ht, head_src))
     for ek in base_entries
         ek in head_entries && continue
-        kind, key = ek
+        kind, key, unresolved = ek
         if kind == :include
-            _runtests_include_removal_accounted_for(
+            !unresolved && _runtests_include_removal_accounted_for(
                 key,
                 root,
                 sha,
@@ -1535,17 +1584,18 @@ function _diff_runtests_removed!(
                 syntax_version,
             ) && continue
         elseif kind == :testset
-            _testset_title_in_head_includes(key, contexts, ht, head_src) && continue
+            !unresolved && _testset_title_in_head_includes(key, contexts, ht, head_src) && continue
         end
-        label = kind == :include ? "include($key)" : "@testset \"$key\""
-        _push_test_integrity!(
+        label = if kind == :include
+            unresolved ? key : "include($key)"
+        else
+            unresolved ? key : "@testset \"$key\""
+        end
+        _push_test_integrity_file!(
             diags,
             policy,
             TestIntegrityDetection.RUNTESTS_REMOVED,
             path,
-            head_src,
-            1,
-            min(ncodeunits(head_src), 4),
             "removed from test/runtests.jl: $label",
         )
     end
@@ -1912,7 +1962,8 @@ function run_test_integrity(
             st = diff_path_status(diff_scope, path)
             st == 'D' && continue
             changed = diff_changed_lines(diff_scope, path)
-            isempty(changed) && continue
+            runtests_in_diff = path == RUNTESTS_REL && st in ('A', 'M', 'R', 'C')
+            isempty(changed) && !runtests_in_diff && continue
         else
             changed = Set{Int}()
         end

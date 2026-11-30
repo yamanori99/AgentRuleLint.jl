@@ -39,6 +39,7 @@ end
 
 function format_human_loc(d::Violation)
     path = escape_human_output_text(d.path)
+    violation_is_file_level(d) && return path
     (d.span == Span(1, 1, 1, 1) && d.anchor_line == 1) && return path
     sl = d.span
     return "$(path):$(sl.start_line):$(sl.start_col)"
