@@ -13,7 +13,6 @@ run_source_mutation(;
     # When `--text` is dropped on `-diff` paths, fail-closed binary handling still blocks
     # silent misses unless the probe-binary guard is weakened (detector then exits 2).
     extra_patches = [
-        "text && push!(args, \"--text\")" => "false",
         """throw(GitError("git diff numstat probe binary for path=\$(path) (fail closed)"))""" =>
             "return lines",
     ],

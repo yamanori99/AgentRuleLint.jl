@@ -48,7 +48,10 @@ agentrulelint explain <rule-id>
 ```
 
 `check --diff` checks only the changes since the given ref, and reads the rules
-from that ref, so a change cannot relax the rules that judge it. Coding agents
+from that ref, so a change cannot relax the rules that judge it. Plain `check`
+lints tracked files (including those that match `.gitignore`) and untracked files
+that are not ignored; ignored-only paths are skipped locally, while CI still lints
+committed tracked files. Coding agents
 should run `check` (human output) or `check --format json` for automation;
 [docs/for-agents.md](docs/for-agents.md) has the full workflow.
 says how to act on the result.
