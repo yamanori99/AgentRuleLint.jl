@@ -95,18 +95,19 @@ active=0
 while IFS= read -r jl; do
     if (( active >= jobs )); then
         wait -n
-        ((active--))
+        active=$((active - 1))
     fi
     bash "${one_sh}" "${jl}" &
-    ((active++))
+    active=$((active + 1))
 done < "${list_file}"
 
 while (( active > 0 )); do
     wait -n
-    ((active--))
+    active=$((active - 1))
 done
 
-export JULIACHECK_INVEST_OUT JULIACHECK_INVEST_LABEL pin list_file runs_dir partial_dir work
+export JULIACHECK_INVEST_OUT JULIACHECK_INVEST_LABEL
+export pin="${pin}" list_file="${list_file}" runs_dir="${runs_dir}" partial_dir="${partial_dir}" work="${work}"
 python3 - <<'PY'
 import hashlib, json, os, re
 from collections import Counter, defaultdict
