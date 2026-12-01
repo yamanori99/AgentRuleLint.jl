@@ -1,1 +1,2 @@
-*.jl text eol=lf
+* text=auto eol=lf
+docs/assets/avatar.png binary
