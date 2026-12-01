@@ -18,5 +18,6 @@ try
     end
 finally
     close(fh)
-    open(path, "w")
+    open(path, "w") do io
+    end
 end

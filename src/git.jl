@@ -31,47 +31,46 @@ function _task_tls()
     return task_local_storage()
 end
 
-const _PROCESS_EMPTY_GLOBAL = Base.OncePerProcess{String}() do
-    # GIT_CONFIG_GLOBAL=NUL does not work with bundled Git for Windows (observed on runner:
-    # https://github.com/yamanori99/AgentRuleLint.jl/actions/runs/46567024129).
+"""Create an empty global git config in a fresh temp directory (every scope and OS uses this)."""
+function _new_empty_git_config()
     wdir = mktempdir(prefix = "agentrulelint-git-global-")
     cfg = joinpath(wdir, "gitconfig")
     touch(cfg)
-    return cfg
+    return (path = cfg, workdir = wdir)
 end
 
-"""Fail closed if a process-wide empty global config path is no longer empty."""
-function _assert_process_empty_global!(path::AbstractString)
+const _PROCESS_EMPTY_GLOBAL = Base.OncePerProcess{String}() do
+    # GIT_CONFIG_GLOBAL=NUL does not work with bundled Git for Windows (observed on runner:
+    # https://github.com/yamanori99/AgentRuleLint.jl/actions/runs/46567024129).
+    return _new_empty_git_config().path
+end
+
+"""Fail closed if the global git config path is missing or not empty."""
+function _assert_empty_git_config!(path::AbstractString)
     p = String(path)
-    p == "/dev/null" && return nothing
-    isfile(p) || throw(InternalError("process-wide git global config is missing ($p)"))
+    isfile(p) || throw(InternalError("git global config is missing ($p)"))
     filesize(p) == 0 ||
-        throw(InternalError("process-wide git global config is not empty ($p, size=$(filesize(p)))"))
+        throw(InternalError("git global config is not empty ($p, size=$(filesize(p)))"))
     return nothing
 end
 
 """Process-wide empty global git config path (one empty file per process; not task-local scope)."""
 function _process_empty_global_config_path()
     path = _PROCESS_EMPTY_GLOBAL()
-    _assert_process_empty_global!(path)
+    _assert_empty_git_config!(path)
     return path
-end
-
-function _scope_empty_global_config_path()
-    Sys.iswindows() || return "/dev/null"
-    wdir = mktempdir()
-    cfg = joinpath(wdir, "gitconfig")
-    touch(cfg)
-    return (path = cfg, workdir = wdir)
 end
 
 function _git_global_config_path()
     tls = _task_tls()
-    if haskey(tls, _TLS_GLOBAL_CONFIG)
-        return tls[_TLS_GLOBAL_CONFIG]::String
+    path = if haskey(tls, _TLS_GLOBAL_CONFIG)
+        tls[_TLS_GLOBAL_CONFIG]::String
+    else
+        # Parallel test tasks may call git without `git_run_scope`; use the process-wide empty config.
+        _PROCESS_EMPTY_GLOBAL()
     end
-    # Parallel test tasks may call git without `git_run_scope`; use the process-wide empty config.
-    return _process_empty_global_config_path()
+    _assert_empty_git_config!(path)
+    return path
 end
 
 function _git_isolated_overrides()
@@ -175,13 +174,9 @@ function git_run_scope(f)
     saved_runtime = get(tls, _TLS_RUNTIME, nothing)
     scope_workdir = nothing
     try
-        if Sys.iswindows()
-            scoped = _scope_empty_global_config_path()
-            tls[_TLS_GLOBAL_CONFIG] = scoped.path
-            scope_workdir = scoped.workdir
-        else
-            tls[_TLS_GLOBAL_CONFIG] = "/dev/null"
-        end
+        scoped = _new_empty_git_config()
+        tls[_TLS_GLOBAL_CONFIG] = scoped.path
+        scope_workdir = scoped.workdir
         return f()
     finally
         _git_restore_tls!(tls, saved_config, saved_runtime, scope_workdir)

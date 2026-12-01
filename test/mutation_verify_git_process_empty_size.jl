@@ -8,7 +8,7 @@ try
     end
     caught = false
     try
-        AgentRuleLint._assert_process_empty_global!(bad)
+        AgentRuleLint._assert_empty_git_config!(bad)
     catch err
         err isa InterruptException && rethrow()
         if err isa AgentRuleLint.InternalError

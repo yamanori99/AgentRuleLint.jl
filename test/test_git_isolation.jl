@@ -82,7 +82,7 @@ end
         open(bad, "w") do io
             write(io, "x")
         end
-        @test_throws AgentRuleLint.InternalError AgentRuleLint._assert_process_empty_global!(bad)
+        @test_throws AgentRuleLint.InternalError AgentRuleLint._assert_empty_git_config!(bad)
     finally
         rm(bad, force = true)
     end
@@ -99,13 +99,27 @@ end
         @test_throws AgentRuleLint.InternalError AgentRuleLint._git_global_config_path()
     finally
         close(fh)
-        open(path, "w")
+        open(path, "w") do io
+        end
     end
     @test filesize(path) == 0
 end
 
+@testset "non-empty scoped global config fails closed inside git_run_scope" begin
+    AgentRuleLint.git_run_scope() do
+        path = AgentRuleLint._git_global_config_path()
+        open(path, "r+") do fh
+            write(fh, "x")
+            flush(fh)
+            @test_throws AgentRuleLint.InternalError AgentRuleLint._git_global_config_path()
+        end
+        open(path, "w") do io
+        end
+        @test filesize(path) == 0
+    end
+end
+
 @testset "git_run_scope uses a fresh empty config, not the process fallback" begin
-    Sys.iswindows() || return
     proc_path = AgentRuleLint._process_empty_global_config_path()
     AgentRuleLint.git_run_scope() do
         scope_path = AgentRuleLint._git_global_config_path()

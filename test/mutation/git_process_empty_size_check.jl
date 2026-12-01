@@ -3,7 +3,7 @@ include("mutation_lib.jl")
 run_source_mutation(;
     name = "process-wide git global config size-0 guard",
     rel_path = "src/git.jl",
-    needle = "    filesize(p) == 0 ||\n        throw(InternalError(\"process-wide git global config is not empty (\$p, size=\$(filesize(p)))\"))",
+    needle = "    filesize(p) == 0 ||\n        throw(InternalError(\"git global config is not empty (\$p, size=\$(filesize(p)))\"))",
     replacement = "    true || throw(InternalError(\"mutation bypass\"))",
     replace_count = 1,
     verify = root -> begin
