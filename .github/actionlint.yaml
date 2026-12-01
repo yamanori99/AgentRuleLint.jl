@@ -3,3 +3,6 @@ paths:
   .github/workflows/Daily.yml:
     ignore:
       - 'label "xcode-27" is unknown'
+  .github/workflows/windows-support.yml:
+    ignore:
+      - 'label "xcode-27" is unknown'
