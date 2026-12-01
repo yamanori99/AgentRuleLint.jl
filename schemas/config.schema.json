@@ -107,6 +107,22 @@
           "required": [],
           "type": "object"
         },
+        "diff-symlink": {
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
         "expect-audit": {
           "additionalProperties": false,
           "properties": {
