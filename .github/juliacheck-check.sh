@@ -18,8 +18,8 @@ if [[ ! -f "${project}/Project.toml" ]]; then
 fi
 
 pin=""
-if [[ -f "${project}/Manifest.toml" ]]; then
-    pin="$("${root}/.github/juliacheck-pin.sh" "${project}/Manifest.toml")"
+if [[ -f "${project}/Project.toml" ]]; then
+    pin="$("${root}/.github/juliacheck-pin.sh" "${project}")"
 fi
 if [[ -z "${pin}" ]]; then
     pin="$(tr -d '[:space:]' < "${root}/.github/juliacheck-rev" 2>/dev/null || true)"

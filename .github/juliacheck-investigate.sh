@@ -11,8 +11,8 @@ record_py="${root}/.github/juliacheck-record-result.py"
 : "${JULIACHECK_INVEST_LABEL:?unpatched}"
 
 pin_sh="${root}/.github/juliacheck-pin.sh"
-if [[ -f "${JULIACHECK_PROJECT}/Manifest.toml" ]]; then
-    pin="$("${pin_sh}" "${JULIACHECK_PROJECT}/Manifest.toml")"
+if [[ -f "${JULIACHECK_PROJECT}/Project.toml" ]]; then
+    pin="$("${pin_sh}" "${JULIACHECK_PROJECT}")"
 else
     pin="$(tr -d '[:space:]' < "${root}/.github/juliacheck-rev" | sed 's/^v//')"
 fi
@@ -138,6 +138,43 @@ if summary:
                 f"{'yes' if row['crashed'] else 'no'} | `{row['first_error_line']}` |\n"
             )
         fh.write(f"\nBoundsError crashes (minimal): **{crash_count}**\n")
+PY
+
+probe_log="${JULIACHECK_INVEST_OUT}/call-name-probe.txt"
+echo "juliacheck-investigate: probing get_call_name_from_call_node for Base.empty!()"
+set +e
+"${juliacheck_julia[@]}" --startup-file=no --project="${JULIACHECK_PROJECT}" \
+    "${root}/.github/juliacheck-probe-call-name.jl" 'Base.empty!()' \
+    >"${probe_log}" 2>&1
+probe_ec=$?
+set -e
+cat "${probe_log}"
+if (( probe_ec != 0 )); then
+    echo "juliacheck-investigate: call-name probe failed (exit=${probe_ec})" >&2
+fi
+
+export probe_log="${probe_log}"
+python3 - <<'PY'
+import json, os
+from pathlib import Path
+
+out_dir = Path(os.environ["JULIACHECK_INVEST_OUT"])
+inv = json.loads((out_dir / "investigation.json").read_text(encoding="utf-8"))
+probe = Path(os.environ["probe_log"]).read_text(encoding="utf-8", errors="replace")
+inv["qualified_call_name_probe"] = probe.strip()
+inv["refinement"] = (
+    "Base.empty!() does not crash unpatched: qualified calls use a dot callee; "
+    "get_call_name_from_call_node stringifies the first child (e.g. (. Base empty!)), "
+    "which typically does not endswith('!'), so is_mutating_call does not reach children(node)[2]."
+)
+(out_dir / "investigation.json").write_text(json.dumps(inv, indent=2) + "\n", encoding="utf-8")
+summary = os.environ.get("GITHUB_STEP_SUMMARY")
+if summary:
+    with open(summary, "a", encoding="utf-8") as fh:
+        fh.write("\n### `get_call_name_from_call_node` probe (`Base.empty!()`)\n\n")
+        fh.write("```text\n")
+        fh.write(probe.strip() + "\n")
+        fh.write("```\n")
 PY
 
 echo "juliacheck-investigate: wrote ${JULIACHECK_INVEST_OUT}/investigation.json (crashes=${crash_count})"

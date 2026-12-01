@@ -1,18 +1,34 @@
 #!/usr/bin/env bash
-# Print JuliaCheck version from a Manifest.toml ([[deps.JuliaCheck]] block).
+# Print pinned JuliaCheck version from an activated project (Pkg.dependencies).
 set -euo pipefail
-manifest="${1:?manifest path required}"
-if [[ ! -f "${manifest}" ]]; then
-    echo "juliacheck-pin: missing manifest: ${manifest}" >&2
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+project="${1:-${root}/.github/juliacheck}"
+
+if [[ ! -f "${project}/Project.toml" ]]; then
+    echo "juliacheck-pin: missing project: ${project}" >&2
     exit 1
 fi
-awk '
-/^\[\[deps\.JuliaCheck\]\]/ { inblock = 1; next }
-/^\[\[/ { if (inblock) exit; inblock = 0 }
-inblock && /^version = / {
-    gsub(/^version = "/, "", $0)
-    gsub(/"$/, "", $0)
-    print $0
-    exit
-}
-' "${manifest}"
+
+julia_cmd=(julia +1.13)
+if [[ -n "${JULIACHECK_JULIA:-}" ]]; then
+    read -r -a julia_cmd <<< "${JULIACHECK_JULIA}"
+fi
+
+echo "juliacheck-pin: reading JuliaCheck version from project=${project}" >&2
+pin="$("${julia_cmd[@]}" --startup-file=no --project="${project}" -e '
+using Pkg
+const JULIACHECK_UUID = Base.UUID("7b5e9987-6321-4ad2-a98c-8fb2c158333b")
+deps = Pkg.dependencies()
+haskey(deps, JULIACHECK_UUID) || error("JuliaCheck UUID not found in active project")
+v = string(deps[JULIACHECK_UUID].version)
+isempty(strip(v)) && error("JuliaCheck version is empty")
+print(v)
+')"
+
+if [[ -z "${pin}" ]]; then
+    echo "juliacheck-pin: JuliaCheck version is empty after Pkg.dependencies()" >&2
+    exit 1
+fi
+
+echo "${pin}"

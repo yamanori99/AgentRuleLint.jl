@@ -33,7 +33,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "step: instantiate JuliaCheck 0.54.1 at .github/juliacheck"
           julia +1.13 --startup-file=no --project=.github/juliacheck -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+          echo "step: verify JuliaCheck version via Pkg.dependencies()"
+          pin="$(./.github/juliacheck-pin.sh .github/juliacheck)"
+          echo "JuliaCheck pin=${pin}"
           echo "JULIACHECK_PROJECT=${GITHUB_WORKSPACE}/.github/juliacheck" >> "${GITHUB_ENV}"
 
       - name: Minimal cases (unpatched 0.54.1)
@@ -47,20 +51,7 @@ jobs:
 
       - name: Patched JuliaCheck source + env
         shell: bash
-        run: |
-          set -euo pipefail
-          pin="$(./.github/juliacheck-pin.sh .github/juliacheck/Manifest.toml)"
-          tag="v${pin}"
-          patched_src="${RUNNER_TEMP}/JuliaCheck-patched"
-          patched_env="${RUNNER_TEMP}/jc-env-patched"
-          rm -rf "${patched_src}" "${patched_env}"
-          git clone --depth 1 --branch "${tag}" https://github.com/tiobe/JuliaCheck.jl.git "${patched_src}"
-          export JULIACHECK_ROOT="${patched_src}"
-          chmod +x .github/juliacheck-apply-patch.sh
-          ./.github/juliacheck-apply-patch.sh
-          cp -a .github/juliacheck "${patched_env}"
-          julia +1.13 --startup-file=no --project="${patched_env}" -e "using Pkg; Pkg.develop(path=\"${patched_src}\"); Pkg.precompile()"
-          echo "JULIACHECK_PROJECT_PATCHED=${patched_env}" >> "${GITHUB_ENV}"
+        run: ./.github/juliacheck-setup-patched.sh
 
       - name: Minimal cases (patched)
         id: investigate-patched
