@@ -51,7 +51,7 @@
         end
         # Earlier binding: `sk = string(kind(node))` then `string(sk) == ...`
         if occursin(r"=\s*string\s*\(\s*(?:syntax_kind|kind)\s*\(", text) &&
-            occursin(_string_kind_alias_compare, text)
+                occursin(_string_kind_alias_compare, text)
             return "string(kind) alias compared as string"
         end
         return nothing
