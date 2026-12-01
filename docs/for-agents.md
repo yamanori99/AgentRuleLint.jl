@@ -61,9 +61,12 @@ as the blocking result. It always uses the base-branch linter; that is the merge
 gate.
 
 The job **Preview (AgentRuleLint.jl, dogfood head linter) - Julia 1.13** runs the
-same diff with the linter built from the PR head. It fails on must-fix findings
-from that run but is not a substitute for the Guardrails gate. When base and head
-linters disagree, the job log lists both finding sets.
+same diff with the linter built from the PR head. It is red only when the head
+run exits 2 or 3, when setup fails, or when the compare step fails. Must-fix on
+the head run and differences versus the base linter are expected when rules or
+config change; they appear in the run summary, not as a failed job. It is not a
+substitute for the Guardrails gate. The job has `permissions: contents: read`
+only and does not use repository secrets to run PR code.
 
 The job **Needs approval (AgentRuleLint.jl, dogfood) - Julia 1.13** is red when
 there are needs-approval findings or when the approval count could not be

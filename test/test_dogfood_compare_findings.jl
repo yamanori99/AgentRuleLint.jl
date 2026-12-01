@@ -1,6 +1,16 @@
 using Test
 
-const _COMPARE = joinpath(ROOT, "scripts", "dogfood_compare_findings.py")
+const _COMPARE = joinpath(ROOT, "scripts", "dogfood_compare_findings.jl")
+
+function _julia_compare_cmd(base::AbstractString, head::AbstractString)
+    env = copy(ENV)
+    env["JULIA_LOAD_PATH"] = "@:@stdlib"
+    return setenv(
+        `julia +1.13 --startup-file=no --project=$(ROOT) $(_COMPARE) $base $head`,
+        env;
+        dir = ROOT,
+    )
+end
 
 function _write_jsonl(path::AbstractString, diags::Vector{<:AbstractDict})
     return open(path, "w") do io
@@ -12,7 +22,7 @@ function _write_jsonl(path::AbstractString, diags::Vector{<:AbstractDict})
     end
 end
 
-@testset "dogfood_compare_findings.py" begin
+@testset "dogfood_compare_findings.jl" begin
     dir = mktempdir()
     try
         base = joinpath(dir, "base.jsonl")
@@ -29,7 +39,13 @@ end
         )
         _write_jsonl(base, [shared])
         _write_jsonl(head, [shared])
-        out = read(`python3 $(_COMPARE) $base $head`, String)
+        stdout = IOBuffer()
+        proc = run(
+            ignorestatus(pipeline(_julia_compare_cmd(base, head); stdout)),
+            wait = true,
+        )
+        @test proc.exitcode == 0
+        out = String(take!(stdout))
         @test occursin("finding sets match", out)
 
         only = Dict(
@@ -43,10 +59,36 @@ end
             "message" => "protected",
         )
         _write_jsonl(head, [shared, only])
-        out = read(`python3 $(_COMPARE) $base $head`, String)
+        stdout = IOBuffer()
+        proc = run(
+            ignorestatus(pipeline(_julia_compare_cmd(base, head); stdout)),
+            wait = true,
+        )
+        @test proc.exitcode == 0
+        out = String(take!(stdout))
         @test occursin("finding sets differ", out)
         @test occursin("only in head linter", out)
         @test occursin("only-head:", out)
+
+        summary = joinpath(dir, "summary.md")
+        env_summary = copy(ENV)
+        env_summary["JULIA_LOAD_PATH"] = "@:@stdlib"
+        env_summary["GITHUB_STEP_SUMMARY"] = summary
+        proc = run(
+            ignorestatus(
+                setenv(
+                    `julia +1.13 --startup-file=no --project=$(ROOT) $(_COMPARE) $base $head`,
+                    env_summary;
+                    dir = ROOT,
+                ),
+            );
+            wait = true,
+        )
+        @test proc.exitcode == 0
+        @test isfile(summary)
+        sum_text = read(summary, String)
+        @test occursin("Only in head linter", sum_text)
+        @test occursin("CI.yml", sum_text)
     finally
         rm(dir; force = true, recursive = true)
     end

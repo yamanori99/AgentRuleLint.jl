@@ -571,7 +571,10 @@ jobs:
           if-no-files-found: error
 
   # Informational: same PR diff judged by the HEAD package (rules/config at PR tip).
+  # Fails only on head dogfood exit 2/3, setup exit 125, or compare failure.
+  # Must-fix (exit 1) and base-vs-head finding drift do not fail this job.
   # Not continue-on-error; not a branch-protection gate (see CONTRIBUTING.md).
+  # permissions: contents read only; checkout uses persist-credentials: false (no secrets).
   dogfood-head:
     name: Preview (AgentRuleLint.jl, dogfood head linter) - Julia 1.13 - ubuntu-latest - x64
     if: github.event_name == 'pull_request'
@@ -633,9 +636,17 @@ jobs:
           head_exit=$?
           set -e
 
-          compare_text="$(python3 "${ws}/scripts/dogfood_compare_findings.py" \
-            "${base_out}/dogfood.jsonl" "${head_out}/dogfood.jsonl")"
+          compare_ec=0
+          compare_text="$(
+            JULIA_LOAD_PATH='@:@stdlib' julia --startup-file=no --project="${ws}" \
+              "${ws}/scripts/dogfood_compare_findings.jl" \
+              "${base_out}/dogfood.jsonl" "${head_out}/dogfood.jsonl" 2>&1
+          )" || compare_ec=$?
           printf '%s\n' "${compare_text}"
+          if [[ "${compare_ec}" -ne 0 ]]; then
+            echo "ci_dogfood_head: compare script failed (exit ${compare_ec})" >&2
+            exit "${compare_ec}"
+          fi
 
           if [[ "${compare_text}" != *"finding sets match"* ]]; then
             echo "ci_dogfood_head: --- human output (base linter) ---"
@@ -645,7 +656,22 @@ jobs:
           fi
 
           echo "ci_dogfood_head: base_exit=${base_exit} head_exit=${head_exit}" >&2
-          exit "${head_exit}"
+          case "${head_exit}" in
+            0 | 1)
+              exit 0
+              ;;
+            2 | 3)
+              echo "ci_dogfood_head: head linter failed (exit ${head_exit})" >&2
+              exit "${head_exit}"
+              ;;
+            125)
+              echo "ci_dogfood_head: head linter setup failed (exit 125)" >&2
+              exit 125
+              ;;
+            *)
+              die "unexpected head_exit=${head_exit}"
+              ;;
+          esac
 
       - name: Dogfood head left checkout clean
         if: always()
