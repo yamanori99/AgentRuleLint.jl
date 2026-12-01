@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Config: presets as frozen rule level sets ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283))
+
+Built-in presets (`shell-safety`, `moved-definition`, `unsafe-boundary/strict`) are
+defined once in `src/presets.jl` as fixed `(rule id => level)` sets derived from each
+rule's `RuleDef`. Enabling a preset turns on its rules at those levels; an optional
+`[rules.<id>]` table still overrides `level`. Preset contents are pinned in
+`test/goldens/presets/levels.txt` (change only with a minor version bump).
+
 ### manifest-sync: sort project `[sources]` by package name only ([#318](https://github.com/yamanori99/AgentRuleLint.jl/issues/318))
 
 Julia 1.13 compares both elements of `Pair` during `sort` on `collect(sources)`;
