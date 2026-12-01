@@ -31,11 +31,38 @@ function _task_tls()
     return task_local_storage()
 end
 
+function _git_temp_dir_display()
+    return get(ENV, "TMPDIR", tempdir())
+end
+
+function _raise_git_config_temp_error!(err, stage::AbstractString)
+    err isa InterruptException && rethrow()
+    if err isa SystemError || err isa Base.IOError
+        tmp = _git_temp_dir_display()
+        throw(
+            ConfigError(
+                "cannot create isolated git config temp directory ($stage) under $(repr(tmp)); " *
+                "ensure TMPDIR points to a writable directory",
+            ),
+        )
+    end
+    rethrow(err)
+end
+
 """Create an empty global git config in a fresh temp directory (every scope and OS uses this)."""
 function _new_empty_git_config()
-    wdir = mktempdir(prefix = "agentrulelint-git-global-")
+    local wdir
+    try
+        wdir = mktempdir(prefix = "agentrulelint-git-global-")
+    catch err
+        _raise_git_config_temp_error!(err, "mktempdir")
+    end
     cfg = joinpath(wdir, "gitconfig")
-    touch(cfg)
+    try
+        touch(cfg)
+    catch err
+        _raise_git_config_temp_error!(err, "touch gitconfig")
+    end
     return (path = cfg, workdir = wdir)
 end
 

@@ -119,6 +119,65 @@ end
     end
 end
 
+@testset "git_run_scope removes scope temp directory after body" begin
+    scope_workdir = Ref("")
+    AgentRuleLint.git_run_scope() do
+        path = AgentRuleLint._git_global_config_path()
+        scope_workdir[] = dirname(path)
+        @test isdir(scope_workdir[])
+    end
+    @test !isdir(scope_workdir[])
+end
+
+@testset "git_run_scope removes scope temp directory when body throws" begin
+    scope_workdir = Ref("")
+    @test_throws ErrorException AgentRuleLint.git_run_scope() do
+        path = AgentRuleLint._git_global_config_path()
+        scope_workdir[] = dirname(path)
+        error("git isolation scope cleanup probe")
+    end
+    @test !isdir(scope_workdir[])
+end
+
+@testset "unwritable TMPDIR fails closed with ConfigError" begin
+    Sys.isunix() || return
+    parent = mktempdir()
+    locked = joinpath(parent, "locked")
+    mkpath(locked)
+    chmod(locked, 0o000)
+    try
+        script = raw"""
+        using AgentRuleLint
+        try
+            AgentRuleLint.git_run_scope() do
+            end
+            exit(42)
+        catch err
+            err isa InterruptException && rethrow()
+            err isa AgentRuleLint.ConfigError || rethrow(err)
+            occursin("TMPDIR", err.msg) || exit(43)
+            occursin("writable", err.msg) || exit(44)
+            exit(0)
+        end
+        """
+        cmd = Cmd(
+            [
+                joinpath(Sys.BINDIR, Base.julia_exename()),
+                "--compiled-modules=existing",
+                "--startup-file=no",
+                "--project=$(ROOT)",
+                "-e",
+                script,
+            ],
+        )
+        proc = run(ignorestatus(setenv(cmd, "TMPDIR" => locked; dir = @__DIR__)))
+        @test proc.exitcode == 0
+    finally
+        chmod(locked, 0o700)
+        rm(parent, recursive = true, force = true)
+    end
+end
+
 @testset "git_run_scope uses a fresh empty config, not the process fallback" begin
     proc_path = AgentRuleLint._process_empty_global_config_path()
     AgentRuleLint.git_run_scope() do
