@@ -4,6 +4,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Ceilings exclude forbid-level rules ([#292](https://github.com/yamanori99/AgentRuleLint.jl/issues/292))
+
+**[CI-breaking]** `ratchet --write` no longer writes `[violations]` or `[expects]`
+entries for rules whose effective level is `forbid`. A hand-written ceilings
+entry for a forbid rule is a `ConfigError` (exit 2): forbid findings cannot be
+accepted by ceilings. `deny` and `warn` ceilings are unchanged.
+
 ### Config: presets as frozen rule level sets ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283))
 
 Built-in presets (`shell-safety`, `moved-definition`, `unsafe-boundary/strict`) are

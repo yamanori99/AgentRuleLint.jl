@@ -288,6 +288,106 @@
         end
     end
 
+    @testset "forbid rule in ceilings violations is ConfigError" begin
+        dir = abspath(mktempdir())
+        try
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, "a.jl"), "1\n")
+            write_ceilings!(
+                dir,
+                """
+                [violations."expect-audit"]
+                "a.jl" = 0
+                """,
+            )
+            err = try
+                prepare_plain_check_root!(dir)
+                AgentRuleLint.check(dir)
+                nothing
+            catch e
+                e
+            end
+            @test err isa AgentRuleLint.ConfigError
+            @test err.msg ==
+                "ceilings violations: rule expect-audit is forbid; forbid findings cannot be accepted by ceilings"
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "forbid rule in ceilings expects is ConfigError" begin
+        dir = abspath(mktempdir())
+        try
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, "a.jl"), "1\n")
+            write_ceilings!(
+                dir,
+                """
+                [expects."expect-audit"]
+                "a.jl" = 0
+                """,
+            )
+            err = try
+                prepare_plain_check_root!(dir)
+                AgentRuleLint.check(dir)
+                nothing
+            catch e
+                e
+            end
+            @test err isa AgentRuleLint.ConfigError
+            @test err.msg ==
+                "ceilings expects: rule expect-audit is forbid; forbid findings cannot be accepted by ceilings"
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "ratchet --write omits forbid-level project rules" begin
+        function forbid_project_cfg()
+            ver = agentrulelint_version_pin()
+            return """
+            agentrulelint_version = \"$(ver)\"
+
+            [rules.ceiling-ratchet]
+            level = \"forbid\"
+
+            [[project_rules]]
+            id = \"forbid-lit\"
+            level = \"forbid\"
+            paths = [\"hit.jl\"]
+            forbid_literals = [\"CEILING_TOKEN\"]
+            intent = \"\"
+            do_not = \"\"
+
+            [[project_rules]]
+            id = \"deny-lit\"
+            level = \"deny\"
+            paths = [\"hit.jl\"]
+            forbid_literals = [\"DENY_TOKEN\"]
+            intent = \"\"
+            do_not = \"\"
+            """
+        end
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), forbid_project_cfg())
+            write(
+                joinpath(dir, "hit.jl"),
+                "x = \"CEILING_TOKEN\"\ny = \"DENY_TOKEN\"\n",
+            )
+            git_commit_all!(dir, "c")
+            cd(dir) do
+                @test AgentRuleLint.cli_main(["ratchet", "--write"]) == 0
+                loaded = AgentRuleLint.load_ceilings(dir, AgentRuleLint.resolve_policy(dir))
+                @test !haskey(loaded.violations, "project/forbid-lit")
+                @test get(loaded.violations["project/deny-lit"], "hit.jl", 0) == 1
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "malformed and unknown rule id (exit 2 / ConfigError)" begin
         dir = abspath(mktempdir())
         try
