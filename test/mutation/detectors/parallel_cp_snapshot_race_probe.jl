@@ -27,9 +27,9 @@ copyfile_hits = Threads.Atomic{Int}(0)
                 _one_round_cp()
             end
         catch err
-            err isa IOError || err isa SystemError || rethrow(err)
+            err isa Base.IOError || err isa Base.SystemError || rethrow(err)
             Threads.atomic_add!(errors, 1)
-            err isa IOError && occursin("copyfile", sprint(showerror, err)) &&
+            err isa Base.IOError && occursin("copyfile", sprint(showerror, err)) &&
                 Threads.atomic_add!(copyfile_hits, 1)
         end
     end

@@ -18,7 +18,7 @@ function _one_round()
 end
 
 function _stress_round_failed!(err)
-    err isa IOError || err isa SystemError || rethrow(err)
+    err isa Base.IOError || err isa Base.SystemError || rethrow(err)
     Threads.atomic_add!(errors, 1)
     return nothing
 end
