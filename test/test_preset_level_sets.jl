@@ -24,17 +24,16 @@ end
         want = read(PRESET_LEVELS_GOLDEN, String)
         @test got == want
         for name in keys(AgentRuleLint.PRESET_RULE_TABLE_IDS)
-            @test haskey(AgentRuleLint.FROZEN_PRESET_LEVEL_SETS, String(name))
+            pairs = AgentRuleLint.frozen_preset_rule_level_pairs(String(name))
+            @test !isempty(pairs)
         end
     end
 
     @testset "levels derive from RuleDef.default_level" begin
-        for (name, pairs) in AgentRuleLint.FROZEN_PRESET_LEVEL_SETS
-            for (rid, lv) in pairs
-                def = AgentRuleLint.RULE_DEFS_BY_ID[rid]
-                @test def.default_level == lv
-                @test AgentRuleLint.rule_def_preset_name(def) == name
-            end
+        for row in AgentRuleLint.FROZEN_PRESET_RULE_LEVELS
+            def = AgentRuleLint.RULE_DEFS_BY_ID[row.rule]
+            @test def.default_level == row.level
+            @test AgentRuleLint.rule_def_preset_name(def) == row.preset
         end
     end
 

@@ -1,10 +1,9 @@
 # Frozen preset rule level sets (#283 step 4). Contents are pinned in test/goldens/presets/levels.txt.
 
-"""Built-in presets that only adjust policy (no dedicated `rules.<id>` row)."""
-const POLICY_ONLY_PRESET_RULE_SETS = Dict{String, Vector{Pair{String, Level.T}}}()
+const FrozenPresetRuleLevel = @NamedTuple{preset::String, rule::String, level::Level.T}
 
-function _build_frozen_preset_level_sets()::Dict{String, Vector{Pair{String, Level.T}}}
-    out = Dict{String, Vector{Pair{String, Level.T}}}()
+function _build_frozen_preset_rule_levels()::Tuple{Vararg{FrozenPresetRuleLevel}}
+    rows = FrozenPresetRuleLevel[]
     for name in sort(collect(String, keys(PRESET_RULE_TABLE_IDS)))
         rid = preset_rule_table_id(name)
         haskey(RULE_DEFS_BY_ID, rid) ||
@@ -12,31 +11,32 @@ function _build_frozen_preset_level_sets()::Dict{String, Vector{Pair{String, Lev
         def = RULE_DEFS_BY_ID[rid]
         def.origin == Origin.PRESET ||
             throw(InternalError("preset rule '$rid' must have Origin.PRESET"))
-        out[name] = Pair{String, Level.T}[rid => def.default_level]
+        push!(rows, (preset = name, rule = rid, level = def.default_level))
     end
-    return out
+    return Tuple(rows)
 end
 
-const FROZEN_PRESET_LEVEL_SETS = _build_frozen_preset_level_sets()
+const FROZEN_PRESET_RULE_LEVELS = _build_frozen_preset_rule_levels()
 
-function frozen_preset_rule_level_pairs(preset_name::String)::Vector{Pair{String, Level.T}}
-    return get(FROZEN_PRESET_LEVEL_SETS, preset_name, Pair{String, Level.T}[])
+function frozen_preset_rule_level_pairs(preset_name::String)::Tuple{Vararg{Pair{String, Level.T}}}
+    out = Pair{String, Level.T}[]
+    for row in FROZEN_PRESET_RULE_LEVELS
+        row.preset == preset_name && push!(out, row.rule => row.level)
+    end
+    return Tuple(out)
 end
 
 function preset_frozen_default_level(preset_name::String, rule_id::String)::Level.T
-    pairs = frozen_preset_rule_level_pairs(preset_name)
-    for p in pairs
-        p.first == rule_id && return p.second
+    for (rid, lv) in frozen_preset_rule_level_pairs(preset_name)
+        rid == rule_id && return lv
     end
     throw(InternalError("preset '$preset_name' has no frozen level for rule '$rule_id'"))
 end
 
 function format_frozen_preset_levels_golden()::String
     io = IOBuffer()
-    for name in sort(collect(String, keys(FROZEN_PRESET_LEVEL_SETS)))
-        for (rid, lv) in frozen_preset_rule_level_pairs(name)
-            println(io, name, '\t', rid, '\t', wire_name(lv))
-        end
+    for row in FROZEN_PRESET_RULE_LEVELS
+        println(io, row.preset, '\t', row.rule, '\t', wire_name(row.level))
     end
     text = String(take!(io))
     endswith(text, '\n') || (text *= '\n')
