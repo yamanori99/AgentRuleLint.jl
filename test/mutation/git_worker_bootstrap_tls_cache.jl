@@ -1,13 +1,32 @@
 include("mutation_lib.jl")
 
 run_source_mutation(;
-    name = "git_worker_bootstrap caches process global in TLS",
+    name = "git global config path skips empty assert",
     rel_path = "src/git.jl",
-    needle = "function git_runtime()",
-    replacement = "function git_worker_bootstrap!()\n    tls = _task_tls()\n    haskey(tls, _TLS_GLOBAL_CONFIG) && return nothing\n    tls[_TLS_GLOBAL_CONFIG] = _process_empty_global_config_path()\n    return nothing\nend\n\nfunction git_runtime()",
+    needle = raw"""function _git_global_config_path()
+        tls = _task_tls()
+        path = if haskey(tls, _TLS_GLOBAL_CONFIG)
+            tls[_TLS_GLOBAL_CONFIG]::String
+        else
+            # Parallel test tasks may call git without `git_run_scope`; use the process-wide empty config.
+            _PROCESS_EMPTY_GLOBAL()
+        end
+        _assert_empty_git_config!(path)
+        return path
+    end""",
+    replacement = raw"""function _git_global_config_path()
+        tls = _task_tls()
+        path = if haskey(tls, _TLS_GLOBAL_CONFIG)
+            tls[_TLS_GLOBAL_CONFIG]::String
+        else
+            # Parallel test tasks may call git without `git_run_scope`; use the process-wide empty config.
+            _PROCESS_EMPTY_GLOBAL()
+        end
+        return path
+    end""",
     replace_count = 1,
     verify = root -> begin
-        cmd = _julia_project_cmd(root, "test/mutation_verify_git_worker_bootstrap_tls.jl")
+        cmd = _julia_project_cmd(root, "test/mutation_verify_git_process_empty_size.jl")
         return mutation_verify_detected(cmd; dir = root)
     end,
 )
