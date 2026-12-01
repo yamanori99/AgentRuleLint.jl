@@ -1,0 +1,15 @@
+# Isolated ReLint pin for CI only (not loaded by the package or test project).
+name = "AgentRuleLintReLint"
+uuid = "b3220000-0000-4000-8000-000000000322"
+version = "0.0.0"
+
+[deps]
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+ReLint = "b3cc710f-9c33-5bdb-a03d-a94903873e97"
+
+[sources]
+ReLint = {rev = "v0.1.16", url = "https://github.com/RelationalAI-oss/ReLint.jl"}
+
+[compat]
+JSON = "1"
+julia = "1.13"

@@ -1,0 +1,77 @@
+name: Conventions (ReLint.jl)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  relint:
+    name: Conventions (ReLint.jl) - Julia 1.13 - ubuntu-latest - x64
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: "1.13"
+
+      - name: ReLint pin
+        id: relint-rev
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev="$(tr -d '[:space:]' < .github/relint-rev)"
+          if [[ ! "${rev}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "relint job: pin missing or invalid in .github/relint-rev (expected vX.Y.Z tag)" >&2
+            exit 1
+          fi
+          echo "rev=${rev}" >> "${GITHUB_OUTPUT}"
+
+      - name: Instantiate ReLint CI environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          julia +1.13 --startup-file=no --project=.github/relint -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+
+      - name: Run ReLint (all built-in rules)
+        shell: bash
+        env:
+          RELINT_OUT: ${{ runner.temp }}/relint
+        run: |
+          set -euo pipefail
+          mkdir -p "${RELINT_OUT}"
+          set +e
+          julia +1.13 --startup-file=no --project=.github/relint \
+            .github/relint/run.jl "${GITHUB_WORKSPACE}" "${RELINT_OUT}"
+          code=$?
+          set -e
+          if [[ "${code}" -ne 0 ]] && [[ "${code}" -ne 1 ]]; then
+            echo "ReLint exited with unexpected code ${code}" >&2
+            exit "${code}"
+          fi
+          if [[ "${code}" -eq 1 ]]; then
+            echo "ReLint reported findings (fail-closed)." >&2
+            exit 1
+          fi
+          echo "ReLint: no findings."
+
+      - name: Upload ReLint report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: relint-report
+          path: ${{ runner.temp }}/relint/
+          retention-days: 30
+          if-no-files-found: error
