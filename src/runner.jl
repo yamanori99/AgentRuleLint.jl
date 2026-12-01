@@ -98,14 +98,16 @@ function build_file_context(
             parse_error = err
         end
     end
-    expects = if julia_source_path(relpath)
+    expects = if symlink_text_only
+        ExpectLine[]
+    elseif julia_source_path(relpath)
         tree === nothing ?
             extract_expect_lines_text(parsed.normalized) :
             extract_expect_lines(parsed.normalized, tree)
     else
         extract_expect_lines_text(parsed.normalized)
     end
-    return FileContext(parsed, tree, expects, Violation[], syntax_version, parse_error)
+    return FileContext(parsed, tree, expects, Violation[], syntax_version, parse_error, symlink_text_only)
 end
 
 function is_violation_hit(d::Violation)
@@ -145,6 +147,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     all_diags = Violation[]
 
     for fc in contexts
+        file_context_symlink_text_only(fc) && continue
         if julia_source_path(fc.parsed.path)
             append!(all_diags, expect_audit_diagnostics(fc, policy))
         else
@@ -173,6 +176,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
 
     used_by_path = Dict{String, Set{Int}}()
     for (fc, rel) in zip(contexts, rel_files)
+        file_context_symlink_text_only(fc) && continue
         path_diags = Violation[]
         idxs = Int[]
         for (di, d) in enumerate(all_diags)
@@ -198,7 +202,8 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     end
 
     for fc in contexts
-        used = used_by_path[fc.parsed.path]
+        file_context_symlink_text_only(fc) && continue
+        used = get(used_by_path, fc.parsed.path, Set{Int}())
         append!(all_diags, unused_expect_diagnostics(fc.expects, used, fc, policy, all_diags))
     end
 

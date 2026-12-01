@@ -1132,6 +1132,7 @@ function _read_suite_test_file(
     end
     fc = _context_for_path(contexts, norm)
     if fc !== nothing
+        file_context_symlink_text_only(fc) && return nothing
         if fc.tree !== nothing
             return (fc.parsed.normalized, fc.tree)
         end
@@ -1147,6 +1148,7 @@ function _read_suite_test_file(
     end
     ap = joinpath(abspath(root), norm)
     isfile(ap) || return nothing
+    worktree_path_is_symlink(root, norm) && return nothing
     src = normalize_source(read(ap, String))
     tree = _parse_suite_source(src, norm, syntax_version; fail_closed_parse = fail_closed_parse)
     tree === nothing && return nothing
@@ -1368,8 +1370,14 @@ function _push_assertion_ratchet_incomplete!(
         contexts::Vector{FileContext},
     )
     head_src = _head_runtests_normalized(contexts, root)
-    isempty(head_src) && isfile(joinpath(abspath(root), RUNTESTS_REL)) &&
-        (head_src = normalize_source(read(joinpath(abspath(root), RUNTESTS_REL), String)))
+    if isempty(head_src) && isfile(joinpath(abspath(root), RUNTESTS_REL))
+        ap = joinpath(abspath(root), RUNTESTS_REL)
+        raw =
+            worktree_path_is_symlink(root, RUNTESTS_REL) ?
+            read_worktree_symlink_text(ap) :
+            read(ap, String)
+        head_src = normalize_source(String(raw))
+    end
     isempty(head_src) && (head_src = " ")
     push_analysis_incomplete!(
         diags,
@@ -1392,6 +1400,9 @@ function _diff_assertion_ratchet!(
         contexts::Vector{FileContext},
         syntax_version::VersionNumber,
     )
+    for fc in contexts
+        fc.parsed.path == RUNTESTS_REL && file_context_symlink_text_only(fc) && return nothing
+    end
     sha = git_resolve_commit_sha(root, diff_base)
     head_src = _head_runtests_normalized(contexts, root)
     head_tree = nothing
@@ -1658,7 +1669,11 @@ function _head_runtests_normalized(contexts::Vector{FileContext}, root::Abstract
     end
     ap = joinpath(abspath(root), RUNTESTS_REL)
     isfile(ap) || return ""
-    return normalize_source(read(ap, String))
+    raw =
+        worktree_path_is_symlink(root, RUNTESTS_REL) ?
+        read_worktree_symlink_text(ap) :
+        read(ap, String)
+    return normalize_source(String(raw))
 end
 
 function _base_runtests_include_set(
@@ -1680,10 +1695,15 @@ function _head_runtests_include_set(
         syntax_version::VersionNumber,
     )
     isempty(head_src) && return Set{String}()
+    greentree = tree
+    if greentree === nothing
+        greentree = _parse_suite_source_fail_closed(head_src, RUNTESTS_REL, syntax_version)
+        greentree === nothing && return Set{String}()
+    end
     return Set(
         _normalize_test_include_path(p) for p in literal_include_graph(
                 head_src;
-                tree = tree,
+                tree = greentree,
                 syntax_version = syntax_version,
             ) if p != RUNTESTS_REL
     )
@@ -1701,7 +1721,13 @@ function _diff_anchor_for_deleted(diff_scope::DiffScope, contexts::Vector{FileCo
         fc.parsed.path == RUNTESTS_REL && return (RUNTESTS_REL, fc.parsed.normalized)
     end
     ap = joinpath(abspath(root), RUNTESTS_REL)
-    isfile(ap) && return (RUNTESTS_REL, normalize_source(read(ap, String)))
+    if isfile(ap)
+        src =
+            worktree_path_is_symlink(root, RUNTESTS_REL) ?
+            read_worktree_symlink_text(ap) :
+            read(ap, String)
+        return (RUNTESTS_REL, normalize_source(String(src)))
+    end
     for f in diff_scope.files
         f.status in ('A', 'M') && return (f.path, "")
     end
@@ -1910,12 +1936,16 @@ function run_test_integrity(
         fc.parsed.path == RUNTESTS_REL && (runtests_fc = fc)
     end
     if runtests_fc !== nothing
-        for p in literal_include_graph(
-                runtests_fc.parsed.normalized;
-                tree = runtests_fc.tree,
-                syntax_version = syntax_version,
-            )
-            push!(exit_paths, normalize_path(p))
+        if file_context_symlink_text_only(runtests_fc)
+            push!(exit_paths, RUNTESTS_REL)
+        else
+            for p in literal_include_graph(
+                    runtests_fc.parsed.normalized;
+                    tree = runtests_fc.tree,
+                    syntax_version = syntax_version,
+                )
+                push!(exit_paths, normalize_path(p))
+            end
         end
     else
         push!(exit_paths, RUNTESTS_REL)
@@ -1923,6 +1953,7 @@ function run_test_integrity(
 
     diags = Violation[]
     for fc in contexts
+        file_context_symlink_text_only(fc) && continue
         exit_scope = normalize_path(fc.parsed.path) in exit_paths
         append!(diags, _file_test_integrity_syntax(fc, policy, exit_scope))
     end
@@ -1955,6 +1986,7 @@ function run_test_integrity(
         )
     end
     for fc in contexts
+        file_context_symlink_text_only(fc) && continue
         path = fc.parsed.path
         !_under_test_tree(path) && continue
         !julia_source_path(path) && continue

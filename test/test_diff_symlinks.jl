@@ -106,6 +106,63 @@
         end
     end
 
+    @testset "invalid runtests symlink completes diff check" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            mkpath(joinpath(dir, "test"))
+            write(
+                joinpath(dir, "test", "runtests.jl"),
+                "using Test\n@test true\n",
+            )
+            git_commit_all!(dir, "base")
+            rm(joinpath(dir, "test", "runtests.jl"))
+            symlink("[", joinpath(dir, "test", "runtests.jl"))
+            git_commit_all!(dir, "symlink runtests")
+            res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+            hits = _symlink_hits(res)
+            @test any(d -> d.path == "test/runtests.jl", hits)
+            @test res.exit_code == 1
+            res_app = AgentRuleLint.check(dir; diff_base = "HEAD^1", approval_by_review = true)
+            @test any(d -> d.path == "test/runtests.jl", _symlink_hits(res_app))
+            @test res_app.exit_code == 0
+            @test res_app.violation_count == 0
+            @test res_app.approval_by_review
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "invalid src symlink skips content rules in diff" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            cfg = minimal_project_cfg()
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(dir, "src", "widget.jl"), "module Widget\nend\n")
+            git_commit_all!(dir, "base")
+            rm(joinpath(dir, "src", "widget.jl"))
+            symlink("[", joinpath(dir, "src", "widget.jl"))
+            git_commit_all!(dir, "symlink src")
+            res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+            hits = _symlink_hits(res)
+            @test any(d -> d.path == "src/widget.jl", hits)
+            unsafe = filter(
+                d -> d.rule_id in ("unsafe-boundary", "project/diff-literal") && !d.suppressed,
+                res.violations,
+            )
+            @test isempty(unsafe)
+            @test res.exit_code == 1
+            res_app = AgentRuleLint.check(dir; diff_base = "HEAD^1", approval_by_review = true)
+            @test any(d -> d.path == "src/widget.jl", _symlink_hits(res_app))
+            @test res_app.exit_code == 0
+            @test res_app.violation_count == 0
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "plain check still follows symlinks (regression)" begin
         dir = abspath(mktempdir())
         outside = abspath(mktempdir())
