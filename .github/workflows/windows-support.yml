@@ -1,6 +1,6 @@
-name: Windows support CI
+name: windows-support branch CI
 
-# Full Pkg.test on Windows for the long-lived windows-support branch only (not main).
+# Full Pkg.test on Windows and macOS for the long-lived windows-support branch only (not main).
 on:
   push:
     branches: [windows-support]
