@@ -164,6 +164,8 @@ end
             @test AgentRuleLint.cli_main(["explain", "expect-audit"]) == 0
             @test AgentRuleLint.cli_main(["explain", "no-such-rule"]) == 2
             @test AgentRuleLint.cli_main(["explain", "protected-paths"]) == 0
+            @test AgentRuleLint.cli_main(["explain"]) == 2
+            @test AgentRuleLint.cli_main(["explain", "--list"]) == 0
         end
     end
 
