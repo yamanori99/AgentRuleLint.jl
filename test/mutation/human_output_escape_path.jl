@@ -27,7 +27,7 @@ run_source_mutation(;
             AgentRuleLint.FindingDisposition.MUST_FIX,
         )
         res = AgentRuleLint.CheckResult([d], true, 1, AgentRuleLint.ConfigSource(),
-            AgentRuleLint.OutputFormat.HUMAN, 20, 0, 1)
+            0, 1)
         out = AgentRuleLint.format_human(res; root = pwd(), io = IOContext(IOBuffer(), :color => false))
         loc_lines = filter(l -> startswith(l, "        ") && !startswith(l, "          "), split(out, '\\n'; keepempty = false))
         (length(loc_lines) == 1 && occursin("\\\\n", only(loc_lines))) ? exit(0) : exit($_DETECT)

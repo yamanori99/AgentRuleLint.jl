@@ -27,8 +27,6 @@ const _SYNTAX_VERSION_PATTERN = Regex(AgentRuleLint.SYNTAX_VERSION_HEADER_PATTER
         true,
         0,
         cs,
-        AgentRuleLint.OutputFormat.JSON,
-        20,
         0,
         0;
         syntax_version = AgentRuleLint.format_syntax_version(parse_ver),

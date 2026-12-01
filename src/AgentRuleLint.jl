@@ -40,6 +40,7 @@ include("format/common.jl")
 include("format/grouping.jl")
 include("format/human.jl")
 include("format/report.jl")
+include("format/explain_list.jl")
 include("schema.jl")
 
 const _CHECK_BOOL_KWS = (:approval_by_review, :worktree_config)
@@ -144,6 +145,7 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         :diagnostic_width => nothing,
         :approval_by_review => false,
         :color => nothing,
+        :list => false,
     )
     i = 1
     positional = String[]
@@ -247,6 +249,13 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         elseif startswith(a, "--color=")
             opts[:color] !== nothing && throw(ArgumentError("duplicate --color"))
             opts[:color] = parse_cli_color(a[(length("--color=") + 1):end])
+        elseif a == "--list"
+            opts[:list] && throw(ArgumentError("duplicate --list"))
+            cmd == "explain" ||
+                throw(ArgumentError("unknown option for $cmd: --list"))
+            opts[:list] = true
+            i += 1
+            continue
         elseif a == "--write"
             cmd == "ratchet" || throw(
                 ArgumentError("unknown option for $cmd: --write (use agentrulelint ratchet --write)"),
@@ -287,10 +296,10 @@ function exit_code_for_error(err)
     return _emit_fail_closed(err, devnull)
 end
 
-function _resolve_emit_format(result::CheckResult, opts)
+function _resolve_emit_format(::CheckResult, opts)
     fmt = opts[:format]
     if fmt === nothing
-        return result.default_format
+        return OutputFormat.HUMAN
     end
     return fmt
 end
@@ -386,8 +395,28 @@ function _cli_init(::Vector{String}, ::Dict)
     return 0
 end
 
-function _cli_explain(positional::Vector{String}, ::Dict)
-    isempty(positional) && throw(ArgumentError("explain requires <rule-id>"))
+function _emit_explain_text(text::AbstractString, opts)
+    out = opts[:output]
+    if out !== nothing
+        write(out, text)
+    else
+        print(text)
+    end
+    return nothing
+end
+
+function _cli_explain(positional::Vector{String}, opts)
+    if opts[:list]
+        !isempty(positional) &&
+            throw(ArgumentError("explain --list does not take a rule id"))
+        fmt = opts[:format] === nothing ? OutputFormat.HUMAN : opts[:format]
+        text =
+            fmt == OutputFormat.JSON ? format_explain_list_json() : format_explain_list_human()
+        _emit_explain_text(text, opts)
+        return 0
+    end
+    isempty(positional) &&
+        throw(ArgumentError("explain requires <rule-id> (or agentrulelint explain --list)"))
     println(explain_rule(positional[1]; root = pwd()))
     return 0
 end
@@ -455,7 +484,7 @@ function _cli_ratchet(positional::Vector{String}, opts)
             policy = policy,
         )
         println("Wrote $(abspath(joinpath(root, ".agentrulelint/ceilings.toml")))")
-        return result.exit_code
+        return 0
     end
 end
 
@@ -465,19 +494,19 @@ function _print_cli_help(cmd::String)
             """
             Usage: agentrulelint check [paths...] [options]
                    agentrulelint init
-                   agentrulelint explain <rule-id>
+                   agentrulelint explain <rule-id>|--list
                    agentrulelint ratchet --write [paths...] [options]
                    agentrulelint report <fingerprint>
 
             Commands:
               check    Lint Julia sources (default). Reads ceilings; does not write them.
               init     Write a starter $CONFIG_FILENAME in the current directory.
-              explain  Print rule intent and anchor semantics for <rule-id>.
+              explain  Print rule intent for <rule-id>, or list built-in rules with --list.
               ratchet  Update .agentrulelint/ceilings.toml from current violation counts (--write required).
               report   Emit anonymized JSON for a diagnostic fingerprint.
 
             Options (check and ratchet --write):
-              --format human|json         Output format (default: config default_format; invalid values exit 2)
+              --format human|json         Output format (default: human; invalid values exit 2)
               --config <path>             Alternate config file path
               --config-from <git-ref>     Load $(CONFIG_FILENAME) from a git ref
               --worktree-config           Under --diff, load $(CONFIG_FILENAME) from the working tree
@@ -492,7 +521,21 @@ function _print_cli_help(cmd::String)
               --color auto|always|never     Human ANSI color (default auto; NO_COLOR disables)
               --approval-by-review          Defer protected-paths findings from exit (CLI only; see docs/levels-and-suppression.md)
 
-            Config is fail-closed: unknown keys, rule levels, preset names, or default_format values error.
+            Config is fail-closed: unknown keys, rule levels, and preset names error.
+            """,
+        )
+    elseif cmd == "explain"
+        println(
+            """
+            Usage: agentrulelint explain <rule-id>
+                   agentrulelint explain --list [options]
+
+            Print rule intent and anchor semantics for <rule-id>, including built-in
+            rules that are not enabled in the current config.
+
+            --list                       List every built-in rule (RuleDef defaults only).
+            --format human|json          Output format for --list (default: human)
+            --output <path>              Write output to <path>
             """,
         )
     elseif cmd == "ratchet"
@@ -502,6 +545,7 @@ function _print_cli_help(cmd::String)
 
             Writes .agentrulelint/ceilings.toml from current violation counts. --write is required.
             A plain check run never updates ceilings.
+            Exit 0 when the file is written; 2 or 3 on failure (check findings do not change the exit code).
 
             Options: same as agentrulelint check (see agentrulelint --help).
             """,

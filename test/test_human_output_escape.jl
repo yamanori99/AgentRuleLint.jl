@@ -46,8 +46,6 @@ function _escape_check_result(vs; exit_code = 1)
         true,
         exit_code,
         AgentRuleLint.ConfigSource(),
-        AgentRuleLint.OutputFormat.HUMAN,
-        20,
         0,
         length(vs),
     )

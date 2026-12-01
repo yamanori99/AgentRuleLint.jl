@@ -29,8 +29,6 @@ run_source_mutation(;
             true,
             0,
             AgentRuleLint.ConfigSource(),
-            AgentRuleLint.OutputFormat.HUMAN,
-            20,
             0,
             0;
             below_threshold_count = 3,

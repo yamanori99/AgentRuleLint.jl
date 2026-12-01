@@ -4,7 +4,6 @@ function _shell_config(extra::AbstractString = "")
     v = agentrulelint_version_pin()
     return """
     agentrulelint_version = \"$(v)\"
-    default_format = \"human\"
     $extra
     [rules.expect-audit]
     level = \"forbid\"

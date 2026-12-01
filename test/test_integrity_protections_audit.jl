@@ -109,8 +109,7 @@ const _AUDIT_SP = "scope-paths"
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
                 ver_cfg(
                     """
-                    default_format = \"json\"
-
+                    exit_severity = \"deny\"
                     [rules.protected-paths]
                     level = \"forbid\"
                     [[rules.protected-paths.paths]]
@@ -119,7 +118,7 @@ const _AUDIT_SP = "scope-paths"
                     """,
                 ),
             )
-            git_commit_all!(dir, "config format change")
+            git_commit_all!(dir, "config exit_severity change")
             res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
             hits = pp_hits(res)
             @test length(hits) == 1
@@ -276,10 +275,8 @@ const _AUDIT_SP = "scope-paths"
         base = AgentRuleLint.resolve_policy(ROOT)
         policy = AgentRuleLint.PolicyBundle(
             base.agentrulelint_version,
-            base.default_format,
             base.exit_severity,
             base.exit_severity_source,
-            base.max_hits_per_rule,
             base.presets,
             Dict{String, AgentRuleLint.RuleSpec}(),
             base.project_rules,

@@ -137,16 +137,10 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
                 "[rules.manifest-sync]\nlevel = \"mystery\"\n",
                 "unknown rule level 'mystery' in rules.manifest-sync.level",
             ),
-            AgentRuleLint.ConfigValueKind.OUTPUT_FORMAT => (
-                "default_format = \"xml\"\n",
-                "unknown default_format 'xml' in .AgentRuleLint.jl.toml",
-            ),
             AgentRuleLint.ConfigValueKind.EXIT_SEVERITY => (
                 "exit_severity = \"allow\"\n",
                 "unknown exit_severity 'allow' in .AgentRuleLint.jl.toml",
             ),
-            AgentRuleLint.ConfigValueKind.INTEGER =>
-                ("max_hits_per_rule = \"twenty\"\n", "max_hits_per_rule must be an integer"),
             AgentRuleLint.ConfigValueKind.BOOL => (
                 "[rules.silent-catch]\nlevel = \"deny\"\nwarn_counts_as_handling = 1\n",
                 "expected boolean for rules.silent-catch.warn_counts_as_handling",
@@ -225,12 +219,8 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
         for entry in AgentRuleLint.TOP_LEVEL_CONFIG_TABLE
             entry.key == "agentrulelint_version" && continue
             entry.key == "project_rules" && continue
-            extra = if entry.key == "default_format"
-                "default_format = \"human\"\n"
-            elseif entry.key == "exit_severity"
+            extra = if entry.key == "exit_severity"
                 "exit_severity = \"warn\"\n"
-            elseif entry.key == "max_hits_per_rule"
-                "max_hits_per_rule = 3\n"
             elseif entry.key == "presets"
                 "presets = [\"shell-safety\"]\n"
             else

@@ -24,7 +24,7 @@ function reject_legacy_config_at_ref!(root::AbstractString, commit_sha::Abstract
     return nothing
 end
 
-"""Built-in rule ids enabled with no config file and in `agentrulelint init` output."""
+"""Built-in rule ids enabled with no config file (default policy)."""
 const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
     "analysis-incomplete",
     "ceiling-ratchet",
@@ -34,21 +34,6 @@ const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
     "test-integrity",
     "manifest-sync",
 )
-
-function _init_rule_table_key(id::AbstractString)::String
-    return occursin('/', id) ? "[rules.\"$id\"]" : "[rules.$id]"
-end
-
-function _append_init_rule_table!(io::IO, spec::RuleSpec)
-    println(io, _init_rule_table_key(spec.id))
-    println(io, "level = \"$(wire_name(spec.level))\"")
-    if spec.id == "silent-catch"
-        w = get(spec.extra, :warn_counts_as_handling, "false")
-        println(io, "warn_counts_as_handling = $w")
-    end
-    println(io)
-    return nothing
-end
 
 function default_active_builtin_rules()::Dict{String, RuleSpec}
     rules = Dict{String, RuleSpec}()
@@ -68,14 +53,25 @@ function render_init_config()::String
         """
         agentrulelint_version = \"$pin\"
 
-        # Opt-in: protect agent instruction files (AGENTS.md, .cursor/**, etc.) from silent edits.
-        presets = [\"$AGENT_INSTRUCTIONS_PRESET\"]
+        # Rule list and default levels: agentrulelint explain --list
 
+        # presets = [\"unsafe-boundary/strict\"]
+
+        # [rules.silent-catch]
+        # level = \"warn\"
+
+        # [rules.protected-paths]
+        # paths = [{ glob = \"deploy/**\", reason = \"Deployment config must not be weakened.\" }]
+
+        # [[project_rules]]
+        # id = \"no-internal-codename\"
+        # level = \"deny\"
+        # paths = [\"src/**\"]
+        # forbid_literals = [\"INTERNAL_CODENAME\"]
+        # intent = \"Keep internal codenames out of public package files.\"
+        # do_not = \"Split or dynamically concatenate forbidden strings to bypass the check.\"
         """,
     )
-    for id in DEFAULT_ACTIVE_BUILTIN_RULE_IDS
-        _append_init_rule_table!(io, rule_def_to_spec(RULE_DEFS_BY_ID[id]))
-    end
     return String(take!(io))
 end
 
@@ -145,19 +141,17 @@ function _parse_on_allow_rule(raw, label::String)
     end
 end
 
-function _parse_default_format(raw, label::String)
-    s = raw isa AbstractString ? strip(String(raw)) : ""
-    throw_if_removed_agent_output_format!(s, "in $label as default_format")
-    try
-        return parse_enum(OutputFormat.T, s)
-    catch err
-        err isa ConfigError || rethrow()
-        if occursin("was removed", err.msg)
-            rethrow()
+function _reject_removed_presentation_keys!(raw::Dict)
+    for key in ("default_format", "max_hits_per_rule")
+        haskey(raw, key) || continue
+        msg = if key == "default_format"
+            "default_format was removed from $CONFIG_FILENAME (use agentrulelint check --format human|json)"
+        else
+            "max_hits_per_rule was removed from $CONFIG_FILENAME (not supported)"
         end
-        valid = config_enum_wire_names(OutputFormat.T)
-        throw(ConfigError("unknown default_format '$raw' in $label (expected $valid)"))
+        throw(ConfigError(msg))
     end
+    return nothing
 end
 
 function _parse_preset_list(raw, label::String)
@@ -573,6 +567,12 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     if get(rules, "expect-audit", nothing) === nothing
         rules["expect-audit"] = rule_def_to_spec(EXPECT_AUDIT_RULE_DEF)
     end
+    if get(rules, "silent-catch", nothing) === nothing
+        rules["silent-catch"] = rule_def_to_spec(SILENT_CATCH_RULE_DEF)
+    end
+    if get(rules, "manifest-sync", nothing) === nothing
+        rules["manifest-sync"] = rule_def_to_spec(MANIFEST_SYNC_RULE_DEF)
+    end
     return nothing
 end
 
@@ -655,22 +655,11 @@ function _reject_unknown_top_level!(raw::Dict)
 end
 
 function build_policy(raw::Dict, config_path::String, config_source::ConfigSource)
+    _reject_removed_presentation_keys!(raw)
     _reject_unknown_top_level!(raw)
     ver_raw = _require_string(raw, "agentrulelint_version", CONFIG_FILENAME)
     ver = _parse_version_pin(ver_raw)
     validate_agentrulelint_version!(ver, AGENTRULELINT_VERSION)
-    fmt = if haskey(raw, "default_format")
-        _parse_default_format(raw["default_format"], CONFIG_FILENAME)
-    else
-        OutputFormat.HUMAN
-    end
-    max_hits = if haskey(raw, "max_hits_per_rule")
-        v = raw["max_hits_per_rule"]
-        v isa Integer || throw(ConfigError("max_hits_per_rule must be an integer"))
-        Int(v)
-    else
-        20
-    end
     exit_from_config = haskey(raw, "exit_severity")
     exit_sev = if exit_from_config
         _parse_exit_severity(raw["exit_severity"], CONFIG_FILENAME)
@@ -704,10 +693,8 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     pglobs = merge_agent_instructions_preset_globs(pglobs, raw, rules, presets)
     return PolicyBundle(
         ver,
-        fmt,
         exit_sev,
         exit_src,
-        max_hits,
         presets,
         rules,
         project,
@@ -878,10 +865,8 @@ function default_policy(root::AbstractString)
     cfg = joinpath(abspath(root), CONFIG_FILENAME)
     return PolicyBundle(
         ver,
-        OutputFormat.HUMAN,
         DEFAULT_EXIT_SEVERITY,
         SeveritySource.DEFAULT,
-        20,
         String[],
         rules,
         ProjectRule[],

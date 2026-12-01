@@ -50,8 +50,6 @@ end
             true,
             0,
             AgentRuleLint.ConfigSource(),
-            AgentRuleLint.OutputFormat.JSON,
-            20,
             0,
             0;
             syntax_version = AgentRuleLint.format_syntax_version(parse_ver),
@@ -86,8 +84,6 @@ end
             true,
             0,
             AgentRuleLint.ConfigSource(),
-            AgentRuleLint.OutputFormat.JSON,
-            20,
             0,
             0;
             syntax_version = AgentRuleLint.format_syntax_version(parse_ver),

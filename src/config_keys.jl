@@ -52,9 +52,7 @@ const PROJECT_RULE_CONFIG_TABLE = [
 
 const TOP_LEVEL_CONFIG_TABLE = [
     ConfigKeyEntry("agentrulelint_version", ConfigValueKind.VERSION_PIN, true),
-    ConfigKeyEntry("default_format", ConfigValueKind.OUTPUT_FORMAT, false),
     ConfigKeyEntry("exit_severity", ConfigValueKind.EXIT_SEVERITY, false),
-    ConfigKeyEntry("max_hits_per_rule", ConfigValueKind.INTEGER, false),
     ConfigKeyEntry("presets", ConfigValueKind.PRESET_LIST, false),
     ConfigKeyEntry("project_rules", ConfigValueKind.PROJECT_RULES, false),
 ]
@@ -67,6 +65,15 @@ const PRESET_RULE_TABLE_IDS = Dict{String, String}(
     "unsafe-boundary/strict" => "unsafe-boundary/strict",
 )
 
+"""Preset name that activates a built-in rule, or `"-"` when it is not preset-gated."""
+function rule_def_preset_name(def::RuleDef)::String
+    def.origin == Origin.PRESET || return "-"
+    for (preset, rid) in PRESET_RULE_TABLE_IDS
+        rid == def.id && return String(preset)
+    end
+    return "-"
+end
+
 """Presets that adjust loader policy without a dedicated `rules.<id>` table."""
 const POLICY_ONLY_PRESET_NAMES = (AGENT_INSTRUCTIONS_PRESET,)
 
@@ -76,10 +83,6 @@ end
 
 function config_enum_wire_names(::Type{Level.T})::String
     return join(wire_name.(instances(Level.T)), "|")
-end
-
-function config_enum_wire_names(::Type{OutputFormat.T})::String
-    return join(wire_name.(instances(OutputFormat.T)), "|")
 end
 
 function config_exit_severity_wire_names()::String

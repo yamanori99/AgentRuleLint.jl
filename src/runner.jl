@@ -193,6 +193,9 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
 
     append!(all_diags, run_manifest_sync(root, policy; diff_base = diff_base, paths = paths_kw))
 
+    pre_filter_violation_counts =
+        diff_scope === nothing ? nothing : count_violation_hits(all_diags)
+
     if diff_scope !== nothing
         path_events = git_diff_path_events(root, diff_scope.base_ref)
         all_diags, _ = filter_diff_violations!(all_diags, diff_scope, path_events)
@@ -229,7 +232,9 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
             ),
         )
         if working_ceil_present || base_present
-            viol_counts = count_violation_hits(all_diags)
+            viol_counts =
+                pre_filter_violation_counts === nothing ?
+                count_violation_hits(all_diags) : pre_filter_violation_counts
             exp_counts = count_expect_lines(contexts)
             ceilings_for_counts = working_ceil_present ? working_ceilings : base_ceilings
             append!(
@@ -301,8 +306,6 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         true,
         exit,
         policy.config_source,
-        policy.default_format,
-        policy.max_hits_per_rule,
         scount,
         vcount;
         ceilings = display_ceilings,

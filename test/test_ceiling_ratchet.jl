@@ -378,13 +378,213 @@
             )
             git_commit_all!(dir, "c")
             cd(dir) do
-                AgentRuleLint.cli_main(["ratchet", "--write"]) == 1
+                @test AgentRuleLint.cli_main(["ratchet", "--write"]) == 0
                 loaded = AgentRuleLint.load_ceilings(dir, AgentRuleLint.resolve_policy(dir))
                 @test !haskey(loaded.violations, "ceiling-ratchet")
                 @test get(loaded.violations["project/ratchet-lit"], "hit.jl", 0) == 1
             end
         finally
             rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "diff mode ceiling compares full-file violation counts" begin
+        two_hits = "x = \"CEILING_TOKEN\"\ny = \"CEILING_TOKEN\"\n"
+        one_hit = "x = \"CEILING_TOKEN\"\ny = 1\n"
+        three_hits = "x = \"CEILING_TOKEN\"\ny = \"CEILING_TOKEN\"\nz = \"CEILING_TOKEN\"\n"
+
+        @testset "decrease 2 to 1" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+                write(joinpath(dir, "hit.jl"), two_hits)
+                write_ceilings!(
+                    dir,
+                    """
+                    [violations."project/ratchet-lit"]
+                    "hit.jl" = 2
+                    """,
+                )
+                git_commit_all!(dir, "base two hits")
+                write(joinpath(dir, "hit.jl"), one_hit)
+                git_commit_all!(dir, "one hit")
+                cd(dir) do
+                    res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                    ratchet_hits = filter(
+                        d -> d.rule_id == "ceiling-ratchet" && d.path == "hit.jl",
+                        res.violations,
+                    )
+                    @test length(ratchet_hits) == 1
+                    msg = first(ratchet_hits).message
+                    @test occursin("violation count decreased", msg)
+                    @test occursin("actual=1", msg)
+                    @test occursin("ceiling=2", msg)
+                    @test !occursin("actual=0", msg)
+                end
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "increase 2 to 3" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+                write(joinpath(dir, "hit.jl"), two_hits)
+                write_ceilings!(
+                    dir,
+                    """
+                    [violations."project/ratchet-lit"]
+                    "hit.jl" = 2
+                    """,
+                )
+                git_commit_all!(dir, "base two hits")
+                write(joinpath(dir, "hit.jl"), three_hits)
+                git_commit_all!(dir, "three hits")
+                cd(dir) do
+                    res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                    ratchet_hits = filter(
+                        d ->
+                        d.rule_id == "ceiling-ratchet" && d.path == "hit.jl" &&
+                            occursin("violation count", d.message),
+                        res.violations,
+                    )
+                    @test any(d -> occursin("violation count increased", d.message) && occursin("actual=3", d.message), ratchet_hits)
+                    @test !any(d -> occursin("violation count decreased", d.message), ratchet_hits)
+                end
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "unchanged at 2" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+                write(joinpath(dir, "hit.jl"), two_hits)
+                write_ceilings!(
+                    dir,
+                    """
+                    [violations."project/ratchet-lit"]
+                    "hit.jl" = 2
+                    """,
+                )
+                git_commit_all!(dir, "base two hits")
+                write(joinpath(dir, "hit.jl"), two_hits * "# touch\n")
+                git_commit_all!(dir, "comment only")
+                cd(dir) do
+                    res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                    @test !any(
+                        d -> d.rule_id == "ceiling-ratchet" && d.path == "hit.jl",
+                        res.violations,
+                    )
+                end
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+    end
+
+    @testset "diff mode ceiling compares full-file expect counts" begin
+        two_expects =
+            "# agentrulelint-expect: project/ratchet-lit reason=\"a\"\n# agentrulelint-expect: project/ratchet-lit reason=\"b\"\nx = 1\n"
+        one_expect =
+            "# agentrulelint-expect: project/ratchet-lit reason=\"a\"\nx = 1\n"
+        three_expects =
+            "# agentrulelint-expect: project/ratchet-lit reason=\"a\"\n# agentrulelint-expect: project/ratchet-lit reason=\"b\"\n# agentrulelint-expect: project/ratchet-lit reason=\"c\"\nx = 1\n"
+
+        @testset "decrease 2 to 1" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+                write(joinpath(dir, "hit.jl"), two_expects)
+                write_ceilings!(
+                    dir,
+                    """
+                    [expects."project/ratchet-lit"]
+                    "hit.jl" = 2
+                    """,
+                )
+                git_commit_all!(dir, "base two expects")
+                write(joinpath(dir, "hit.jl"), one_expect)
+                git_commit_all!(dir, "one expect")
+                cd(dir) do
+                    res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                    ratchet_hits = filter(
+                        d -> d.rule_id == "ceiling-ratchet" && occursin("expect count", d.message),
+                        res.violations,
+                    )
+                    @test length(ratchet_hits) == 1
+                    msg = first(ratchet_hits).message
+                    @test occursin("expect count decreased", msg)
+                    @test occursin("actual=1", msg)
+                    @test occursin("ceiling=2", msg)
+                end
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "increase 2 to 3" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+                write(joinpath(dir, "hit.jl"), two_expects)
+                write_ceilings!(
+                    dir,
+                    """
+                    [expects."project/ratchet-lit"]
+                    "hit.jl" = 2
+                    """,
+                )
+                git_commit_all!(dir, "base two expects")
+                write(joinpath(dir, "hit.jl"), three_expects)
+                git_commit_all!(dir, "three expects")
+                cd(dir) do
+                    res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                    ratchet_hits = filter(
+                        d -> d.rule_id == "ceiling-ratchet" && occursin("expect count", d.message),
+                        res.violations,
+                    )
+                    @test any(d -> occursin("expect count increased", d.message) && occursin("actual=3", d.message), ratchet_hits)
+                    @test !any(d -> occursin("expect count decreased", d.message), ratchet_hits)
+                end
+            finally
+                rm(dir, recursive = true, force = true)
+            end
+        end
+
+        @testset "unchanged at 2" begin
+            dir = abspath(mktempdir())
+            try
+                init_git_repo!(dir)
+                write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+                write(joinpath(dir, "hit.jl"), two_expects)
+                write_ceilings!(
+                    dir,
+                    """
+                    [expects."project/ratchet-lit"]
+                    "hit.jl" = 2
+                    """,
+                )
+                git_commit_all!(dir, "base two expects")
+                write(joinpath(dir, "hit.jl"), two_expects * "# touch\n")
+                git_commit_all!(dir, "comment only")
+                cd(dir) do
+                    res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+                    @test !any(
+                        d -> d.rule_id == "ceiling-ratchet" && occursin("expect count", d.message),
+                        res.violations,
+                    )
+                end
+            finally
+                rm(dir, recursive = true, force = true)
+            end
         end
     end
 
@@ -405,10 +605,51 @@
             )
             git_commit_all!(dir, "c")
             cd(dir) do
-                @test AgentRuleLint.cli_main(["ratchet", "--write", "hit.jl"]) == 1
+                @test AgentRuleLint.cli_main(["ratchet", "--write", "hit.jl"]) == 0
                 loaded = AgentRuleLint.load_ceilings(dir, AgentRuleLint.resolve_policy(dir))
                 @test loaded.violations["project/ratchet-lit"]["other.jl"] == 3
                 @test loaded.violations["project/ratchet-lit"]["hit.jl"] == 1
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "CLI ratchet --write exit is write outcome" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, "hit.jl"), "x = \"CEILING_TOKEN\"\n")
+            write_ceilings!(
+                dir,
+                """
+                [violations."project/ratchet-lit"]
+                "hit.jl" = 0
+                """,
+            )
+            git_commit_all!(dir, "c")
+            cd(dir) do
+                res_check = AgentRuleLint.check(dir)
+                @test res_check.exit_code != 0
+                @test AgentRuleLint.cli_main(["ratchet", "--write"]) == 0
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "CLI ratchet --write non-zero when ceilings cannot be written" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_cfg())
+            write(joinpath(dir, "hit.jl"), "x = \"CEILING_TOKEN\"\n")
+            write(joinpath(dir, ".agentrulelint"), "not a directory\n")
+            git_commit_all!(dir, "c")
+            cd(dir) do
+                @test AgentRuleLint.cli_main(["ratchet", "--write"]) == 3
+                @test !isfile(joinpath(dir, ".agentrulelint", "ceilings.toml"))
             end
         finally
             rm(dir, recursive = true, force = true)

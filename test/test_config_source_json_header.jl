@@ -49,8 +49,6 @@ end
             true,
             0,
             cs,
-            AgentRuleLint.OutputFormat.JSON,
-            20,
             0,
             0;
             git_executable = "GIT",
@@ -71,8 +69,6 @@ end
             true,
             0,
             cs,
-            AgentRuleLint.OutputFormat.JSON,
-            20,
             0,
             0;
             git_executable = "GIT",
@@ -93,8 +89,6 @@ end
             true,
             0,
             cs,
-            AgentRuleLint.OutputFormat.JSON,
-            20,
             0,
             0;
             git_executable = "GIT",

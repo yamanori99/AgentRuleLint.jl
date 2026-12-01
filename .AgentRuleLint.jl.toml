@@ -1,6 +1,4 @@
 agentrulelint_version = "0.1"
-default_format = "human"
-max_hits_per_rule = 20
 presets = ["unsafe-boundary/strict"]
 
 [rules.expect-audit]

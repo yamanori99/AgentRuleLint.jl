@@ -34,10 +34,8 @@ function _ti_policy_bundle(rule_level)
     end
     return AgentRuleLint.PolicyBundle(
         base.agentrulelint_version,
-        base.default_format,
         base.exit_severity,
         base.exit_severity_source,
-        base.max_hits_per_rule,
         base.presets,
         rules,
         base.project_rules,
