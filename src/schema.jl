@@ -204,6 +204,8 @@ function _config_value_kind_schema(kind::ConfigValueKind.T)
             "type" => "array",
             "items" => _config_table_object_schema(PROJECT_RULE_CONFIG_TABLE),
         )
+    elseif kind == ConfigValueKind.DOGFOOD_TABLE
+        return _config_table_object_schema(DOGFOOD_CONFIG_TABLE)
     elseif kind == ConfigValueKind.ON_ALLOW_RULE
         return Dict{String, Any}("type" => "string", "enum" => _sorted_wire_names(Level.T))
     elseif kind == ConfigValueKind.WARN_COUNTS_AS_HANDLING

@@ -48,11 +48,16 @@ const PROJECT_RULE_CONFIG_TABLE = [
     ConfigKeyEntry("do_not", ConfigValueKind.STRING, false),
 ]
 
+const DOGFOOD_CONFIG_TABLE = [
+    ConfigKeyEntry("exclude_globs", ConfigValueKind.STRING_ARRAY, false),
+]
+
 const TOP_LEVEL_CONFIG_TABLE = [
     ConfigKeyEntry("agentrulelint_version", ConfigValueKind.VERSION_PIN, true),
     ConfigKeyEntry("exit_severity", ConfigValueKind.EXIT_SEVERITY, false),
     ConfigKeyEntry("presets", ConfigValueKind.PRESET_LIST, false),
     ConfigKeyEntry("project_rules", ConfigValueKind.PROJECT_RULES, false),
+    ConfigKeyEntry("dogfood", ConfigValueKind.DOGFOOD_TABLE, false),
 ]
 
 const AGENT_INSTRUCTIONS_PRESET = "agent-instructions"

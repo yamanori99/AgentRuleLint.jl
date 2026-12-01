@@ -353,6 +353,7 @@ struct PolicyBundle
     config_source::ConfigSource
     project_toml_policy::String
     protected_path_globs::Vector{ProtectedGlobEntry}
+    dogfood_exclude_regexes::Vector{Regex}
 end
 
 struct ExpectLine

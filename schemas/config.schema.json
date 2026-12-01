@@ -8,6 +8,19 @@
       "pattern": "^[0-9]+\\.[0-9]+$",
       "type": "string"
     },
+    "dogfood": {
+      "additionalProperties": false,
+      "properties": {
+        "exclude_globs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
     "exit_severity": {
       "enum": [
         "deny",

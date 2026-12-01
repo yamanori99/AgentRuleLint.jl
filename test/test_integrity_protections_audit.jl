@@ -289,6 +289,7 @@ const _AUDIT_SP = "scope-paths"
             base.config_source,
             base.project_toml_policy,
             base.protected_path_globs,
+            base.dogfood_exclude_regexes,
         )
         err = @test_throws AgentRuleLint.InternalError AgentRuleLint.enforce_protected_paths(
             ROOT,
