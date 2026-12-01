@@ -64,8 +64,14 @@ end
 
 # All scanned targets must be valid UTF-8 (`isvalid(String, bytes)`); invalid bytes
 # fail closed before any rule runs (not via incidental JuliaSyntax errors on non-.jl).
-function read_parsed_file(root::AbstractString, relpath::AbstractString)
+function read_parsed_file(root::AbstractString, relpath::AbstractString; follow_symlinks::Bool = true)
     ap = joinpath(root, relpath)
+    if !follow_symlinks && islink(ap)
+        raw = read_worktree_symlink_text(ap)
+        isvalid(String, raw) || throw(SourceError("file is not valid UTF-8: $relpath"))
+        norm = normalize_source(raw)
+        return ParsedFile(String(relpath), raw, norm)
+    end
     !isfile(ap) && throw(SourceError("file not found: $relpath"))
     bytes = read(ap)
     isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
@@ -77,12 +83,14 @@ end
 function build_file_context(
         root::AbstractString,
         relpath::AbstractString,
-        syntax_version::VersionNumber,
+        syntax_version::VersionNumber;
+        follow_symlinks::Bool = true,
     )
-    parsed = read_parsed_file(root, relpath)
+    parsed = read_parsed_file(root, relpath; follow_symlinks = follow_symlinks)
+    symlink_text_only = !follow_symlinks && worktree_path_is_symlink(root, relpath)
     tree = nothing
     parse_error = nothing
-    if julia_source_path(relpath)
+    if julia_source_path(relpath) && !symlink_text_only
         try
             tree = parse_source(parsed.normalized; filename = parsed.path, syntax_version = syntax_version)
         catch err
@@ -130,7 +138,10 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     rel_files = lint_set.paths
     validate_user_lint_paths!(root, user_paths_given, rel_files)
 
-    contexts = FileContext[build_file_context(root, rel, parse_syntax) for rel in rel_files]
+    follow_symlinks = diff_base === nothing
+    contexts = FileContext[
+        build_file_context(root, rel, parse_syntax; follow_symlinks = follow_symlinks) for rel in rel_files
+    ]
     all_diags = Violation[]
 
     for fc in contexts
@@ -144,6 +155,13 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
             append!(all_diags, run_silent_catch(fc, policy))
         append!(all_diags, run_project_rules(fc, policy))
         append!(all_diags, run_builtin_rules(fc, policy))
+    end
+
+    if diff_scope !== nothing
+        for fc in contexts
+            worktree_path_is_symlink(root, fc.parsed.path) || continue
+            push_analysis_incomplete_diff_symlink!(all_diags, policy, fc.parsed.path, fc.parsed.normalized)
+        end
     end
 
     append!(

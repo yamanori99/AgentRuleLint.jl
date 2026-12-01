@@ -12,6 +12,10 @@ function analysis_incomplete_unparsed_message(path::AbstractString, analyzer::Ab
     return "$ANALYSIS_INCOMPLETE_UNPARSED_PREFIX $path could not be parsed, so its assertions were not counted ($analyzer)"
 end
 
+function analysis_incomplete_diff_symlink_message(path::AbstractString)
+    return "$ANALYSIS_INCOMPLETE_UNPARSED_PREFIX `$path` is a symlink; `--diff` does not follow symlink targets"
+end
+
 function is_analysis_incomplete(d::Violation)
     return d.rule_id == ANALYSIS_INCOMPLETE_RULE
 end
@@ -80,6 +84,24 @@ function push_analysis_incomplete!(
         byte_start,
         byte_end,
         analysis_incomplete_message(path, analyzer),
+    )
+end
+
+"""Fail closed when `--diff` would need to dereference a worktree symlink."""
+function push_analysis_incomplete_diff_symlink!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        path::String,
+        source::AbstractString,
+    )
+    return _push_analysis_incomplete_violation!(
+        diags,
+        policy,
+        path,
+        source,
+        1,
+        2,
+        analysis_incomplete_diff_symlink_message(path),
     )
 end
 
