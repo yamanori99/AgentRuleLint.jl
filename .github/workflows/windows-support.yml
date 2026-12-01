@@ -43,22 +43,33 @@ jobs:
         shell: bash
         run: julia --startup-file=no --project=test/runic_env -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
 
-      # Pkg.test (test_github_actions_example) expects pinned actionlint/pinact on PATH or
-      # a successful actions_lint_install_tools run. On xcode-27, Homebrew zizmor on PATH
-      # can make the in-test install fail; install here with a minimal PATH first.
-      - name: Install pinned actions-lint tools for Pkg.test
+      # test_github_actions_example needs pinned actionlint/pinact on PATH (skips in-test install).
+      # Full actions_lint_install_tools pulls zizmor via pip; xcode-27's default python3 rejects
+      # --break-system-packages, so install only the Go tools the test actually uses.
+      - name: Install pinned actionlint and pinact for Pkg.test
         shell: bash
         run: |
           set -euo pipefail
           export ACTIONS_LINT_BIN="${RUNNER_TEMP}/actions-lint-bin"
           export GOPATH="${RUNNER_TEMP}/gopath-actions-lint"
           mkdir -p "${ACTIONS_LINT_BIN}" "${GOPATH}"
-          export PATH="${ACTIONS_LINT_BIN}:${HOME}/.local/bin:/usr/bin:/bin"
+          export GOBIN="${ACTIONS_LINT_BIN}"
+          export PATH="${ACTIONS_LINT_BIN}:/usr/bin:/bin"
           # shellcheck source=actions-lint-setup.sh
           source ./.github/actions-lint-setup.sh
-          actions_lint_install_tools
+          if ! actions_lint_go_usable; then
+            actions_lint_install_go
+          fi
+          actions_lint_prepend_go_path
+          if ! actions_lint_tool_version_ok actionlint "${ACTIONLINT_VERSION}"; then
+            go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
+          fi
+          if ! actions_lint_tool_version_ok pinact "${PINACT_VERSION}"; then
+            go install "github.com/suzuki-shunsuke/pinact/v5/cmd/pinact@${PINACT_VERSION}"
+          fi
+          actions_lint_tool_version_ok actionlint "${ACTIONLINT_VERSION}"
+          actions_lint_tool_version_ok pinact "${PINACT_VERSION}"
           echo "${ACTIONS_LINT_BIN}" >> "${GITHUB_PATH}"
-          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
 
       - name: Run full test suite
         shell: bash
