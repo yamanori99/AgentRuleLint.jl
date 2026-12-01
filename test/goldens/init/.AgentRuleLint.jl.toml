@@ -1,0 +1,20 @@
+# AgentRuleLint.jl — https://github.com/yamanori99/AgentRuleLint.jl
+agentrulelint_version = "0.1"
+
+# Rule list and default levels: agentrulelint explain --list
+
+# presets = ["unsafe-boundary/strict"]
+
+# [rules.silent-catch]
+# level = "warn"
+
+# [rules.protected-paths]
+# paths = [{ glob = "deploy/**", reason = "Deployment config must not be weakened." }]
+
+# [[project_rules]]
+# id = "no-internal-codename"
+# level = "deny"
+# paths = ["src/**"]
+# forbid_literals = ["INTERNAL_CODENAME"]
+# intent = "Keep internal codenames out of public package files."
+# do_not = "Split or dynamically concatenate forbidden strings to bypass the check."
