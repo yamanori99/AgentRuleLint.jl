@@ -51,6 +51,15 @@
         end
     end
 
+    @testset "positive test Project.toml with two sources entries" begin
+        dir = init_git_fixture(joinpath(FIXTURES, "positive_test_two_sources"))
+        try
+            @test isempty(ms_violations(dir))
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "positive manifest_format 2.1 with registries" begin
         dir = init_git_fixture(joinpath(FIXTURES, "positive_format_21"))
         try
