@@ -1,15 +1,15 @@
 include("mutation_lib.jl")
 
 run_source_mutation(;
-    name = "constant folder paren unwrap",
+    name = "constant folder string(...) call",
     rel_path = "src/syntax/constant_folder.jl",
-    needle = "if kind(node) == KParens",
-    replacement = "if false && kind(node) == KParens",
+    needle = "elseif fname == \"string\"",
+    replacement = "elseif false && fname == \"string\"",
     verify = root -> begin
         script = join(
             [
                 "using AgentRuleLint",
-                "path = joinpath(\"test\", \"corpus\", \"fold_paren_char_mark.jl\")",
+                "path = joinpath(\"test\", \"corpus\", \"fold_string_char_mark.jl\")",
                 "src = read(path, String)",
                 "tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)",
                 "vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]",
