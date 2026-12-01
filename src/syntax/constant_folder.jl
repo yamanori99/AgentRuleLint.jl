@@ -175,7 +175,7 @@ end
 
 function _uint8_from_syntax_leaf(node::GreenNode, src::AbstractString, pos::Int)
     n, np, _ = _unwrap_single_parens(node, pos)
-    np == 0 && return nothing
+    n isa GreenNode || return nothing
     kind(n) in (KInteger, KHexInt) || return nothing
     return _parse_uint8_literal_text(_node_text(src, np, n))
 end
@@ -231,7 +231,7 @@ function try_fold_expr(
     depth > FOLD_MAX_DEPTH && return nothing
     unwrapped, upos, did_wrap = _unwrap_single_parens(node, pos)
     if did_wrap
-        upos == 0 && return nothing
+        unwrapped isa GreenNode || return nothing
         return try_fold_expr(unwrapped, src, upos, depth, budget)
     end
     sp = span(node)
