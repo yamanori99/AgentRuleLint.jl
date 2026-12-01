@@ -32,15 +32,19 @@ AgentRuleLint.git_run_scope() do
             cwd = dir,
         )
         AgentRuleLint.run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "sub B"; cwd = dir)
-        caught = false
+        ok = false
         try
             AgentRuleLint.check(dir; diff_base = "HEAD^1")
         catch err
-            err isa AgentRuleLint.SourceError &&
-                occursin("vendor", sprint(showerror, err)) &&
-                (caught = true)
+            err isa InterruptException && rethrow()
+            if err isa AgentRuleLint.SourceError &&
+                    occursin("vendor", sprint(showerror, err))
+                ok = true
+            else
+                rethrow()
+            end
         end
-        exit(caught ? 0 : 42)
+        exit(ok ? 0 : 42)
     finally
         rm(dir, recursive = true, force = true)
     end

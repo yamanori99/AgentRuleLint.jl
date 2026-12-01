@@ -114,14 +114,10 @@ end
             run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "sub B"; cwd = dir)
             entries = AgentRuleLint.git_diff_name_status(dir, "HEAD^1")
             @test ('M', "vendor") in entries
-            err = nothing
-            try
-                AgentRuleLint.check(dir; diff_base = "HEAD^1")
-            catch e
-                err = e
-            end
-            @test err isa AgentRuleLint.SourceError
-            @test occursin("vendor", sprint(showerror, err))
+            @test_throws AgentRuleLint.SourceError r"vendor" AgentRuleLint.check(
+                dir;
+                diff_base = "HEAD^1",
+            )
         finally
             rm(dir, recursive = true, force = true)
         end
