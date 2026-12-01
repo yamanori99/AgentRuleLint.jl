@@ -96,8 +96,8 @@
             lit = filter(
                 d ->
                     d.rule_id == "project/diff-literal" &&
-                        d.path == "linked.jl" &&
-                        !d.suppressed,
+                    d.path == "linked.jl" &&
+                    !d.suppressed,
                 res.violations,
             )
             @test length(lit) == 1
