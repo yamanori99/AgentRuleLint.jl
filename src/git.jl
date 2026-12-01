@@ -42,7 +42,7 @@ function _raise_git_config_temp_error!(err, stage::AbstractString)
         throw(
             ConfigError(
                 "cannot create isolated git config temp directory ($stage) under $(repr(tmp)); " *
-                "ensure TMPDIR points to a writable directory",
+                    "ensure TMPDIR points to a writable directory",
             ),
         )
     end
