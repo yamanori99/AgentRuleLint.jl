@@ -4,6 +4,12 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### manifest-sync: sort project `[sources]` by package name only ([#318](https://github.com/yamanori99/AgentRuleLint.jl/issues/318))
+
+Julia 1.13 compares both elements of `Pair` during `sort` on `collect(sources)`;
+`Dict` source tables are not ordered and previously crashed `check` (exit 3).
+`manifest-sync` now sorts source entries with `by = first` (package name).
+
 ### Config rule table `level` defaults ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283))
 
 **[CI-breaking]** Omitting `level` in a `[rules.<id>]` table now uses each rule's
