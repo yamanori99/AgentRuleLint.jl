@@ -72,15 +72,35 @@ end
     end
 end
 
-@testset "Windows NUL empty global config probe" begin
-    Sys.iswindows() || return
-    @test AgentRuleLint._windows_nul_empty_global_ok() in (true, false)
+@testset "process-wide empty git config fallback" begin
     path = AgentRuleLint._process_empty_global_config_path()
-    if AgentRuleLint._windows_nul_empty_global_ok()
-        @test path == "NUL"
-    else
+    if Sys.iswindows()
         @test isfile(path)
+        @test filesize(path) == 0
+    else
+        @test path == "/dev/null"
+        @test filesize(path) == 0
     end
+    bad = mktemp()[1]
+    try
+        open(bad, "w") do io
+            write(io, "x")
+        end
+        @test_throws AgentRuleLint.InternalError AgentRuleLint._assert_process_empty_global!(bad)
+    finally
+        rm(bad, force = true)
+    end
+end
+
+@testset "git_run_scope uses a fresh empty config, not the process fallback" begin
+    Sys.iswindows() || return
+    proc_path = AgentRuleLint._process_empty_global_config_path()
+    scope_path = AgentRuleLint.git_run_scope() do
+        AgentRuleLint._git_global_config_path()
+    end
+    @test scope_path != proc_path
+    @test isfile(scope_path)
+    @test filesize(scope_path) == 0
 end
 
 @testset "plain check on non-repository fails closed for file set" begin
