@@ -5,8 +5,7 @@ using JuliaSyntax
 const Props = JuliaCheck.Properties
 
 function call_names_in_source(src::AbstractString)
-    sf = SourceFile(; text = src)
-    tree = SyntaxTree(sf)
+    nodes = parseall(SyntaxNode, src)
     out = String[]
     function walk(n)
         kind(n) == K"call" || return walk_children(n)
@@ -18,7 +17,9 @@ function call_names_in_source(src::AbstractString)
             walk(c)
         end
     end
-    walk(tree.root)
+    for node in nodes
+        walk(node)
+    end
     return out
 end
 
