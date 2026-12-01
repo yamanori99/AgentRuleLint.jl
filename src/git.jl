@@ -4,7 +4,6 @@ const GIT_MIN_VERSION = VersionNumber("2.32")
 
 const _TLS_GLOBAL_CONFIG = :agentrulelint_git_global_config
 const _TLS_RUNTIME = :agentrulelint_git_runtime
-const _TLS_WORKER_WDIR = :agentrulelint_git_worker_wdir
 
 # Inherited env that pins another repository or discovery context (see git(1) ENVIRONMENT).
 const _GIT_STRIP_REPO_LOCATION_ENV = (
@@ -32,15 +31,78 @@ function _task_tls()
     return task_local_storage()
 end
 
+function _git_mktempdir_global()::String
+    try
+        return mktempdir(prefix = "agentrulelint-git-global-")
+    catch err
+        err isa InterruptException && rethrow()
+        if err isa SystemError || err isa Base.IOError
+            tmp = tempdir()
+            throw(
+                ConfigError(
+                    "cannot create isolated git config temp directory (mktempdir) under $(repr(tmp)); " *
+                        "ensure TMPDIR points to a writable directory",
+                ),
+            )
+        end
+        rethrow(err)
+    end
+end
+
+"""Create an empty global git config in a fresh temp directory (every scope and OS uses this)."""
+function _new_empty_git_config()
+    wdir = _git_mktempdir_global()
+    cfg = joinpath(wdir, "gitconfig")
+    try
+        touch(cfg)
+    catch err
+        err isa InterruptException && rethrow()
+        if err isa SystemError || err isa Base.IOError
+            tmp = tempdir()
+            throw(
+                ConfigError(
+                    "cannot create isolated git config temp directory (touch gitconfig) under $(repr(tmp)); " *
+                        "ensure TMPDIR points to a writable directory",
+                ),
+            )
+        end
+        rethrow(err)
+    end
+    return (path = cfg, workdir = wdir)
+end
+
+const _PROCESS_EMPTY_GLOBAL = Base.OncePerProcess{String}() do
+    # GIT_CONFIG_GLOBAL=NUL does not work with bundled Git for Windows (observed on runner:
+    # https://github.com/yamanori99/AgentRuleLint.jl/actions/runs/46567024129).
+    return _new_empty_git_config().path
+end
+
+"""Fail closed if the global git config path is missing or not empty."""
+function _assert_empty_git_config!(path::AbstractString)
+    p = String(path)
+    isfile(p) || throw(InternalError("git global config is missing ($p)"))
+    filesize(p) == 0 ||
+        throw(InternalError("git global config is not empty ($p, size=$(filesize(p)))"))
+    return nothing
+end
+
+"""Process-wide empty global git config path (one empty file per process; not task-local scope)."""
+function _process_empty_global_config_path()
+    path = _PROCESS_EMPTY_GLOBAL()
+    _assert_empty_git_config!(path)
+    return path
+end
+
 function _git_global_config_path()
     tls = _task_tls()
-    if haskey(tls, _TLS_GLOBAL_CONFIG)
-        return tls[_TLS_GLOBAL_CONFIG]::String
+    path = if haskey(tls, _TLS_GLOBAL_CONFIG)
+        tls[_TLS_GLOBAL_CONFIG]::String
+    else
+        # Parallel test tasks may call git without `git_run_scope`; use the process-wide empty config.
+        _PROCESS_EMPTY_GLOBAL()
     end
-    Sys.iswindows() &&
-        throw(InternalError("git isolation context missing (git_run_scope)"))
-    # Test workers may call git helpers without `git_run_scope`; same empty global config.
-    return "/dev/null"
+    _assert_empty_git_config!(path)
+    return path
 end
 
 function _git_isolated_overrides()
@@ -104,26 +166,6 @@ function _git_merged_env(base_cmd::Cmd)
     return env
 end
 
-"""
-    git_worker_bootstrap!()
-
-Call once per parallel test worker so git helpers work for the worker lifetime (Windows).
-"""
-function git_worker_bootstrap!()
-    tls = _task_tls()
-    haskey(tls, _TLS_GLOBAL_CONFIG) && return nothing
-    if Sys.iswindows()
-        wdir = mktempdir()
-        cfg = joinpath(wdir, "gitconfig")
-        touch(cfg)
-        tls[_TLS_GLOBAL_CONFIG] = cfg
-        tls[_TLS_WORKER_WDIR] = wdir
-    else
-        tls[_TLS_GLOBAL_CONFIG] = "/dev/null"
-    end
-    return nothing
-end
-
 function git_runtime()
     tls = _task_tls()
     haskey(tls, _TLS_RUNTIME) || return (executable = "", version = "")
@@ -134,7 +176,7 @@ function _git_restore_tls!(
         tls,
         saved_config,
         saved_runtime,
-        created_windows_cfg::Union{Nothing, String},
+        scope_workdir::Union{Nothing, String},
     )
     if saved_config === nothing
         delete!(tls, _TLS_GLOBAL_CONFIG)
@@ -146,9 +188,8 @@ function _git_restore_tls!(
     else
         tls[_TLS_RUNTIME] = saved_runtime
     end
-    if created_windows_cfg !== nothing
-        wdir = dirname(created_windows_cfg)
-        isdir(wdir) && rm(wdir, recursive = true, force = true)
+    if scope_workdir !== nothing
+        isdir(scope_workdir) && rm(scope_workdir, recursive = true, force = true)
     end
     return nothing
 end
@@ -157,26 +198,20 @@ end
     git_run_scope(f) -> f()
 
 Set per-run git isolation context (`GIT_CONFIG_GLOBAL`, probe cache). Reentrant: restores the
-prior task-local context. On Windows, nested scopes use temporary empty global configs.
+prior task-local context. Each scope uses a fresh empty global config (not the process fallback).
 """
 function git_run_scope(f)
     tls = _task_tls()
     saved_config = get(tls, _TLS_GLOBAL_CONFIG, nothing)
     saved_runtime = get(tls, _TLS_RUNTIME, nothing)
-    created_windows_cfg = nothing
+    scope_workdir = nothing
     try
-        if Sys.iswindows()
-            wdir = mktempdir()
-            cfg = joinpath(wdir, "gitconfig")
-            touch(cfg)
-            tls[_TLS_GLOBAL_CONFIG] = cfg
-            created_windows_cfg = cfg
-        else
-            tls[_TLS_GLOBAL_CONFIG] = "/dev/null"
-        end
+        scoped = _new_empty_git_config()
+        tls[_TLS_GLOBAL_CONFIG] = scoped.path
+        scope_workdir = scoped.workdir
         return f()
     finally
-        _git_restore_tls!(tls, saved_config, saved_runtime, created_windows_cfg)
+        _git_restore_tls!(tls, saved_config, saved_runtime, scope_workdir)
     end
 end
 

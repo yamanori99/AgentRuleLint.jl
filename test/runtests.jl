@@ -45,7 +45,6 @@ end
 
 const init_worker_code = quote
     using AgentRuleLint
-    AgentRuleLint.git_worker_bootstrap!()
 end
 
 const init_code = quote

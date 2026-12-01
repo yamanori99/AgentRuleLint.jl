@@ -1,0 +1,48 @@
+name: Windows support CI
+
+# Full Pkg.test on Windows for the long-lived windows-support branch only (not main).
+on:
+  push:
+    branches: [windows-support]
+  pull_request:
+    branches: [windows-support]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test_windows:
+    name: Pkg.test - Julia 1.13 - windows-latest - x64
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: write # julia-depot-cache save on push
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: "1.13"
+
+      - uses: ./.github/actions/julia-depot-cache # zizmor: ignore[self-repository]
+        with:
+          cache-scratchspaces: false
+
+      - name: Instantiate main project
+        shell: bash
+        run: julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+
+      - name: Instantiate Runic test env
+        shell: bash
+        run: julia --startup-file=no --project=test/runic_env -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+
+      - name: Run full test suite
+        shell: bash
+        run: julia --startup-file=no --project=. --color=yes -e 'using Pkg; Pkg.test()'
