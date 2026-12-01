@@ -153,7 +153,15 @@
     @testset "CLI ratchet requires --write" begin
         cd(ROOT) do
             @test AgentRuleLint.cli_main(["ratchet"]) == 2
-            @test AgentRuleLint.cli_main(["ratchet", "--help"]) == 0
+            mktemp() do help_path, help_io
+                code = redirect_stdout(help_io) do
+                    AgentRuleLint.cli_main(["ratchet", "--help"])
+                end
+                flush(help_io)
+                help = read(help_path, String)
+                @test code == 0
+                @test occursin("check findings do not change the exit code", help)
+            end
         end
     end
 

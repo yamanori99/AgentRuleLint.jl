@@ -484,7 +484,7 @@ function _cli_ratchet(positional::Vector{String}, opts)
             policy = policy,
         )
         println("Wrote $(abspath(joinpath(root, ".agentrulelint/ceilings.toml")))")
-        return result.exit_code
+        return 0
     end
 end
 
@@ -545,6 +545,7 @@ function _print_cli_help(cmd::String)
 
             Writes .agentrulelint/ceilings.toml from current violation counts. --write is required.
             A plain check run never updates ceilings.
+            Exit 0 when the file is written; 2 or 3 on failure (check findings do not change the exit code).
 
             Options: same as agentrulelint check (see agentrulelint --help).
             """,
