@@ -31,14 +31,10 @@ function _task_tls()
     return task_local_storage()
 end
 
-function _git_temp_dir_display()
-    return get(ENV, "TMPDIR", tempdir())
-end
-
 function _raise_git_config_temp_error!(err, stage::AbstractString)
     err isa InterruptException && rethrow()
     if err isa SystemError || err isa Base.IOError
-        tmp = _git_temp_dir_display()
+        tmp = tempdir()
         throw(
             ConfigError(
                 "cannot create isolated git config temp directory ($stage) under $(repr(tmp)); " *
