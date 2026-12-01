@@ -18,16 +18,16 @@ RULE = "protected-paths"
     function cfg_with_ceilings_deny_rule(extra = "")
         return base_cfg(
             extra *
-            """
+                """
 
-            [[project_rules]]
-            id = \"pp-ceil-lit\"
-            level = \"deny\"
-            paths = [\"a.jl\"]
-            forbid_literals = [\"T\"]
-            intent = \"\"
-            do_not = \"\"
-            """,
+                [[project_rules]]
+                id = \"pp-ceil-lit\"
+                level = \"deny\"
+                paths = [\"a.jl\"]
+                forbid_literals = [\"T\"]
+                intent = \"\"
+                do_not = \"\"
+                """,
         )
     end
 
