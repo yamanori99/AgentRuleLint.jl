@@ -36,7 +36,9 @@ AgentRuleLint.git_run_scope() do
         try
             AgentRuleLint.check(dir; diff_base = "HEAD^1")
         catch err
-            err isa SourceError && occursin("vendor", sprint(showerror, err)) && (caught = true)
+            err isa AgentRuleLint.SourceError &&
+                occursin("vendor", sprint(showerror, err)) &&
+                (caught = true)
         end
         exit(caught ? 0 : 42)
     finally
