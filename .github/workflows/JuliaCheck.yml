@@ -85,14 +85,18 @@ jobs:
         if: always()
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           python3 - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
           import json
           from pathlib import Path
           import os
           rt = Path(os.environ["RUNNER_TEMP"])
-          b = json.loads((rt / "jc-invest-unpatched/investigation.json").read_text(encoding="utf-8"))
-          a = json.loads((rt / "jc-invest-patched/investigation.json").read_text(encoding="utf-8"))
+          bp, ap = rt / "jc-invest-unpatched/investigation.json", rt / "jc-invest-patched/investigation.json"
+          if not bp.is_file() or not ap.is_file():
+              print("\n## JuliaCheck investigation: patch effect\n\nInvestigation JSON missing; see job logs.\n")
+              raise SystemExit(0)
+          b = json.loads(bp.read_text(encoding="utf-8"))
+          a = json.loads(ap.read_text(encoding="utf-8"))
           print("\n## JuliaCheck investigation: patch effect\n")
           print(f"- Unpatched crashes: {b['crash_count']}\n")
           print(f"- Patched crashes: {a['crash_count']}\n")
