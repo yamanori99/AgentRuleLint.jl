@@ -12,8 +12,8 @@ run_source_mutation(;
                 "src = \"x = String([0x4d, foo])\\n\"",
                 "tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)",
                 "vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]",
-                "ok = \"M\" in vals",
-                "exit(ok ? 0 : $(_MUTATION_VERIFY_DETECTED_EXIT))",
+                "partial = \"M\" in vals",
+                "exit(partial ? $(_MUTATION_VERIFY_DETECTED_EXIT) : 0)",
             ],
             '\n',
         )
