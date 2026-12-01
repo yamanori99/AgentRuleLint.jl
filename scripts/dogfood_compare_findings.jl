@@ -21,11 +21,7 @@ function load_jsonl(path::AbstractString)::Vector{Dict{String, Any}}
     open(path, "r") do io
         for (i, line) in enumerate(eachline(io))
             isempty(strip(line)) && continue
-            try
-                push!(recs, JSON.parse(line))
-            catch err
-                die("$(path):$(i): not JSON: $(err)")
-            end
+            push!(recs, JSON.parse(line))
         end
     end
     isempty(recs) && die("$(path): empty")
