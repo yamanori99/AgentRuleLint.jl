@@ -463,6 +463,18 @@ end
 """Rule ids whose `[rules.<id>]` table must include `level` (no implicit default)."""
 const CONFIG_RULE_IDS_REQUIRE_EXPLICIT_LEVEL = ("test-integrity",)
 
+function _reject_builtin_rule_doc_override!(id::String, content::Dict)
+    for key in ("intent", "do_not")
+        haskey(content, key) || continue
+        throw(
+            ConfigError(
+                "rules.$id.$key must not appear in config (built-in rule text is defined in the package; use agentrulelint explain $id)",
+            ),
+        )
+    end
+    return nothing
+end
+
 function _config_rule_level_must_be_explicit!(id::String, label::String)
     default = _config_rule_default_level(id)
     id in CONFIG_RULE_IDS_REQUIRE_EXPLICIT_LEVEL ||
@@ -500,6 +512,7 @@ function _load_rules_table(raw::Dict)
                 _validate_config_rule_id!(id, "rules.$id")
             end
         end
+        _reject_builtin_rule_doc_override!(id, content)
         _reject_unknown_keys!(content, rule_config_key_table(id), "rules.$id")
         level = if haskey(content, "level")
             _parse_rule_level(content["level"], "rules.$id.level")
@@ -514,8 +527,6 @@ function _load_rules_table(raw::Dict)
                 ),
             )
         end
-        intent = _opt_string(content, "intent")
-        do_not = _opt_string(content, "do_not")
         origin =
             id in (
                 MOVED_DEFINITION_RULE,
@@ -531,7 +542,7 @@ function _load_rules_table(raw::Dict)
             )
         end
         eff_level = id in INTEGRITY_FORBID_RULES ? Level.FORBID : level
-        rules[id] = fill_builtin_docs!(RuleSpec(id, origin, eff_level, intent, do_not, "", extra))
+        rules[id] = fill_builtin_docs!(RuleSpec(id, origin, eff_level, "", "", "", extra))
     end
     return rules
 end

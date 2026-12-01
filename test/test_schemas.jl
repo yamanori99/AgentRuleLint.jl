@@ -7,6 +7,9 @@ const SCHEMA_PATH = joinpath(ROOT, "schemas", "check-jsonl.schema.json")
 const CONFIG_SCHEMA_PATH = joinpath(ROOT, "schemas", "config.schema.json")
 const EXPLAIN_LIST_SCHEMA_PATH = joinpath(ROOT, "schemas", "explain-list.schema.json")
 const OUTPUT_GOLDEN_DIR = joinpath(ROOT, "test", "goldens", "output")
+const MINIMAL_CONFIG_PATH =
+    joinpath(ROOT, "test", "goldens", "output", "minimal_config", ".AgentRuleLint.jl.toml")
+const REPO_CONFIG_PATH = joinpath(ROOT, ".AgentRuleLint.jl.toml")
 
 function _agentrulelint_version_pin()
     v = AgentRuleLint.AGENTRULELINT_VERSION
@@ -221,9 +224,14 @@ end
 
 const _LOADER_ONLY_REJECT_CASES = Tuple{String, String, String}[
     (
+        "built-in rule intent/do_not in config",
+        "", # filled in testset with cfg()
+        "must not appear in config (built-in rule text is defined in the package",
+    ),
+    (
         "integrity rule level below forbid",
         "", # filled in testset with cfg()
-        "rules.<integrity>.level must be forbid",
+        "must be forbid (integrity rules cannot be weakened)",
     ),
     (
         "preset rule table without active preset",
@@ -527,12 +535,10 @@ end
     end
 
     @testset "config fixtures validate" begin
-        fixture_paths = _config_fixture_paths()
-        @test length(fixture_paths) == 2
-        for path in fixture_paths
-            @test isfile(path)
-            _validate_config_toml!(read(path, String), cfg_validator)
-        end
+        @test isfile(REPO_CONFIG_PATH)
+        @test isfile(MINIMAL_CONFIG_PATH)
+        _validate_config_toml!(read(MINIMAL_CONFIG_PATH, String), cfg_validator)
+        _validate_config_toml!(read(REPO_CONFIG_PATH, String), cfg_validator)
         _validate_config_toml!(AgentRuleLint.render_init_config(), cfg_validator)
     end
 
@@ -574,7 +580,6 @@ end
             presets = [\"shell-safety\"]
             [rules.\"shell-safety/process-pattern\"]
             level = \"deny\"
-            intent = \"i\"
             """,
             """
             [[project_rules]]
@@ -627,6 +632,7 @@ end
             ),
             ("[rules.manifest-sync]\nlevel = \"deny\"\nbad = 1\n",),
             ("[rules.manifest-sync]\nlevel = \"mystery\"\n",),
+            ("[rules.manifest-sync]\nlevel = \"deny\"\nintent = \"i\"\n",),
             ("[rules.expect-audit]\nlevel = \"forbid\"\ntypo = 1\n",),
             ("[rules.expect-audit]\nlevel = \"forbid\"\non_allow_rule = \"nope\"\n",),
             ("[rules.silent-catch]\nlevel = \"deny\"\ntypo = 1\n",),
@@ -697,33 +703,46 @@ end
     end
 
     @testset "loader rejects schema cannot express" begin
-        loader_only = [
+        cases = [
             (
                 _LOADER_ONLY_REJECT_CASES[1][1],
-                cfg("[rules.protected-paths]\nlevel = \"allow\"\n"),
+                cfg("[rules.silent-catch]\nlevel = \"deny\"\ndo_not = \"x\"\n"),
                 _LOADER_ONLY_REJECT_CASES[1][3],
             ),
             (
                 _LOADER_ONLY_REJECT_CASES[2][1],
+                cfg("[rules.protected-paths]\nlevel = \"allow\"\n"),
+                _LOADER_ONLY_REJECT_CASES[2][3],
+            ),
+            (
+                _LOADER_ONLY_REJECT_CASES[3][1],
                 cfg(
                     """
                     [rules.\"unsafe-boundary/strict\"]
                     level = \"warn\"
                     """,
                 ),
-                _LOADER_ONLY_REJECT_CASES[2][3],
+                _LOADER_ONLY_REJECT_CASES[3][3],
             ),
-            _LOADER_ONLY_REJECT_CASES[3],
+            _LOADER_ONLY_REJECT_CASES[4],
         ]
-        for (label, body, _why) in loader_only
-            _validate_config_toml!(body, cfg_validator)
-            raw = AgentRuleLint.load_toml_string(body, "fixture")
-            @test_throws AgentRuleLint.ConfigError AgentRuleLint.policy_from_dict(
-                raw,
-                joinpath(ROOT, ".AgentRuleLint.jl.toml"),
-            )
+        for (label, body, why) in cases
+            if label == _LOADER_ONLY_REJECT_CASES[1][1]
+                _expect_config_schema_reject!(body, cfg_validator)
+            else
+                _validate_config_toml!(body, cfg_validator)
+            end
+            err = try
+                raw = AgentRuleLint.load_toml_string(body, "fixture")
+                AgentRuleLint.policy_from_dict(raw, joinpath(ROOT, ".AgentRuleLint.jl.toml"))
+                nothing
+            catch err
+                err
+            end
+            err isa AgentRuleLint.ConfigError || error("expected ConfigError for $label")
+            @test occursin(why, err.msg)
             @test !isempty(label)
-            @test !isempty(_why)
+            @test !isempty(why)
         end
     end
 end

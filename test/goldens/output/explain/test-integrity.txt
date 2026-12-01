@@ -4,10 +4,10 @@ level: deny
 classification: per-row
 
 intent:
-Block hollow or weakened tests that always pass or shrink CI coverage.
+Keep tests from being hollowed out or silently disabled.
 
 do_not:
-Weaken, skip, or remove tests so they pass without exercising the code.
+Replace assertions with trivially true forms, broaden throws, skip without reason, or drop covered tests.
 
 title:
 vacuous or weakened test assertion

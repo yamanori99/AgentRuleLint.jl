@@ -8,8 +8,6 @@
 
         [rules.manifest-sync]
         level = \"deny\"
-        intent = \"test\"
-        do_not = \"test\"
         """
         write(joinpath(root, ".AgentRuleLint.jl.toml"), cfg)
     end

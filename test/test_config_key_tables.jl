@@ -123,8 +123,16 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
 
     @testset "wrong kind per table entry (loader)" begin
         _CASES = Pair{AgentRuleLint.ConfigValueKind.T, Tuple{String, String}}[
-            AgentRuleLint.ConfigValueKind.STRING =>
-                ("[rules.manifest-sync]\nintent = 1\n", "expected string for 'intent'"),
+            AgentRuleLint.ConfigValueKind.STRING => (
+                """
+                [[project_rules]]
+                id = \"x\"
+                paths = []
+                forbid_literals = []
+                intent = 1
+                """,
+                "expected string for 'intent'",
+            ),
             AgentRuleLint.ConfigValueKind.LEVEL => (
                 "[rules.manifest-sync]\nlevel = \"mystery\"\n",
                 "unknown rule level 'mystery' in rules.manifest-sync.level",
@@ -260,25 +268,15 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
             integrity = id in AgentRuleLint.INTEGRITY_FORBID_RULES
             level_line = integrity ? "level = \"forbid\"\n" : ""
             for common in AgentRuleLint.RULE_COMMON_CONFIG_TABLE
-                if common.key == "level"
-                    wire = integrity ? "forbid" : "deny"
-                    @test load_cfg("[rules.$id]\nlevel = \"$wire\"\n") isa AgentRuleLint.PolicyBundle
-                    continue
-                end
-                val = common.key == "intent" ? "i" : "d"
-                frag = "[rules.$id]\n$level_line$(common.key) = \"$val\"\n"
-                @test load_cfg(frag) isa AgentRuleLint.PolicyBundle
+                common.key == "level" || continue
+                wire = integrity ? "forbid" : "deny"
+                @test load_cfg("[rules.$id]\nlevel = \"$wire\"\n") isa AgentRuleLint.PolicyBundle
             end
         end
-        @test load_cfg(
-            """
-            presets = [\"shell-safety\"]
-            [rules.\"shell-safety/process-pattern\"]
-            level = \"warn\"
-            intent = \"i\"
-            do_not = \"d\"
-            """,
-        ) isa AgentRuleLint.PolicyBundle
+        msg = config_msg("[rules.manifest-sync]\nlevel = \"deny\"\nintent = \"i\"\n")
+        msg === nothing && error("expected ConfigError")
+        @test occursin("rules.manifest-sync.intent must not appear in config", msg)
+        @test occursin("agentrulelint explain manifest-sync", msg)
     end
 
     @testset "rule ids from RULE_DEFS_BY_ID use common or extra table" begin

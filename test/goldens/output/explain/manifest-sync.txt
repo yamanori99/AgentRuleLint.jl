@@ -4,10 +4,10 @@ level: deny
 classification: exact
 
 intent:
-Keep git-tracked manifests aligned with Project.toml resolve sections and workspace subprojects.
+Tracked Manifest.toml files must stay consistent with Project.toml (integrity).
 
 do_not:
-Change [deps], [compat], [sources], or [workspace] without updating the paired manifest and project_hash.
+Edit [deps] or other resolve sections without updating the tracked manifest.
 
 title:
 manifest out of sync with Project.toml

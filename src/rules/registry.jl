@@ -1,18 +1,14 @@
-"""Fill empty intent/do_not from `RuleDef` when the config omits them.
-
-Config values win when present. Preset and built-in `RuleDef` text is the
-fallback for `explain` and registry-backed formatters.
-"""
+"""Fill intent/do_not/fix from `RuleDef` for built-in rules (config cannot override)."""
 function fill_builtin_docs!(spec::RuleSpec)
     def = get(RULE_DEFS_BY_ID, spec.id, nothing)
     def === nothing && return spec
-    intent = isempty(spec.intent) ? def.intent : spec.intent
-    do_not = isempty(spec.do_not) ? def.do_not : spec.do_not
+    intent = def.intent
+    do_not = def.do_not
     fix = isempty(spec.fix) ? def.fix : spec.fix
     return RuleSpec(spec.id, spec.origin, spec.level, intent, do_not, fix, spec.extra)
 end
 
-"""Attach built-in explain text that lives with the rule definition (config may override intent/do_not only)."""
+"""Attach built-in explain text that lives with the rule definition."""
 function builtin_explain_extras(id::AbstractString)
     id == ANALYSIS_INCOMPLETE_RULE && return analysis_incomplete_explain_extra()
     id == EXPECT_AUDIT_ID && return expect_audit_explain_extra()

@@ -19,6 +19,10 @@ the rule's `RuleDef` default is `allow` (today: `test-integrity-skip-reason`), o
 for `[rules.test-integrity]` (built-in detection levels vary by row). Set
 `rules.<id>.level` explicitly.
 
+**[CI-breaking]** Built-in `rules.<id>` tables must not set `intent` or `do_not`
+(text comes from `RuleDef` only). Use `agentrulelint explain <rule-id>`. Project
+rules (`[[project_rules]]`) may still set `intent` and `do_not`.
+
 ### test-integrity: `--diff` runtests removal fail-open gaps ([#271](https://github.com/yamanori99/AgentRuleLint.jl/issues/271), [#272](https://github.com/yamanori99/AgentRuleLint.jl/issues/272))
 
 Whole-file `test-integrity` findings (including `test/runtests.jl` entry removals) are no longer
