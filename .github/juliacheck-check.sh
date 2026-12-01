@@ -182,8 +182,11 @@ partial_jsons = {
 if len(partial_jsons) + len([t for t in tool_errors if "missing_partial" in ",".join(t.get("reasons", []))]) < len(expected):
     pass  # tool_errors already account for gaps
 
+eval_mode = os.environ.get("JULIACHECK_EVAL_MODE", "per_file")
 payload = {
     "juliacheck_pin": pin,
+    "evaluation_mode": eval_mode,
+    "single_process_completed": False,
     "files_checked": file_count,
     "violation_count": len(violations),
     "tool_error_count": len(tool_errors),
@@ -199,7 +202,8 @@ for v in violations:
 summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
 if summary_path:
     lines = [
-        "## Conventions (JuliaCheck.jl)\n",
+        "\n## JuliaCheck evaluation (patched)\n",
+        f"- Mode: **{eval_mode}**\n",
         f"- Pin: `{pin}`\n",
         f"- Files checked: {file_count}\n",
         f"- Violations: {len(violations)}\n",
@@ -217,7 +221,7 @@ if summary_path:
             ls = v.get("line_start", "?")
             lines.append(f"- `{fn}:{ls}`\n")
     if tool_errors:
-        lines.append("\n### Tool errors (file, reasons)\n")
+        lines.append(f"\n### Remaining crashes / tool errors ({len(tool_errors)})\n")
         for te in tool_errors[:50]:
             fn = te.get("file", "?")
             rs = ",".join(te.get("reasons", []))
