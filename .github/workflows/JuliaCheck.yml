@@ -1,0 +1,70 @@
+name: JuliaCheck
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  actions: write # upload-artifact
+
+jobs:
+  juliacheck:
+    name: Conventions (JuliaCheck.jl) - Julia 1.13 - ubuntu-latest - x64
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: julia-actions/install-juliaup@ac1bed66e8369307bff3d25a4fa3f6b85cdfcfe7 # v3
+        with:
+          channel: "1.13"
+
+      - name: JuliaCheck pin
+        id: jc-pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin="$(tr -d '[:space:]' < .github/juliacheck-rev)"
+          if [[ -z "${pin}" ]]; then
+            echo ".github/juliacheck-rev: pin missing or empty" >&2
+            exit 1
+          fi
+          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+
+      - name: Install JuliaCheck.jl (isolated checkout)
+        shell: bash
+        env:
+          JC_PIN: ${{ steps.jc-pin.outputs.pin }}
+        run: |
+          set -euo pipefail
+          dest="${RUNNER_TEMP}/JuliaCheck.jl"
+          rm -rf "${dest}"
+          git clone --depth 1 --branch "${JC_PIN}" https://github.com/tiobe/JuliaCheck.jl.git "${dest}"
+          echo "JULIACHECK_ROOT=${dest}" >> "${GITHUB_ENV}"
+
+      - name: Run JuliaCheck (all rules, fail closed)
+        shell: bash
+        env:
+          JULIACHECK_JULIA: julia +1.13
+          JULIACHECK_JOBS: "4"
+          JULIACHECK_JSON_OUT: ${{ runner.temp }}/juliacheck.json
+        run: ./.github/juliacheck-check.sh
+
+      - name: Upload JuliaCheck JSON
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: juliacheck-${{ github.sha }}
+          path: ${{ runner.temp }}/juliacheck.json
+          retention-days: 90
+          if-no-files-found: error
