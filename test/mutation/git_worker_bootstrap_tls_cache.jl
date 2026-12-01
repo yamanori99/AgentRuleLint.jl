@@ -26,7 +26,7 @@ run_source_mutation(;
     end""",
     replace_count = 1,
     verify = root -> begin
-        cmd = _julia_project_cmd(root, "test/mutation_verify_git_process_empty_size.jl")
+        cmd = _julia_project_cmd(root, "test/mutation_verify_git_global_path_empty_assert.jl")
         return mutation_verify_detected(cmd; dir = root)
     end,
 )
