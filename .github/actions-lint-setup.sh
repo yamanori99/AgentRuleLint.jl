@@ -22,17 +22,102 @@ actions_lint_go_root() {
   printf '%s\n' "${GO_ROOT:-${HOME}/.local/share/agentrulelint-agent-tools/go}"
 }
 
+actions_lint_go_platform() {
+  local os arch
+  os="$(uname -s)"
+  arch="$(uname -m)"
+  case "${os}" in
+    Linux)
+      case "${arch}" in
+        x86_64 | amd64) printf '%s\n' "linux-amd64" ;;
+        aarch64 | arm64) actions_lint_die "Go auto-install on Linux ${arch} is not pinned; install Go ${GO_VERSION} on PATH" ;;
+        *) actions_lint_die "unsupported Linux arch for Go install: ${arch}" ;;
+      esac
+      ;;
+    Darwin)
+      case "${arch}" in
+        arm64) printf '%s\n' "darwin-arm64" ;;
+        x86_64) printf '%s\n' "darwin-amd64" ;;
+        *) actions_lint_die "unsupported Darwin arch for Go install: ${arch}" ;;
+      esac
+      ;;
+    *)
+      actions_lint_die "unsupported OS for Go install: ${os}"
+      ;;
+  esac
+}
+
+actions_lint_go_sha256_for_platform() {
+  local plat="$1"
+  case "${plat}" in
+    linux-amd64) printf '%s\n' "${GO_LINUX_AMD64_SHA256}" ;;
+    darwin-arm64) printf '%s\n' "${GO_DARWIN_ARM64_SHA256}" ;;
+    darwin-amd64) printf '%s\n' "${GO_DARWIN_AMD64_SHA256}" ;;
+    *) actions_lint_die "no Go checksum pin for platform: ${plat}" ;;
+  esac
+}
+
+actions_lint_sha256_verify() {
+  local want file got
+  want="$1"
+  file="$2"
+  if command -v sha256sum >/dev/null 2>&1; then
+    echo "${want}  ${file}" | sha256sum -c - >/dev/null
+    return 0
+  fi
+  if command -v shasum >/dev/null 2>&1; then
+    got="$(shasum -a 256 "${file}" | awk '{print $1}')"
+    [[ "${got}" == "${want}" ]] || return 1
+    return 0
+  fi
+  actions_lint_die "sha256sum or shasum required to verify Go archive"
+}
+
+actions_lint_go_bin_dir() {
+  if [[ "${ACTIONS_LINT_GO_SYSTEM:-}" == 1 && "$(uname -s)" == Linux ]]; then
+    printf '%s\n' "/usr/local/go/bin"
+  else
+    printf '%s\n' "$(actions_lint_go_root)/bin"
+  fi
+}
+
+actions_lint_prepend_go_path() {
+  local go_bin
+  go_bin="$(actions_lint_go_bin_dir)"
+  if [[ -x "${go_bin}/go" ]]; then
+    export PATH="${go_bin}:${PATH}"
+  fi
+}
+
+actions_lint_go_usable() {
+  local ver_line go_bin
+  go_bin="$(command -v go 2>/dev/null || true)"
+  if [[ -z "${go_bin}" ]]; then
+    return 1
+  fi
+  if [[ ! -x "${go_bin}" ]]; then
+    return 1
+  fi
+  if ! ver_line="$(go version 2>&1)"; then
+    echo "actions-lint-setup: warning: Go at ${go_bin} is not runnable (${ver_line})" >&2
+    return 1
+  fi
+  [[ "${ver_line}" == *"go${GO_VERSION} "* ]]
+}
+
 actions_lint_install_go() {
-  local go_ver go_sum go_archive go_root
+  local go_ver go_sum go_archive go_root plat
   go_ver="${GO_VERSION}"
-  go_sum="${GO_LINUX_AMD64_SHA256}"
-  go_archive="$(mktemp "${TMPDIR:-/tmp}/go${go_ver}.linux-amd64.XXXXXX.tar.gz")"
+  plat="$(actions_lint_go_platform)"
+  go_sum="$(actions_lint_go_sha256_for_platform "${plat}")"
+  go_archive="$(mktemp "${TMPDIR:-/tmp}/go${go_ver}.${plat}.XXXXXX.tar.gz")"
   curl -fsSL --connect-timeout 30 --retry 8 --retry-all-errors \
     --retry-max-time 180 -o "${go_archive}" \
-    "https://go.dev/dl/go${go_ver}.linux-amd64.tar.gz"
-  echo "${go_sum}  ${go_archive}" | sha256sum -c - || actions_lint_die "Go ${go_ver} archive checksum mismatch"
+    "https://go.dev/dl/go${go_ver}.${plat}.tar.gz"
+  actions_lint_sha256_verify "${go_sum}" "${go_archive}" \
+    || actions_lint_die "Go ${go_ver} ${plat} archive checksum mismatch"
 
-  if [[ "${ACTIONS_LINT_GO_SYSTEM:-}" == 1 ]]; then
+  if [[ "${ACTIONS_LINT_GO_SYSTEM:-}" == 1 && "$(uname -s)" == Linux ]]; then
     sudo rm -rf /usr/local/go
     sudo tar -C /usr/local -xzf "${go_archive}"
     rm -f "${go_archive}"
@@ -99,18 +184,14 @@ actions_lint_install_tools() {
   export GOPATH="${GOPATH:-${TMPDIR:-/tmp}/agentrulelint-gopath}"
   export GOBIN="${bin_dir}"
   mkdir -p "${GOPATH}"
-  go_root="$(actions_lint_go_root)"
-  if [[ -x "${go_root}/bin/go" ]]; then
-    export PATH="${go_root}/bin:${GOBIN}:${HOME}/.local/bin:${PATH}"
-  else
-    export PATH="${GOBIN}:${HOME}/.local/bin:${PATH}"
-  fi
+  export PATH="${GOBIN}:${HOME}/.local/bin:${PATH}"
 
-  if ! command -v go >/dev/null 2>&1; then
-    actions_lint_install_go
-  elif ! go version | grep -q "go${GO_VERSION} "; then
+  if ! actions_lint_go_usable; then
     actions_lint_install_go
   fi
+  actions_lint_prepend_go_path
+  actions_lint_go_usable \
+    || actions_lint_die "Go ${GO_VERSION} required but not available after install ($(actions_lint_go_platform))"
 
   if ! actions_lint_tool_version_ok actionlint "${ACTIONLINT_VERSION}"; then
     go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"

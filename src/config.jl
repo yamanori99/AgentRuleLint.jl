@@ -275,64 +275,22 @@ function _collect_rule_tables(raw::Dict)
     return out
 end
 
-function _validate_shell_safety_preset!(presets::Vector{String}, rules::Dict{String, RuleSpec})
-    haskey(rules, SHELL_SAFETY_PRESET_ID) || return
-    "shell-safety" in presets && return
-    throw(
-        ConfigError(
-            "rules.$SHELL_SAFETY_PRESET_ID requires presets = [\"shell-safety\"] (preset table without active preset)",
-        ),
-    )
-end
-
-function _validate_moved_definition_preset!(presets::Vector{String}, rules::Dict{String, RuleSpec})
-    haskey(rules, MOVED_DEFINITION_RULE) || return
-    MOVED_DEFINITION_RULE in presets && return
-    throw(
-        ConfigError(
-            "rules.$MOVED_DEFINITION_RULE requires presets = [\"moved-definition\"] (preset table without active preset)",
-        ),
-    )
-end
-
-function _validate_unsafe_boundary_strict_preset!(presets::Vector{String}, rules::Dict{String, RuleSpec})
-    haskey(rules, UNSAFE_BOUNDARY_STRICT_PRESET_ID) || return
-    UNSAFE_BOUNDARY_STRICT_PRESET_ID in presets && return
-    throw(
-        ConfigError(
-            "rules.$UNSAFE_BOUNDARY_STRICT_PRESET_ID requires presets = [\"unsafe-boundary/strict\"] (preset table without active preset)",
-        ),
-    )
-end
-
 function _load_shell_safety_config(presets::Vector{String}, rules::Dict{String, RuleSpec})
-    active = "shell-safety" in presets
-    !active && return ShellSafetyConfig()
-    spec = get(rules, SHELL_SAFETY_PRESET_ID, nothing)
-    level = spec === nothing ? Level.DENY : spec.level
-    intent = spec === nothing ? "" : spec.intent
-    do_not = spec === nothing ? "" : spec.do_not
-    return ShellSafetyConfig(true, level, intent, do_not)
+    active, level, intent, do_not =
+        _preset_rule_config_fields(presets, rules, "shell-safety", Level.DENY)
+    return ShellSafetyConfig(active, level, intent, do_not)
 end
 
 function _load_moved_definition_config(presets::Vector{String}, rules::Dict{String, RuleSpec})
-    active = MOVED_DEFINITION_RULE in presets
-    !active && return MovedDefinitionConfig()
-    spec = get(rules, MOVED_DEFINITION_RULE, nothing)
-    level = spec === nothing ? Level.WARN : spec.level
-    intent = spec === nothing ? "" : spec.intent
-    do_not = spec === nothing ? "" : spec.do_not
-    return MovedDefinitionConfig(true, level, intent, do_not)
+    active, level, intent, do_not =
+        _preset_rule_config_fields(presets, rules, MOVED_DEFINITION_RULE, Level.WARN)
+    return MovedDefinitionConfig(active, level, intent, do_not)
 end
 
 function _load_unsafe_boundary_strict_config(presets::Vector{String}, rules::Dict{String, RuleSpec})
-    active = UNSAFE_BOUNDARY_STRICT_PRESET_ID in presets
-    !active && return UnsafeBoundaryStrictConfig()
-    spec = get(rules, UNSAFE_BOUNDARY_STRICT_PRESET_ID, nothing)
-    level = spec === nothing ? Level.WARN : spec.level
-    intent = spec === nothing ? "" : spec.intent
-    do_not = spec === nothing ? "" : spec.do_not
-    return UnsafeBoundaryStrictConfig(true, level, intent, do_not)
+    active, level, intent, do_not =
+        _preset_rule_config_fields(presets, rules, UNSAFE_BOUNDARY_STRICT_PRESET_ID, Level.WARN)
+    return UnsafeBoundaryStrictConfig(active, level, intent, do_not)
 end
 
 function _parse_string_array(raw, label::AbstractString)
@@ -674,9 +632,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     end
     rules = _load_rules_table(raw)
     _inject_builtin_rules!(rules)
-    _validate_shell_safety_preset!(presets, rules)
-    _validate_moved_definition_preset!(presets, rules)
-    _validate_unsafe_boundary_strict_preset!(presets, rules)
+    _validate_preset_rule_tables!(presets, rules)
     pr_raw = get(raw, "project_rules", [])
     pr_raw isa AbstractVector || throw(ConfigError("project_rules must be an array"))
     project = _load_project_rules(pr_raw)

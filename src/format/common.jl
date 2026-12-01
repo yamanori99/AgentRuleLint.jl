@@ -210,7 +210,7 @@ function human_summary_by_origin(groups)
         counts[label] = get(counts, label, 0) + 1
     end
     parts = String[]
-    for (label, n) in sort(collect(counts))
+    for (label, n) in sort(collect(counts); by = first)
         push!(parts, "$n $label")
     end
     return join(parts, ", ")

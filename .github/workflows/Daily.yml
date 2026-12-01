@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   test:
-    name: Pkg.test - Julia ${{ matrix.julia-label }} - ${{ matrix.os }} - ${{ matrix.arch }}
+    name: ${{ matrix.os == 'windows-latest' && format('Supported-platform guard - Julia {0} - {1} - {2}', matrix.julia-label, matrix.os, matrix.arch) || format('Pkg.test - Julia {0} - {1} - {2}', matrix.julia-label, matrix.os, matrix.arch) }}
     continue-on-error: ${{ matrix.julia-version == '~1.14.0-0' || matrix.julia-version == 'nightly' }}
     strategy:
       fail-fast: false
@@ -75,12 +75,67 @@ jobs:
         run: julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
 
       - name: Instantiate Runic test env
+        if: runner.os != 'Windows'
         shell: bash
         run: julia --startup-file=no --project=test/runic_env -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
 
       - name: Run tests
+        if: runner.os != 'Windows'
         shell: bash
         run: julia --startup-file=no --project=. --color=yes -e 'using Pkg; Pkg.test()'
+
+      - name: Install agentrulelint app (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          julia --startup-file=no --project=. -e 'using Pkg; Pkg.build()'
+          echo "${HOME}/.julia/bin" >> "${GITHUB_PATH}"
+
+      - name: Assert Windows unsupported-platform guard
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          WANT_MSG: "unsupported platform: Windows (AgentRuleLint 0.1.0 supports macOS and Linux only; see https://github.com/yamanori99/AgentRuleLint.jl/issues/99)"
+        run: |
+          set -euo pipefail
+          export PATH="${HOME}/.julia/bin:${PATH}"
+          command -v agentrulelint >/dev/null || {
+            echo "daily windows guard: agentrulelint not on PATH after Pkg.build()" >&2
+            exit 1
+          }
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "${tmpdir}"' EXIT
+          git -C "${tmpdir}" init -q
+          git -C "${tmpdir}" -c user.name=ci -c user.email=ci@localhost commit --allow-empty -m "ci smoke" >/dev/null 2>&1 \
+            || git -C "${tmpdir}" -c user.name=ci -c user.email=ci@localhost commit --allow-empty -m "ci smoke"
+          out="$(mktemp)"
+          trap 'rm -rf "${tmpdir}"; rm -f "${out}"' EXIT
+          set +e
+          ( cd "${tmpdir}" && agentrulelint check ) >"${out}" 2>&1
+          code=$?
+          set -e
+          if [[ "${code}" -ne 2 ]]; then
+            echo "daily windows guard: expected exit 2, got ${code}" >&2
+            cat "${out}" >&2
+            exit 1
+          fi
+          if ! grep -Fq "unsupported platform: Windows" "${out}"; then
+            echo "daily windows guard: output must name Windows as unsupported" >&2
+            cat "${out}" >&2
+            exit 1
+          fi
+          if ! grep -Fq "issues/99" "${out}"; then
+            echo "daily windows guard: output must link issue #99" >&2
+            cat "${out}" >&2
+            exit 1
+          fi
+          if ! grep -Fq "${WANT_MSG}" "${out}"; then
+            echo "daily windows guard: output must match the canonical unsupported-platform message" >&2
+            cat "${out}" >&2
+            exit 1
+          fi
+          echo "daily windows guard: exit=${code} (unsupported-platform guard OK)"
 
   mutation_shard:
     name: Mutation tests (shard ${{ matrix.shard }}/3) - Julia 1.13 - ubuntu-latest - x64

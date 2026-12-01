@@ -76,6 +76,15 @@
         return (proc, String(take!(stdout)), String(take!(stderr)))
     end
 
+    function _test_jetls_exit_ok(proc, out::AbstractString, err::AbstractString)
+        if proc.exitcode != 0
+            println(stderr, "--- jetls-check failed (exit=$(proc.exitcode)) ---")
+            isempty(err) || println(stderr, "--- stderr ---\n", err)
+            isempty(out) || println(stderr, "--- stdout ---\n", out)
+        end
+        return proc.exitcode == 0
+    end
+
     _stub_path(bindir::AbstractString) = bindir * ":" * get(ENV, "PATH", "/usr/bin:/bin")
 
     @testset "Julia version mismatch fails closed" begin
@@ -109,7 +118,7 @@
                     "STUB_JETLS_CHECK_EXIT" => "0",
                 ],
             )
-            @test proc.exitcode == 0
+            @test _test_jetls_exit_ok(proc, _out, _err)
         finally
             rm(bindir, recursive = true, force = true)
         end
@@ -128,7 +137,7 @@
                     "JETLS_STUB_ASSERT_CHECK_ARGS" => args_log,
                 ],
             )
-            @test proc.exitcode == 0
+            @test _test_jetls_exit_ok(proc, _out, _err)
             logged = isfile(args_log) ? read(args_log, String) : ""
             @test !isempty(logged)
             @test !occursin("--threads", logged)
@@ -160,7 +169,7 @@
                     "JETLS_STUB_ASSERT_APPS_CMD" => apps_log,
                 ],
             )
-            @test proc.exitcode == 0
+            @test _test_jetls_exit_ok(proc, _out, _err)
             logged = isfile(apps_log) ? read(apps_log, String) : ""
             @test occursin("apps_cmd=$(fake_julia)", logged)
             @test get(ENV, "JULIA_APPS_JULIA_CMD", "UNSET_TEST_MARKER") == prior_apps
