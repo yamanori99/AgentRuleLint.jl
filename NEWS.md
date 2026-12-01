@@ -4,6 +4,12 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### `--diff` reports changed symlinks for review ([#305](https://github.com/yamanori99/AgentRuleLint.jl/issues/305))
+
+**[CI-breaking]** Under `--diff`, symlink paths in the diff are no longer dereferenced.
+The built-in `diff-symlink` rule (default `deny`, disposition `needs-human-approval`)
+reports them instead. Use `--approval-by-review` to list them without failing the run.
+
 ### Ceilings exclude forbid-level rules ([#292](https://github.com/yamanori99/AgentRuleLint.jl/issues/292))
 
 **[CI-breaking]** `ratchet --write` no longer writes `[violations]` or `[expects]`

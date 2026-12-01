@@ -28,6 +28,7 @@ end
 const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
     "analysis-incomplete",
     "ceiling-ratchet",
+    "diff-symlink",
     "protected-paths",
     "expect-audit",
     "silent-catch",
@@ -512,6 +513,9 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     end
     if get(rules, PROTECTED_PATHS_RULE, nothing) === nothing
         rules[PROTECTED_PATHS_RULE] = rule_def_to_spec(PROTECTED_PATHS_RULE_DEF)
+    end
+    if get(rules, DIFF_SYMLINK_RULE, nothing) === nothing
+        rules[DIFF_SYMLINK_RULE] = rule_def_to_spec(DIFF_SYMLINK_RULE_DEF)
     end
     if get(rules, CEILING_RATCHET_RULE, nothing) === nothing
         rules[CEILING_RATCHET_RULE] = rule_def_to_spec(CEILING_RATCHET_RULE_DEF)

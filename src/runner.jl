@@ -157,13 +157,6 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         append!(all_diags, run_builtin_rules(fc, policy))
     end
 
-    if diff_scope !== nothing
-        for fc in contexts
-            worktree_path_is_symlink(root, fc.parsed.path) || continue
-            push_analysis_incomplete_diff_symlink!(all_diags, policy, fc.parsed.path, fc.parsed.normalized)
-        end
-    end
-
     append!(
         all_diags,
         run_test_integrity(
@@ -220,6 +213,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     end
 
     if diff_base !== nothing
+        append!(all_diags, enforce_diff_symlinks(root, diff_base, policy))
         append!(all_diags, enforce_protected_paths(root, diff_base, policy))
         append!(all_diags, enforce_moved_definitions(root, diff_base, policy, parse_syntax))
     end

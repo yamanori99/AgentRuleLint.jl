@@ -1,9 +1,8 @@
 @testset "diff symlinks (#305)" begin
+    rule_id = AgentRuleLint.DIFF_SYMLINK_RULE
+
     function _symlink_hits(res)
-        return filter(
-            d -> d.rule_id == AgentRuleLint.ANALYSIS_INCOMPLETE_RULE && !d.suppressed,
-            res.violations,
-        )
+        return filter(d -> d.rule_id == rule_id && !d.suppressed, res.violations)
     end
 
     @testset "retarget does not lint through link" begin
@@ -23,6 +22,8 @@
             @test length(hits) == 1
             @test first(hits).path == "lnk.jl"
             @test first(hits).span.start_line == 1
+            @test first(hits).disposition == AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL
+            @test first(hits).level == AgentRuleLint.Level.DENY
             lit = filter(
                 d -> d.rule_id == "project/diff-literal" && !d.suppressed,
                 res.violations,
@@ -53,6 +54,7 @@
                 res.violations,
             )
             @test isempty(lit)
+            @test res.exit_code == 1
         finally
             rm(dir, recursive = true, force = true)
         end
@@ -77,9 +79,30 @@
                 res.violations,
             )
             @test isempty(lit)
+            @test res.exit_code == 1
         finally
             rm(dir, recursive = true, force = true)
             rm(outside, recursive = true, force = true)
+        end
+    end
+
+    @testset "approval by review defers exit but lists finding" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            git_commit_all!(dir, "base")
+            write(joinpath(dir, "t.jl"), "ok\n")
+            symlink("t.jl", joinpath(dir, "lnk.jl"))
+            git_commit_all!(dir, "add link")
+            res = AgentRuleLint.check(dir; diff_base = "HEAD^1", approval_by_review = true)
+            hits = _symlink_hits(res)
+            @test length(hits) == 1
+            @test res.exit_code == 0
+            @test res.violation_count == 0
+            @test res.approval_by_review
+        finally
+            rm(dir, recursive = true, force = true)
         end
     end
 
@@ -93,6 +116,7 @@
             symlink(joinpath(outside, "out.jl"), joinpath(dir, "linked.jl"))
             git_commit_all!(dir, "base")
             res = AgentRuleLint.check(dir)
+            @test isempty(_symlink_hits(res))
             lit = filter(
                 d ->
                 d.rule_id == "project/diff-literal" &&
