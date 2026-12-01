@@ -9,6 +9,6 @@ const _GOLDEN_BASE_LOCK = joinpath(ROOT, "test", "goldens", "scripts", "dogfood_
     end_i === nothing && error("missing END DOGFOOD_BASE_LINTER_SETUP in scripts/dogfood.sh")
     start_i >= end_i && error("invalid DOGFOOD_BASE_LINTER_SETUP markers")
     inner = join(lines[(start_i + 1):(end_i - 1)], '\n')
-    golden = read(_GOLDEN_BASE_LOCK, String)
+    golden = chomp(read(_GOLDEN_BASE_LOCK, String))
     @test inner == golden
 end
