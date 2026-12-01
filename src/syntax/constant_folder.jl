@@ -212,13 +212,6 @@ function _string_call_uint8_arg(node::GreenNode, src::AbstractString, pos::Int)
     return nothing
 end
 
-function _utf8_string_from_bytes(bytes::Vector{UInt8})
-    try
-        return String(bytes)
-    catch
-        return nothing
-    end
-end
 
 function try_fold_expr(
         node::GreenNode,
@@ -341,9 +334,7 @@ function try_fold_expr(
             arg === nothing && return nothing
             bytes = _string_call_uint8_arg(arg, src, argp)
             bytes === nothing && return nothing
-            val = _utf8_string_from_bytes(bytes)
-            val === nothing && return nothing
-            return FoldedStringExpr(val, pos, byte_end)
+            return FoldedStringExpr(String(bytes), pos, byte_end)
         end
     end
 

@@ -3,8 +3,8 @@ include("mutation_lib.jl")
 run_source_mutation(;
     name = "constant folder HexInt in String([...])",
     rel_path = "src/syntax/constant_folder.jl",
-    needle = "kind(c) in (KInteger, KHexInt) || return nothing",
-    replacement = "kind(c) == KInteger || return nothing",
+    needle = "kind(n) in (KInteger, KHexInt) || return nothing",
+    replacement = "kind(n) == KInteger || return nothing",
     verify = root -> begin
         script = join(
             [
