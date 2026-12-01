@@ -9,10 +9,10 @@ run_source_mutation(;
         script = join(
             [
                 "using AgentRuleLint",
-                "src = \"x = String(buf[0x4d, :])\\n\"",
+                "src = \"x = String([0x4d, 1+1])\\n\"",
                 "tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)",
                 "vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]",
-                "ok = !(\"M\" in vals)",
+                "ok = \"M\" in vals",
                 "exit(ok ? 0 : $(_MUTATION_VERIFY_DETECTED_EXIT))",
             ],
             '\n',
