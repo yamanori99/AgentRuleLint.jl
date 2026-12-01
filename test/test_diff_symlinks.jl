@@ -95,7 +95,7 @@
             res = AgentRuleLint.check(dir)
             lit = filter(
                 d ->
-                    d.rule_id == "project/diff-literal" &&
+                d.rule_id == "project/diff-literal" &&
                     d.path == "linked.jl" &&
                     !d.suppressed,
                 res.violations,
