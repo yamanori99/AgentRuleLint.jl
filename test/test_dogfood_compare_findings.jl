@@ -5,8 +5,9 @@ const _COMPARE = joinpath(ROOT, "scripts", "dogfood_compare_findings.jl")
 function _julia_compare_cmd(base::AbstractString, head::AbstractString)
     env = copy(ENV)
     env["JULIA_LOAD_PATH"] = "@:@stdlib"
+    julia = Base.julia_cmd()
     return setenv(
-        `julia +1.13 --startup-file=no --project=$(ROOT) $(_COMPARE) $base $head`,
+        `$julia --startup-file=no --project=$(ROOT) $(_COMPARE) $base $head`,
         env;
         dir = ROOT,
     )
@@ -74,10 +75,11 @@ end
         env_summary = copy(ENV)
         env_summary["JULIA_LOAD_PATH"] = "@:@stdlib"
         env_summary["GITHUB_STEP_SUMMARY"] = summary
+        julia = Base.julia_cmd()
         proc = run(
             ignorestatus(
                 setenv(
-                    `julia +1.13 --startup-file=no --project=$(ROOT) $(_COMPARE) $base $head`,
+                    `$julia --startup-file=no --project=$(ROOT) $(_COMPARE) $base $head`,
                     env_summary;
                     dir = ROOT,
                 ),
