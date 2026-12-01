@@ -24,10 +24,10 @@
 
     @testset "String([...]) folds bytes" begin
         for (src, want) in (
-            ("x = String([77, 65, 82, 75])\n", "MARK"),
-            ("x = String([0x4d, 0x41, 0x52, 0x4b])\n", "MARK"),
-            ("x = String([101, 118])\n", "ev"),
-        )
+                ("x = String([77, 65, 82, 75])\n", "MARK"),
+                ("x = String([0x4d, 0x41, 0x52, 0x4b])\n", "MARK"),
+                ("x = String([101, 118])\n", "ev"),
+            )
             tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
             vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]
             @test want in vals
