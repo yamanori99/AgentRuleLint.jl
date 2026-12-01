@@ -11,6 +11,18 @@ bogus `string(kind)` names such as `"inertparen"` or `"''"`. The constant folder
 char literals in `*` / `string(...)`, unwraps `parens` nodes, and accepts `HexInt`
 children in `String([...])`, so split forbidden literals like `"MAR" * 'K'` are reported.
 
+Comparisons in `try_catch_analysis` that never matched before now use real kinds, so
+`silent-catch` may report differently on user code; this repository's check findings
+did not change.
+
+### Config: presets as frozen rule level sets ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283))
+
+Built-in presets (`shell-safety`, `moved-definition`, `unsafe-boundary/strict`) are
+defined once in `src/presets.jl` as fixed `(rule id => level)` sets derived from each
+rule's `RuleDef`. Enabling a preset turns on its rules at those levels; an optional
+`[rules.<id>]` table still overrides `level`. Preset contents are pinned in
+`test/goldens/presets/levels.txt` (change only with a minor version bump).
+
 ### manifest-sync: sort project `[sources]` by package name only ([#318](https://github.com/yamanori99/AgentRuleLint.jl/issues/318))
 
 Julia 1.13 compares both elements of `Pair` during `sort` on `collect(sources)`;
