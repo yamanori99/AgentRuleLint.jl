@@ -1,4 +1,5 @@
 # Static platform-guard wiring (JuliaSyntax); used by test_supported_platform and mutation verify.
+# windows-support branch: entry points must still call require_supported_platform!() first (no-op there).
 
 const _PLATFORM_GUARD_CALL = "require_supported_platform!"
 

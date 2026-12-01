@@ -4,10 +4,15 @@ const _EXPECTED_UNSUPPORTED_MSG =
     "unsupported platform: Windows (AgentRuleLint 0.1.0 supports macOS and Linux only; see https://github.com/yamanori99/AgentRuleLint.jl/issues/99)"
 
 @testset "supported platform" begin
-    @testset "platform_unsupported decision" begin
+    @testset "platform_unsupported decision (main fail-closed semantics)" begin
         @test !AgentRuleLint.platform_unsupported(false)
         @test AgentRuleLint.platform_unsupported(true)
         @test AgentRuleLint.unsupported_platform_error_message() == _EXPECTED_UNSUPPORTED_MSG
+    end
+
+    @testset "windows-support branch: require_supported_platform is a no-op" begin
+        @test AgentRuleLint.require_supported_platform!() === nothing
+        @test AgentRuleLint.check(ROOT; paths = String[]) isa AgentRuleLint.CheckResult
     end
 
     @testset "platform.jl has no runtime override hooks" begin
@@ -29,7 +34,7 @@ const _EXPECTED_UNSUPPORTED_MSG =
         @test isempty(violations)
     end
 
-    @testset "cli explain, help, and version (non-Windows CI)" begin
+    @testset "cli explain, help, and version" begin
         @test AgentRuleLint.cli_main(["explain", "expect-audit"]) == 0
         @test AgentRuleLint.cli_main(["--help"]) == 0
         ver_path = tempname()
