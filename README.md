@@ -1,10 +1,17 @@
 # AgentRuleLint.jl
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo.svg" alt="AgentRuleLint.jl logo" width="96">
+  </picture>
+</p>
+
 <!-- markdownlint-disable MD013 -->
 [![Status](https://img.shields.io/badge/status-0.1.0--DEV-orange?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
 [![Test](https://img.shields.io/github/actions/workflow/status/yamanori99/AgentRuleLint.jl/CI.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=Test)](https://github.com/yamanori99/AgentRuleLint.jl/actions/workflows/CI.yml)
 [![Codecov](https://img.shields.io/codecov/c/github/yamanori99/AgentRuleLint.jl?style=flat-square&logo=codecov&logoColor=white)](https://codecov.io/gh/yamanori99/AgentRuleLint.jl)
-[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square&labelColor=3A3F4B)](https://github.com/yamanori99/AgentRuleLint.jl)
 [![QA: Aqua.jl](https://img.shields.io/badge/QA-Aqua.jl-0072B2?style=flat-square)](https://github.com/JuliaTesting/Aqua.jl)
 [![static analysis: JETLS.jl](https://img.shields.io/badge/static_analysis-JETLS.jl-4063D8?style=flat-square)](https://github.com/aviatesk/JETLS.jl)
 [![code style: runic](https://img.shields.io/badge/code_style-%E1%9A%B1%E1%9A%A2%E1%9A%BE%E1%9B%81%E1%9A%B2-black?style=flat-square)](https://github.com/fredrikekre/Runic.jl)
@@ -41,16 +48,16 @@ read [docs/for-agents.md](docs/for-agents.md).
 
 If your project runs AgentRuleLint.jl in CI, you can show it with a badge. Pick the style that matches your other badges.
 
-[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F)](https://github.com/yamanori99/AgentRuleLint.jl)
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?labelColor=3A3F4B)](https://github.com/yamanori99/AgentRuleLint.jl)
 
 ```markdown
-[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F)](https://github.com/yamanori99/AgentRuleLint.jl)
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?labelColor=3A3F4B)](https://github.com/yamanori99/AgentRuleLint.jl)
 ```
 
-[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square&labelColor=3A3F4B)](https://github.com/yamanori99/AgentRuleLint.jl)
 
 ```markdown
-[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
+[![guardrails: AgentRuleLint.jl](https://img.shields.io/badge/guardrails-AgentRuleLint.jl-5A6B7F?style=flat-square&labelColor=3A3F4B)](https://github.com/yamanori99/AgentRuleLint.jl)
 ```
 
 ## More
