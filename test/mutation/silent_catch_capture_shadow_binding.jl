@@ -8,7 +8,10 @@ run_source_mutation(;
             length(parts) >= 2 || return false
             return _expr_has_value_reference_to_var(parts[2][1], parts[2][2], src, vname, node, pos, true)
     """,
-    replacement = """    if false && kind(node) == KArrow
+    replacement = """    if kind(node) == KArrow && vname in _binding_node_names(node, pos, src)
+            parts = _nontrivia_children(node, pos)
+            length(parts) >= 2 || return false # mutation-noop
+            return _expr_has_value_reference_to_var(parts[2][1], parts[2][2], src, vname, node, pos, true)
     """,
     verify = root -> begin
         cmd = _julia_project_cmd(
