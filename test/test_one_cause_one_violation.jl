@@ -3,14 +3,16 @@
 const ROOT = normpath(@__DIR__, "..")
 
 function expect_audit_hits(path::AbstractString)
+    want = AgentRuleLint.normalize_path(path)
     res = AgentRuleLint.check(ROOT; paths = [path])
-    return filter(d -> d.rule_id == "expect-audit" && d.path == path, res.violations)
+    return filter(d -> d.rule_id == "expect-audit" && d.path == want, res.violations)
 end
 
 function project_codename_hits(path::AbstractString)
+    want = AgentRuleLint.normalize_path(path)
     res = AgentRuleLint.check(ROOT; paths = [path])
     return filter(
-        d -> d.rule_id == "project/no-internal-codename" && d.path == path,
+        d -> d.rule_id == "project/no-internal-codename" && d.path == want,
         res.violations,
     )
 end
@@ -117,7 +119,8 @@ end
         hits2 = filter(d -> d.rule_id == "project/no-internal-codename", res.violations)
         @test length(hits2) == 2
         paths = sort(unique(d.path for d in hits2))
-        @test paths == sort([rel, rel2])
+        @test paths ==
+            sort([AgentRuleLint.normalize_path(rel), AgentRuleLint.normalize_path(rel2)])
     end
 
     #= PR #207 not merged: nested @test fold double-report is out of scope here.

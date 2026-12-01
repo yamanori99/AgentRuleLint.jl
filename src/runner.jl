@@ -71,7 +71,7 @@ function read_parsed_file(root::AbstractString, relpath::AbstractString)
     isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
     raw = String(bytes)
     norm = normalize_source(raw)
-    return ParsedFile(String(relpath), raw, norm)
+    return ParsedFile(normalize_path(relpath), raw, norm)
 end
 
 function build_file_context(

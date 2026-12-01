@@ -7,18 +7,6 @@
 # Rejected with `ConfigError` (fail-closed): empty, leading `/`, `..` segments,
 # `[` `]` `{` `}`, `***`, `a**b`, `**foo`, or any `**` inside a longer segment.
 
-"""
-    normalize_path(p) -> String
-
-Canonical `/`-separated repo-relative path form. User-supplied paths and globs must
-pass through this at the input boundary (`\\` is a separator on every OS).
-"""
-function normalize_path(p::AbstractString)
-    s = replace(String(p), '\\' => '/')
-    startswith(s, "./") && (s = s[3:end])
-    return s
-end
-
 const _GLOB_REGEX_SPECIALS = ('\\', '^', '$', '.', '|', '?', '+', '(', ')', '[', ']', '{', '}')
 
 function _write_glob_literal!(out::IO, c::Char)

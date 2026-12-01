@@ -58,6 +58,7 @@ struct Violation
             fix::String = "",
             diff_preview::String = "",
         )
+        path = normalize_path(path)
         return new(
             rule_id,
             origin,
