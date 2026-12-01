@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pin="$(grep -A1 'name = "JuliaCheck"' .github/juliacheck/Manifest.toml | grep 'version = ' | head -1 | sed 's/.*"\(.*\)".*/\1/')"
+          pin="$(./.github/juliacheck-pin.sh .github/juliacheck/Manifest.toml)"
           tag="v${pin}"
           patched_src="${RUNNER_TEMP}/JuliaCheck-patched"
           patched_env="${RUNNER_TEMP}/jc-env-patched"

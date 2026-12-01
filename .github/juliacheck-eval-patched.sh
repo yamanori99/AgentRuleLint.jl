@@ -13,7 +13,7 @@ bulk_out="${RUNNER_TEMP:-/tmp}/jc-patched-bulk.json"
 bulk_log="${RUNNER_TEMP:-/tmp}/jc-patched-bulk.log"
 crash_report="${RUNNER_TEMP:-/tmp}/jc-patched-bulk-crash.json"
 
-pin="$(grep -A1 'name = "JuliaCheck"' "${JULIACHECK_PROJECT}/Manifest.toml" | grep 'version = ' | head -1 | sed 's/.*"\(.*\)".*/\1/')"
+pin="$("${root}/.github/juliacheck-pin.sh" "${JULIACHECK_PROJECT}/Manifest.toml")"
 
 juliacheck_julia=(julia +1.13)
 if [[ -n "${JULIACHECK_JULIA:-}" ]]; then

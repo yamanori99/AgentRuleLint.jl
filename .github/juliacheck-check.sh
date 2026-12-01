@@ -19,7 +19,7 @@ fi
 
 pin=""
 if [[ -f "${project}/Manifest.toml" ]]; then
-    pin="$(grep -A1 'name = "JuliaCheck"' "${project}/Manifest.toml" | grep 'version = ' | head -1 | sed 's/.*"\(.*\)".*/\1/')"
+    pin="$("${root}/.github/juliacheck-pin.sh" "${project}/Manifest.toml")"
 fi
 if [[ -z "${pin}" ]]; then
     pin="$(tr -d '[:space:]' < "${root}/.github/juliacheck-rev" 2>/dev/null || true)"

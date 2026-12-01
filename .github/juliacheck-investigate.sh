@@ -10,9 +10,11 @@ record_py="${root}/.github/juliacheck-record-result.py"
 : "${JULIACHECK_INVEST_OUT:?}"
 : "${JULIACHECK_INVEST_LABEL:?unpatched}"
 
-pin="$(grep -A1 'name = "JuliaCheck"' "${JULIACHECK_PROJECT}/Manifest.toml" 2>/dev/null | grep 'version = ' | head -1 | sed 's/.*"\(.*\)".*/\1/' || true)"
-if [[ -z "${pin}" ]]; then
-    pin="$(tr -d '[:space:]' < "${root}/.github/juliacheck-rev")"
+pin_sh="${root}/.github/juliacheck-pin.sh"
+if [[ -f "${JULIACHECK_PROJECT}/Manifest.toml" ]]; then
+    pin="$("${pin_sh}" "${JULIACHECK_PROJECT}/Manifest.toml")"
+else
+    pin="$(tr -d '[:space:]' < "${root}/.github/juliacheck-rev" | sed 's/^v//')"
 fi
 
 juliacheck_julia=(julia +1.13)
