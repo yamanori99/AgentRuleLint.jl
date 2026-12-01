@@ -8,12 +8,21 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 Syntax walks now compare `kind(node)` to `JuliaSyntax.K"..."` constants instead of
 bogus `string(kind)` names such as `"inertparen"` or `"''"`. The constant folder folds
-char literals in `*` / `string(...)`, unwraps `parens` nodes, and accepts `HexInt`
-children in `String([...])`, so split forbidden literals like `"MAR" * 'K'` are reported.
+char literals in `*` / `string(...)`, unwraps nested `parens`, parses underscored
+hex literals, and only folds `String` arguments that are byte vector literals or
+`UInt8[...]` constructors (not indexing `ref`s). Unsupported elements fail closed
+with `nothing` without throwing. Split forbidden literals like `"MAR" * 'K'` are reported.
 
 Comparisons in `try_catch_analysis` that never matched before now use real kinds, so
 `silent-catch` may report differently on user code; this repository's check findings
 did not change.
+
+### Ceilings exclude forbid-level rules ([#292](https://github.com/yamanori99/AgentRuleLint.jl/issues/292))
+
+**[CI-breaking]** `ratchet --write` no longer writes `[violations]` or `[expects]`
+entries for rules whose effective level is `forbid`. A hand-written ceilings
+entry for a forbid rule is a `ConfigError` (exit 2): forbid findings cannot be
+accepted by ceilings. `deny` and `warn` ceilings are unchanged.
 
 ### Config: presets as frozen rule level sets ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283))
 

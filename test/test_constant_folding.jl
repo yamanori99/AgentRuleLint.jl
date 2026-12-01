@@ -48,6 +48,49 @@
         @test "MARK" in vals
     end
 
+    @testset "String byte edge cases (fail closed)" begin
+        @testset "hex underscore literal" begin
+            src = "x = String([0x4_d])\n"
+            tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
+            vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]
+            @test "M" in vals
+        end
+        @testset "nested paren byte" begin
+            src = "x = String([((0x41))])\n"
+            tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
+            vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]
+            @test "A" in vals
+        end
+        @testset "indexing ref does not fold" begin
+            src = "x = String(buf[0x4d, :])\n"
+            tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
+            vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]
+            @test "M" ∉ vals
+        end
+        @testset "out-of-range byte does not fold or throw" begin
+            for src in ("x = String([0x100])\n", "x = String([999])\n", "x = String([-1])\n")
+                tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
+                res = AgentRuleLint.collect_folded_string_exprs(tree, src)
+                @test isempty(res.folds)
+                @test !res.budget_exceeded
+            end
+        end
+    end
+
+    @testset "corpus sources never throw from constant folder" begin
+        corpus_dir = joinpath(@__DIR__, "corpus")
+        for (root, _, files) in walkdir(corpus_dir)
+            for f in files
+                endswith(f, ".jl") || continue
+                path = joinpath(root, f)
+                src = read(path, String)
+                tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
+                res = AgentRuleLint.collect_folded_string_exprs(tree, src)
+                @test res isa AgentRuleLint.FoldCollectResult
+            end
+        end
+    end
+
     @testset "forbid_literals MARK (folded corpus)" begin
         mark_corpus = (
             "fold_char_star_mark.jl",

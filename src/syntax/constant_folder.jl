@@ -148,44 +148,76 @@ function _fold_vect_strings(node::GreenNode, src::AbstractString, pos::Int, dept
     return vals
 end
 
-function _uint8_from_syntax_leaf(node::GreenNode, src::AbstractString, pos::Int)
+function _unwrap_single_parens(node::GreenNode, pos::Int)
     n = node
     np = pos
-    if kind(n) == KParens
+    wrapped = false
+    while kind(n) == KParens
         kids = Tuple{GreenNode, Int}[]
         for (c, cp) in _child_positions(n, np)[1]
             syntax_is_trivia(c) || push!(kids, (c, cp))
         end
-        length(kids) == 1 || return nothing
+        length(kids) == 1 || return nothing, 0, false
         n, np = kids[1]
+        wrapped = true
     end
-    kind(n) in (KInteger, KHexInt) || return nothing
-    v = parse(Int, strip(_node_text(src, np, n)))
-    return UInt8(v)
+    return n, np, wrapped
 end
 
-function _fold_uint8_vect(node::GreenNode, src::AbstractString, pos::Int)
+function _parse_uint8_literal_text(txt::AbstractString)
+    s = replace(strip(txt), "_" => "")
+    isempty(s) && return nothing
+    n = tryparse(Int, s)
+    n === nothing && return nothing
+    (0 ≤ n ≤ 255) || return nothing
+    return UInt8(n)
+end
+
+function _uint8_from_syntax_leaf(node::GreenNode, src::AbstractString, pos::Int)
+    n, np, _ = _unwrap_single_parens(node, pos)
+    np == 0 && return nothing
+    kind(n) in (KInteger, KHexInt) || return nothing
+    return _parse_uint8_literal_text(_node_text(src, np, n))
+end
+
+function _fold_uint8_children(node::GreenNode, src::AbstractString, pos::Int)
     bytes = UInt8[]
     for (c, p) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
         syntax_skip_vect_delim(c) && continue
+        kind(c) == KIdentifier && continue
         b = _uint8_from_syntax_leaf(c, src, p)
         b === nothing && return nothing
         push!(bytes, b)
     end
-    return bytes
+    return isempty(bytes) ? nothing : bytes
 end
 
-function _fold_uint8_ref(node::GreenNode, src::AbstractString, pos::Int)
-    bytes = UInt8[]
-    for (c, p) in _child_positions(node, pos)[1]
+function _ref_is_uint8_array_constructor(node::GreenNode, src::AbstractString, pos::Int)
+    kind(node) == KRef || return false
+    for (c, cp) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
-        syntax_skip_vect_delim(c) && continue
-        b = _uint8_from_syntax_leaf(c, src, p)
-        b === nothing && continue
-        push!(bytes, b)
+        kind(c) == KIdentifier || return false
+        return _identifier_name(c, src, cp) == "UInt8"
     end
-    return isempty(bytes) ? nothing : bytes
+    return false
+end
+
+function _string_call_uint8_arg(node::GreenNode, src::AbstractString, pos::Int)
+    if kind(node) == KVect
+        return _fold_uint8_children(node, src, pos)
+    elseif kind(node) == KRef && _ref_is_uint8_array_constructor(node, src, pos)
+        return _fold_uint8_children(node, src, pos)
+    end
+    return nothing
+end
+
+function _utf8_string_from_bytes(bytes::Vector{UInt8})
+    try
+        return String(bytes)
+    catch
+        return nothing
+    end
 end
 
 function try_fold_expr(
@@ -197,13 +229,10 @@ function try_fold_expr(
     )::Union{Nothing, FoldedStringExpr}
     _fold_budget!(budget)
     depth > FOLD_MAX_DEPTH && return nothing
-    if kind(node) == KParens
-        kids = Tuple{GreenNode, Int}[]
-        for (c, cp) in _child_positions(node, pos)[1]
-            syntax_is_trivia(c) || push!(kids, (c, cp))
-        end
-        length(kids) == 1 || return nothing
-        return try_fold_expr(kids[1][1], src, kids[1][2], depth, budget)
+    unwrapped, upos, did_wrap = _unwrap_single_parens(node, pos)
+    if did_wrap
+        upos == 0 && return nothing
+        return try_fold_expr(unwrapped, src, upos, depth, budget)
     end
     sp = span(node)
     byte_end = pos + sp - 1
@@ -310,12 +339,11 @@ function try_fold_expr(
                 end
             end
             arg === nothing && return nothing
-            bytes =
-                kind(arg) == KVect ?
-                _fold_uint8_vect(arg, src, argp) :
-                _fold_uint8_ref(arg, src, argp)
+            bytes = _string_call_uint8_arg(arg, src, argp)
             bytes === nothing && return nothing
-            return FoldedStringExpr(String(bytes), pos, byte_end)
+            val = _utf8_string_from_bytes(bytes)
+            val === nothing && return nothing
+            return FoldedStringExpr(val, pos, byte_end)
         end
     end
 

@@ -59,7 +59,44 @@ function _load_ceilings_parsed(raw::Dict, policy::PolicyBundle)
     for rid in keys(exp)
         rid in known || throw(ConfigError("unknown rule id in ceilings expects: $rid"))
     end
+    _reject_forbid_ceilings_entries!(viol, exp, policy)
     return CeilingEntry(viol, exp)
+end
+
+function _reject_forbid_ceilings_entries!(
+        viol::Dict{String, Dict{String, Int}},
+        exp::Dict{String, Dict{String, Int}},
+        policy::PolicyBundle,
+    )
+    for rid in keys(viol)
+        effective_ceiling_rule_level(policy, rid) == Level.FORBID &&
+            throw(
+            ConfigError(
+                "ceilings violations: rule $rid is forbid; forbid findings cannot be accepted by ceilings",
+            ),
+        )
+    end
+    for rid in keys(exp)
+        effective_ceiling_rule_level(policy, rid) == Level.FORBID &&
+            throw(
+            ConfigError(
+                "ceilings expects: rule $rid is forbid; forbid findings cannot be accepted by ceilings",
+            ),
+        )
+    end
+    return nothing
+end
+
+function _strip_forbid_ceiling_counts(
+        counts::Dict{String, Dict{String, Int}},
+        policy::PolicyBundle,
+    )
+    out = Dict{String, Dict{String, Int}}()
+    for (rid, paths) in counts
+        effective_ceiling_rule_level(policy, rid) == Level.FORBID && continue
+        out[rid] = paths
+    end
+    return out
 end
 
 """
