@@ -67,6 +67,12 @@
             vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]
             @test "M" ∉ vals
         end
+        @testset "mixed vect with identifier does not fold" begin
+            src = "x = String([0x4d, foo])\n"
+            tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
+            vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]
+            @test "M" ∉ vals
+        end
         @testset "out-of-range byte does not fold or throw" begin
             for src in ("x = String([0x100])\n", "x = String([999])\n", "x = String([-1])\n")
                 tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)

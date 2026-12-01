@@ -180,12 +180,14 @@ function _uint8_from_syntax_leaf(node::GreenNode, src::AbstractString, pos::Int)
     return _parse_uint8_literal_text(_node_text(src, np, n))
 end
 
-function _fold_uint8_children(node::GreenNode, src::AbstractString, pos::Int)
+function _fold_uint8_children(node::GreenNode, src::AbstractString, pos::Int; skip_uint8_ctor_name::Bool = false)
     bytes = UInt8[]
     for (c, p) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
         syntax_skip_vect_delim(c) && continue
-        kind(c) == KIdentifier && continue
+        if skip_uint8_ctor_name && kind(c) == KIdentifier && _identifier_name(c, src, p) == "UInt8"
+            continue
+        end
         b = _uint8_from_syntax_leaf(c, src, p)
         b === nothing && return nothing
         push!(bytes, b)
@@ -207,7 +209,7 @@ function _string_call_uint8_arg(node::GreenNode, src::AbstractString, pos::Int)
     if kind(node) == KVect
         return _fold_uint8_children(node, src, pos)
     elseif kind(node) == KRef && _ref_is_uint8_array_constructor(node, src, pos)
-        return _fold_uint8_children(node, src, pos)
+        return _fold_uint8_children(node, src, pos; skip_uint8_ctor_name = true)
     end
     return nothing
 end
