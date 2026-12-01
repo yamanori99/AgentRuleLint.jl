@@ -8,6 +8,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
+one_sh="${root}/.github/juliacheck-one.sh"
 
 pin_file="${root}/.github/juliacheck-rev"
 if [[ ! -f "${pin_file}" ]]; then
@@ -26,6 +27,10 @@ if [[ -z "${JULIACHECK_ROOT:-}" ]]; then
 fi
 if [[ ! -f "${JULIACHECK_ROOT}/src/JuliaCheck.jl" ]]; then
     echo "juliacheck-check: not a JuliaCheck checkout: ${JULIACHECK_ROOT}" >&2
+    exit 1
+fi
+if [[ ! -x "${one_sh}" ]]; then
+    echo "juliacheck-check: missing worker script: ${one_sh}" >&2
     exit 1
 fi
 
@@ -54,7 +59,6 @@ partial_dir="${work}/partials"
 rm -rf "${partial_dir}"
 mkdir -p "${partial_dir}"
 
-# src/ and test/, excluding intentionally bad corpus fixtures.
 find src test -name '*.jl' ! -path 'test/corpus/*' | LC_ALL=C sort > "${list_file}"
 file_count="$(wc -l < "${list_file}" | tr -d ' ')"
 if (( file_count == 0 )); then
@@ -80,33 +84,34 @@ echo "juliacheck-check: jobs=${jobs}"
 export JC_MAIN="${jc_main}"
 export JC_PARTIAL_DIR="${partial_dir}"
 export JC_WORK="${work}"
-export JC_TOOL_ERRORS="${tool_errors}"
 export JC_PROJECT="${JULIACHECK_ROOT}"
 export JC_JULIA_CMD="${JULIACHECK_JULIA:-julia +1.13}"
 
-check_one_file() {
-    local jl="${1:?}"
-    local key partial log partial_err
-    key="$(printf '%s' "${jl}" | sha256sum | awk '{print $1}')"
-    partial="${JC_PARTIAL_DIR}/${key}.json"
-    log="${JC_WORK}/runs/${key}.log"
-    partial_err="${JC_PARTIAL_DIR}/${key}.toolerr"
-    mkdir -p "${JC_WORK}/runs"
-    read -r -a jc_julia <<< "${JC_JULIA_CMD}"
-    rm -f "${partial_err}"
-    if ! "${jc_julia[@]}" --startup-file=no --project="${JC_PROJECT}" \
-        "${JC_MAIN}" --output json --outputfile "${partial}" -- "${jl}" >"${log}" 2>&1; then
-        printf '%s\n' "${jl}" > "${partial_err}"
-        : > "${partial}"
-        return 0
-    fi
-    return 0
-}
-export -f check_one_file
-
+driver_rc=0
+active=0
 while IFS= read -r jl; do
-    printf '%s\0' "${jl}"
-done < "${list_file}" | xargs -0 -P "${jobs}" -I{} bash -c 'check_one_file "$1"' _ {}
+    if (( active >= jobs )); then
+        if ! wait -n; then
+            driver_rc=1
+            echo "juliacheck-check: parallel wait: a worker exited non-zero (unexpected)" >&2
+        fi
+        ((active--)) || true
+    fi
+    bash "${one_sh}" "${jl}" &
+    ((active++)) || true
+done < "${list_file}"
+
+while (( active > 0 )); do
+    if ! wait -n; then
+        driver_rc=1
+        echo "juliacheck-check: parallel wait: a worker exited non-zero (unexpected)" >&2
+    fi
+    ((active--)) || true
+done
+
+if (( driver_rc != 0 )); then
+    echo "juliacheck-check: parallel driver exit=${driver_rc}" >&2
+fi
 
 export JULIACHECK_JSON_OUT="${json_out}"
 export JULIACHECK_PARTIAL_DIR="${partial_dir}"
@@ -114,7 +119,8 @@ export JULIACHECK_TOOL_ERRORS="${tool_errors}"
 export JULIACHECK_PIN="${pin}"
 export JULIACHECK_FILE_COUNT="${file_count}"
 
-python3 - <<'PY'
+python_fail=0
+if ! python3 - <<'PY'
 import json, os, sys
 from collections import defaultdict
 
@@ -128,6 +134,8 @@ violations = []
 for name in sorted(os.listdir(partial_dir)):
     if not name.endswith(".json"):
         continue
+    if name.endswith(".toolmeta.json"):
+        continue
     path = os.path.join(partial_dir, name)
     if os.path.getsize(path) == 0:
         continue
@@ -137,20 +145,14 @@ for name in sorted(os.listdir(partial_dir)):
         violations.extend(chunk)
 
 tool_errors = []
-if os.path.isfile(tool_errors_path):
-    with open(tool_errors_path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            line = line.strip()
-            if line.startswith("TOOL_ERROR "):
-                tool_errors.append(line[len("TOOL_ERROR ") :])
-for name in os.listdir(partial_dir):
-    if name.endswith(".toolerr"):
-        path = os.path.join(partial_dir, name)
-        with open(path, encoding="utf-8", errors="replace") as f:
-            jl = f.read().strip()
-        if jl:
-            tool_errors.append(jl)
-tool_errors.sort()
+for name in sorted(os.listdir(partial_dir)):
+    if not name.endswith(".toolmeta.json"):
+        continue
+    path = os.path.join(partial_dir, name)
+    with open(path, encoding="utf-8") as f:
+        meta = json.load(f)
+    tool_errors.append(meta)
+tool_errors.sort(key=lambda m: m.get("file", ""))
 
 payload = {
     "juliacheck_pin": pin,
@@ -189,16 +191,29 @@ if summary_path:
             ls = v.get("line_start", "?")
             lines.append(f"- `{fn}:{ls}`\n")
     if tool_errors:
-        lines.append("\n### Tool errors\n")
-        for fe in tool_errors[:20]:
-            lines.append(f"- `{fe}`\n")
-        if len(tool_errors) > 20:
-            lines.append(f"- … and {len(tool_errors) - 20} more (see log)\n")
+        lines.append("\n### Tool errors (file, exit code)\n")
+        for te in tool_errors[:50]:
+            fn = te.get("file", "?")
+            ec = te.get("exit_code", "?")
+            lines.append(f"- `{fn}` exit={ec}\n")
+        if len(tool_errors) > 50:
+            lines.append(f"- … and {len(tool_errors) - 50} more (see JSON artifact)\n")
     with open(summary_path, "a", encoding="utf-8") as f:
         f.writelines(lines)
 
 if tool_errors or violations:
     sys.exit(1)
 PY
+then
+    python_fail=$?
+    echo "juliacheck-check: python merge exit=${python_fail}" >&2
+fi
 
 echo "juliacheck-check: wrote ${json_out}"
+
+if (( python_fail != 0 )); then
+    exit 1
+fi
+if (( driver_rc != 0 )); then
+    exit 1
+fi
