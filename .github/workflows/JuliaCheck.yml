@@ -52,19 +52,75 @@ jobs:
           git clone --depth 1 --branch "${JC_PIN}" https://github.com/tiobe/JuliaCheck.jl.git "${dest}"
           echo "JULIACHECK_ROOT=${dest}" >> "${GITHUB_ENV}"
 
-      - name: Run JuliaCheck (all rules, fail closed)
+      - name: Investigation (unpatched)
         shell: bash
         env:
+          JULIACHECK_JULIA: julia +1.13
+          JULIACHECK_JOBS: "4"
+          JULIACHECK_INVEST_OUT: ${{ runner.temp }}/jc-invest-unpatched
+          JULIACHECK_INVEST_LABEL: unpatched
+        run: ./.github/juliacheck-investigate.sh
+
+      - name: Patched JuliaCheck checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a "${JULIACHECK_ROOT}" "${RUNNER_TEMP}/JuliaCheck-patched"
+          export JULIACHECK_ROOT="${RUNNER_TEMP}/JuliaCheck-patched"
+          chmod +x .github/juliacheck-apply-patch.sh
+          ./.github/juliacheck-apply-patch.sh
+          julia +1.13 --startup-file=no --project="${JULIACHECK_ROOT}" -e 'using Pkg; Pkg.precompile()'
+
+      - name: Investigation (patched)
+        shell: bash
+        env:
+          JULIACHECK_ROOT: ${{ runner.temp }}/JuliaCheck-patched
+          JULIACHECK_JULIA: julia +1.13
+          JULIACHECK_JOBS: "4"
+          JULIACHECK_INVEST_OUT: ${{ runner.temp }}/jc-invest-patched
+          JULIACHECK_INVEST_LABEL: patched
+        run: ./.github/juliacheck-investigate.sh
+
+      - name: Investigation patch effect
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
+          import json
+          from pathlib import Path
+          import os
+          rt = Path(os.environ["RUNNER_TEMP"])
+          b = json.loads((rt / "jc-invest-unpatched/investigation.json").read_text(encoding="utf-8"))
+          a = json.loads((rt / "jc-invest-patched/investigation.json").read_text(encoding="utf-8"))
+          print("\n## JuliaCheck investigation: patch effect\n")
+          print(f"- Unpatched crashes: {b['crash_count']}\n")
+          print(f"- Patched crashes: {a['crash_count']}\n")
+          print(f"- Unpatched disagreements: {len(b['disagreements'])}\n")
+          print(f"- Patched disagreements: {len(a['disagreements'])}\n")
+          if a["crash_count"] == 0 and b["crash_count"] > 0:
+              print("The local `length(children(node)) >= 2` patch removes all recorded BoundsError crashes in this run.\n")
+          elif b["crash_count"] > 0:
+              print("Some crashes remain after the patch; see artifacts.\n")
+          PY
+
+      - name: Run JuliaCheck (all rules, fail closed, unpatched)
+        shell: bash
+        env:
+          JULIACHECK_ROOT: ${{ runner.temp }}/JuliaCheck.jl
           JULIACHECK_JULIA: julia +1.13
           JULIACHECK_JOBS: "4"
           JULIACHECK_JSON_OUT: ${{ runner.temp }}/juliacheck.json
         run: ./.github/juliacheck-check.sh
 
-      - name: Upload JuliaCheck JSON
+      - name: Upload JuliaCheck artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: juliacheck-${{ github.sha }}
-          path: ${{ runner.temp }}/juliacheck.json
+          path: |
+            ${{ runner.temp }}/juliacheck.json
+            ${{ runner.temp }}/jc-invest-unpatched/
+            ${{ runner.temp }}/jc-invest-patched/
           retention-days: 90
           if-no-files-found: error
