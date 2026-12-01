@@ -82,6 +82,51 @@ end
         end
     end
 
+    @testset "--diff: submodule gitlink bump fails closed (#306)" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), _literal_cfg())
+            write(joinpath(dir, "ok.jl"), "x = 1\n")
+            git_commit_all!(dir, "base")
+            run_git_cmd(
+                dir,
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                "160000",
+                "0123456789abcdef0123456789abcdef01234567",
+                "vendor";
+                cwd = dir,
+            )
+            run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "sub A"; cwd = dir)
+            mkpath(joinpath(dir, "vendor"))
+            write(joinpath(dir, "vendor", "inner.jl"), "x = 1\n")
+            run_git_cmd(
+                dir,
+                "update-index",
+                "--cacheinfo",
+                "160000",
+                "fedcba9876543210fedcba9876543210fedcba98",
+                "vendor";
+                cwd = dir,
+            )
+            run_git_cmd(dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "sub B"; cwd = dir)
+            entries = AgentRuleLint.git_diff_name_status(dir, "HEAD^1")
+            @test ('M', "vendor") in entries
+            err = nothing
+            try
+                AgentRuleLint.check(dir; diff_base = "HEAD^1")
+            catch e
+                err = e
+            end
+            @test err isa AgentRuleLint.SourceError
+            @test occursin("vendor", sprint(showerror, err))
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "hostile global excludesFile does not change plain check" begin
         dir = abspath(mktempdir())
         home = abspath(mktempdir())
