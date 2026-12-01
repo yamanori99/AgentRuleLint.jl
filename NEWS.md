@@ -4,6 +4,14 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Reject symlink config and ceilings paths ([#338](https://github.com/yamanori99/AgentRuleLint.jl/issues/338))
+
+**[CI-breaking]** `.AgentRuleLint.jl.toml` and `.agentrulelint/ceilings.toml`
+must be regular files in the worktree. A symlink at either path is a `ConfigError`
+(exit 2). This closes a fail-open where a committed symlink could load policy
+from outside the repository without a git diff. Git blob reads at a ref are
+unchanged.
+
 ### Ceilings exclude forbid-level rules ([#292](https://github.com/yamanori99/AgentRuleLint.jl/issues/292))
 
 **[CI-breaking]** `ratchet --write` no longer writes `[violations]` or `[expects]`

@@ -287,6 +287,8 @@ end
 
 function _read_working_text(root::AbstractString, relpath::AbstractString)
     ap = joinpath(root, relpath)
+    normalize_path(relpath) == CEILINGS_REL_PATH &&
+        reject_worktree_symlink_policy_file!(ap)
     isfile(ap) || throw(SourceError("file not found: $relpath"))
     bytes = read(ap)
     isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))

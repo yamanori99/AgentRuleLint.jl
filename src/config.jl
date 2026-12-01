@@ -14,7 +14,9 @@ end
 
 function reject_legacy_config_file!(root::AbstractString)
     root = abspath(String(root))
-    isfile(joinpath(root, LEGACY_CONFIG_FILENAME)) && throw(legacy_config_rename_error())
+    legacy = joinpath(root, LEGACY_CONFIG_FILENAME)
+    reject_worktree_symlink_policy_file!(legacy)
+    isfile(legacy) && throw(legacy_config_rename_error())
     return nothing
 end
 
@@ -240,7 +242,20 @@ function load_toml_string(toml_string::String, path_label::String)
     end
 end
 
+"""
+    reject_worktree_symlink_policy_file!(path)
+
+Fail closed when a config or ceilings path in the worktree is a symlink (before any read).
+Git blob reads are unaffected.
+"""
+function reject_worktree_symlink_policy_file!(path::AbstractString)
+    ap = String(path)
+    islink(ap) || return nothing
+    throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
+end
+
 function load_toml_file(path::String)
+    reject_worktree_symlink_policy_file!(path)
     isfile(path) || throw(ConfigError("config not found: $path"))
     try
         return TOML.parsefile(path)
@@ -844,6 +859,7 @@ function resolve_policy(root::AbstractString; config_path = nothing, config_from
     end
     reject_legacy_config_file!(root)
     given, cfg = resolve_user_config_path(root, config_path)
+    reject_worktree_symlink_policy_file!(cfg)
     if isfile(cfg)
         return load_policy(root; config_path = cfg)
     end

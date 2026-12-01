@@ -212,6 +212,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     end
 
     ceilings_path = joinpath(abspath(root), CEILINGS_REL)
+    reject_worktree_symlink_policy_file!(ceilings_path)
     working_ceil_present = isfile(ceilings_path)
     scope_paths = if diff_scope === nothing
         nothing
@@ -357,6 +358,7 @@ function ratchet_write!(
         policy::PolicyBundle,
     )
     path = _ceilings_path(root)
+    reject_worktree_symlink_policy_file!(path)
     mkpath(dirname(path))
     viol_counts = _strip_forbid_ceiling_counts(count_violation_hits(result.violations), policy)
     exp_counts = _strip_forbid_ceiling_counts(count_expect_lines(contexts), policy)
