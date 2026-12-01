@@ -45,6 +45,25 @@ paths = [
   { glob = "test/failure_digest.jl", reason = "Prints which tests failed; changing it can hide failures." },
   { glob = "test/suite_git_status_exclusions.jl", reason = "Files the clean-tree test ignores; adding one here hides leftover files." },
 
+  # Static guards over src/ and repo policy (allowlists, pattern lists, contract pins).
+  { glob = "test/test_no_*.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_*guard*.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_git_cmd_allowlist.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_formatter_policy_free.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_version_ssot.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_config_filename_ssot.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_supported_platform.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_schemas.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_schema_contract_semver.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_public_api_surface.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_rule_def_policy_text.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_rule_def_explain_parity.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_rule_registration.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/enum_symbol_guard_common.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/platform_wiring_lib.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/dogfood_shell_array_guard_lib.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/schema_contract_lib.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+
   # Files that decide whether a mutation counts as detected. Adding a new one is not flagged.
   { glob = "test/mutation/**/*.jl", on = ["modified", "deleted", "renamed"], reason = "Mutation harnesses and their runner; changing one changes what the mutation tests prove." },
   { glob = "test/mutation_verify_*.jl", on = ["modified", "deleted", "renamed"], reason = "Decide whether a mutation was detected; loosening one lets a surviving mutation pass." },
