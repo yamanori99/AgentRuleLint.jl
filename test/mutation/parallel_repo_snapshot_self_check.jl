@@ -17,12 +17,6 @@ function _one_round()
     end
 end
 
-function _stress_round_failed!(err)
-    err isa Base.IOError || err isa Base.SystemError || rethrow(err)
-    Threads.atomic_add!(errors, 1)
-    return nothing
-end
-
 errors = Threads.Atomic{Int}(0)
 @sync for _ in 1:_WORKERS
     @async begin
@@ -31,7 +25,11 @@ errors = Threads.Atomic{Int}(0)
                 _one_round()
             end
         catch err
-            _stress_round_failed!(err)
+            if err isa Base.IOError || err isa Base.SystemError
+                Threads.atomic_add!(errors, 1)
+            else
+                rethrow(err)
+            end
         end
     end
 end
