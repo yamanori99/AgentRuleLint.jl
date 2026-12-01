@@ -1,0 +1,75 @@
+{
+  "$id": "https://github.com/yamanori99/AgentRuleLint.jl/schemas/explain-list.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "JSON object from `agentrulelint explain --list --format=json` for AgentRuleLint 0.1.0-DEV. No-config defaults from RuleDef; the current config is not applied.",
+  "properties": {
+    "note": {
+      "const": "Defaults when no config file is present (from RuleDef; the current config is not applied).",
+      "type": "string"
+    },
+    "rules": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "enum": [
+              "exact",
+              "heuristic",
+              "per-row"
+            ],
+            "type": "string"
+          },
+          "default_level": {
+            "enum": [
+              "allow",
+              "deny",
+              "forbid",
+              "warn"
+            ],
+            "type": "string"
+          },
+          "enabled_by_default": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "preset": {
+            "description": "Preset that activates this rule, or null when none.",
+            "enum": [
+              "moved-definition",
+              "shell-safety",
+              "unsafe-boundary/strict",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "default_level",
+          "enabled_by_default",
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "maxItems": 13,
+      "minItems": 13,
+      "type": "array"
+    }
+  },
+  "required": [
+    "note",
+    "rules"
+  ],
+  "title": "AgentRuleLint explain --list JSON",
+  "type": "object"
+}

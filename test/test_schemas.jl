@@ -5,6 +5,7 @@ using Test
 
 const SCHEMA_PATH = joinpath(ROOT, "schemas", "check-jsonl.schema.json")
 const CONFIG_SCHEMA_PATH = joinpath(ROOT, "schemas", "config.schema.json")
+const EXPLAIN_LIST_SCHEMA_PATH = joinpath(ROOT, "schemas", "explain-list.schema.json")
 const OUTPUT_GOLDEN_DIR = joinpath(ROOT, "test", "goldens", "output")
 
 function _agentrulelint_version_pin()
@@ -478,6 +479,12 @@ end
     @testset "check-jsonl schema unchanged by write_schemas" begin
         want = AgentRuleLint.schema_json_text(AgentRuleLint.output_schema())
         got = read(SCHEMA_PATH, String)
+        @test want == got
+    end
+
+    @testset "explain-list schema matches committed file" begin
+        want = AgentRuleLint.schema_json_text(AgentRuleLint.explain_list_schema())
+        got = read(EXPLAIN_LIST_SCHEMA_PATH, String)
         @test want == got
     end
 

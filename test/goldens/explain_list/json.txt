@@ -1,0 +1,109 @@
+{
+  "note": "Defaults when no config file is present (from RuleDef; the current config is not applied).",
+  "rules": [
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "enabled_by_default": true,
+      "id": "analysis-incomplete",
+      "preset": null,
+      "title": "static analysis could not finish"
+    },
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "enabled_by_default": true,
+      "id": "ceiling-ratchet",
+      "preset": null,
+      "title": "ceiling count increased above baseline"
+    },
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "enabled_by_default": true,
+      "id": "expect-audit",
+      "preset": null,
+      "title": "invalid or misplaced expect comment"
+    },
+    {
+      "classification": "exact",
+      "default_level": "deny",
+      "enabled_by_default": true,
+      "id": "manifest-sync",
+      "preset": null,
+      "title": "manifest out of sync with Project.toml"
+    },
+    {
+      "classification": "heuristic",
+      "default_level": "warn",
+      "enabled_by_default": false,
+      "id": "moved-definition",
+      "preset": "moved-definition",
+      "title": "definition moved elsewhere in the diff"
+    },
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "enabled_by_default": true,
+      "id": "protected-paths",
+      "preset": null,
+      "title": "protected file changed"
+    },
+    {
+      "classification": "exact",
+      "default_level": "forbid",
+      "enabled_by_default": false,
+      "id": "scope-paths",
+      "preset": null,
+      "title": "change outside allowed paths"
+    },
+    {
+      "classification": "heuristic",
+      "default_level": "deny",
+      "enabled_by_default": false,
+      "id": "shell-safety/process-pattern",
+      "preset": "shell-safety",
+      "title": "hazardous shell or process pattern"
+    },
+    {
+      "classification": "heuristic",
+      "default_level": "warn",
+      "enabled_by_default": true,
+      "id": "silent-catch",
+      "preset": null,
+      "title": "catch block swallows exceptions"
+    },
+    {
+      "classification": "per-row",
+      "default_level": "deny",
+      "enabled_by_default": true,
+      "id": "test-integrity",
+      "preset": null,
+      "title": "vacuous or weakened test assertion"
+    },
+    {
+      "classification": "per-row",
+      "default_level": "allow",
+      "enabled_by_default": false,
+      "id": "test-integrity-skip-reason",
+      "preset": null,
+      "title": "skip or broken test without a machine-checkable reason"
+    },
+    {
+      "classification": "heuristic",
+      "default_level": "warn",
+      "enabled_by_default": false,
+      "id": "unsafe-boundary",
+      "preset": null,
+      "title": "runtime eval, unsafe_* call, or boundary-escape macro"
+    },
+    {
+      "classification": "exact",
+      "default_level": "warn",
+      "enabled_by_default": false,
+      "id": "unsafe-boundary/strict",
+      "preset": "unsafe-boundary/strict",
+      "title": "@inbounds, @generated, or @assume_effects"
+    }
+  ]
+}
