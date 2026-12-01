@@ -1,60 +1,64 @@
 @testset "mutation snapshot worktree gate" begin
     include(joinpath(@__DIR__, "mutation", "mutation_lib.jl"))
+    include(joinpath(@__DIR__, "git_test_helpers.jl"))
 
-    function _run_mutation_subprocess(script::AbstractString)
-        cmd = Cmd(
-            vcat(
-                Base.julia_cmd().exec,
-                "--startup-file=no",
-                "--project=$(ROOT)",
-                "-e",
-                script,
-            ),
-        )
-        return run(ignorestatus(setenv(cmd; dir = ROOT)))
+    function _worktree_refuse_message(err)
+        return sprint(showerror, err)
+    end
+
+    function _make_dirty_src_repo!()
+        dir = abspath(mktempdir())
+        init_git_repo!(dir)
+        mkpath(joinpath(dir, "src"))
+        write(joinpath(dir, "src", "probe.jl"), "1\n")
+        git_commit_all!(dir, "base")
+        write(joinpath(dir, "src", "probe.jl"), "2\n")
+        return dir
+    end
+
+    function _make_dirty_test_repo!()
+        dir = abspath(mktempdir())
+        init_git_repo!(dir)
+        mkpath(joinpath(dir, "test"))
+        write(joinpath(dir, "test", "probe.jl"), "1\n")
+        git_commit_all!(dir, "base")
+        write(joinpath(dir, "test", "untracked.jl"), "# probe\n")
+        return dir
     end
 
     @testset "uncommitted src/ refused before clone" begin
-        touch_path = joinpath(ROOT, "src", "_mutation_worktree_gate_probe.txt")
-        open(touch_path, "w") do io
-            println(io, "probe")
-        end
+        dir = _make_dirty_src_repo!()
         try
-            proc = _run_mutation_subprocess(
-                """
-                include($(repr(joinpath(ROOT, "test", "mutation", "mutation_lib.jl"))))
-                try
-                    assert_mutation_snapshot_worktree_clean!("probe")
-                    exit(0)
-                catch
-                    exit(3)
-                end
-                """,
-            )
-            @test proc.exitcode == 3
+            err = try
+                assert_mutation_snapshot_worktree_clean!("probe"; root = dir)
+                nothing
+            catch e
+                e
+            end
+            msg = err === nothing ? "" : _worktree_refuse_message(err)
+            @test err !== nothing
+            @test occursin("git clone snapshot would omit these changes", msg)
+            @test occursin("src/probe.jl", msg)
         finally
-            rm(touch_path; force = true)
+            rm(dir; recursive = true, force = true)
         end
     end
 
     @testset "uncommitted test/ refused before clone" begin
-        touch_path = joinpath(ROOT, "test", "_mutation_worktree_gate_probe.jl")
-        write(touch_path, "# probe\n")
+        dir = _make_dirty_test_repo!()
         try
-            proc = _run_mutation_subprocess(
-                """
-                include($(repr(joinpath(ROOT, "test", "mutation", "mutation_lib.jl"))))
-                try
-                    assert_mutation_snapshot_worktree_clean!("probe")
-                    exit(0)
-                catch
-                    exit(3)
-                end
-                """,
-            )
-            @test proc.exitcode == 3
+            err = try
+                assert_mutation_snapshot_worktree_clean!("probe"; root = dir)
+                nothing
+            catch e
+                e
+            end
+            msg = err === nothing ? "" : _worktree_refuse_message(err)
+            @test err !== nothing
+            @test occursin("git clone snapshot would omit these changes", msg)
+            @test occursin("untracked.jl", msg)
         finally
-            rm(touch_path; force = true)
+            rm(dir; recursive = true, force = true)
         end
     end
 end
