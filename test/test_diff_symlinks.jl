@@ -140,6 +140,7 @@
             init_git_repo!(dir)
             cfg = minimal_project_cfg()
             write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg)
+            mkpath(joinpath(dir, "src"))
             write(joinpath(dir, "src", "widget.jl"), "module Widget\nend\n")
             git_commit_all!(dir, "base")
             rm(joinpath(dir, "src", "widget.jl"))
