@@ -126,7 +126,7 @@
         end
         @test occursin("intent:", out)
         @test occursin("do_not:", out)
-        @test occursin("hollow or weakened tests", out)
+        @test occursin("hollowed out", out)
         bad = abspath(mktempdir())
         try
             write(joinpath(bad, ".AgentRuleLint.jl.toml"), "agentrulelint_version = \"99.99\"\n")

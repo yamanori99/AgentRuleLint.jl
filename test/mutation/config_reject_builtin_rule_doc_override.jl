@@ -48,9 +48,7 @@ function _apply_doc_override_survival_patches!(root::AbstractString)
 end
 
 try
-    real_status = read(`git -C $(MUTATION_ROOT) status --porcelain -- src`, String)
-    isempty(strip(real_status)) ||
-        error("$_MUTATION_NAME: real src/ dirty while mutating temp copy:\n$real_status")
+    assert_real_src_clean()
     tmp = mktempdir()
     try
         cp(MUTATION_ROOT, tmp; force = true)

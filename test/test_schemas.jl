@@ -724,6 +724,7 @@ end
                 ),
                 _LOADER_ONLY_REJECT_CASES[3][3],
             ),
+            _LOADER_ONLY_REJECT_CASES[4],
         ]
         for (label, body, why) in cases
             if label == _LOADER_ONLY_REJECT_CASES[1][1]

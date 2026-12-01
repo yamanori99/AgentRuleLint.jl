@@ -168,14 +168,15 @@
     end
 
     @testset "preset rule tables" begin
-        @test load_cfg(
+        @test config_msg(
             """
             presets = [\"shell-safety\"]
             [rules.\"shell-safety/process-pattern\"]
             level = \"deny\"
             intent = \"i\"
             """,
-        ) isa AgentRuleLint.PolicyBundle
+        ) ==
+            "rules.shell-safety/process-pattern.intent must not appear in config (built-in rule text is defined in the package; use agentrulelint explain shell-safety/process-pattern)"
         @test config_msg(
             """
             presets = [\"unsafe-boundary/strict\"]
