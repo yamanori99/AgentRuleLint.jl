@@ -30,6 +30,9 @@
 #   json_exit if non-zero, otherwise extra_exit if non-zero, otherwise 0.
 #
 # Optional env: PR_NUMBER, HEAD_SHA (meta); DOGFOOD_JULIA (interpreter argv only).
+# DOGFOOD_LINTER_REF: when unset, use the base ref worktree linter (byte-identical to
+# before head support). Set to `head` to run checks with the HEAD package and
+# --config-from HEAD (informational CI only; not the merge gate).
 # DOGFOOD_ROOT: when set, repository root to check (and source for git worktree add);
 # must be an absolute path to an existing git work tree. Unset leaves root derived from
 # `dirname "$0")/..`. Linter worktrees and OUTPUT_DIR stay outside the root (see below).
@@ -125,13 +128,16 @@ fi
 
 WORKTREE_PARENT=""
 LINTER_WT=""
+LINTER_PROJECT=""
+LINTER_WT_IS_GIT_WORKTREE=0
+CONFIG_FROM_REF=""
 OUTPUT_DIR=""
 
 # shellcheck disable=SC2154
 trap '
   ec=$?
   cleanup_failed=0
-  if [[ -n "${LINTER_WT:-}" ]]; then
+  if [[ "${LINTER_WT_IS_GIT_WORKTREE:-0}" -eq 1 ]] && [[ -n "${LINTER_WT:-}" ]]; then
     if ! git worktree remove -f "${LINTER_WT}"; then
       echo "dogfood: cleanup: worktree remove failed for ${LINTER_WT}" >&2
       cleanup_failed=1
@@ -223,6 +229,17 @@ if [[ "${OUTPUT_DIR_SUPPLIED}" -eq 1 ]]; then
   refuse_existing_output_artifacts
 fi
 
+LINTER_REF_MODE="base"
+if [[ -n "${DOGFOOD_LINTER_REF:-}" ]]; then
+  if [[ "${DOGFOOD_LINTER_REF}" == "head" ]]; then
+    LINTER_REF_MODE="head"
+  elif [[ "${DOGFOOD_LINTER_REF}" == "base" ]]; then
+    LINTER_REF_MODE="base"
+  else
+    fail_usage "DOGFOOD_LINTER_REF must be unset, base, or head (got: ${DOGFOOD_LINTER_REF})"
+  fi
+fi
+
 if [[ "${BASE_REF}" == origin/* ]]; then
   remote_ref="${BASE_REF#origin/}"
   git fetch origin "${remote_ref}" --no-tags || die_setup "fetch failed for origin/${remote_ref}"
@@ -230,23 +247,38 @@ else
   git rev-parse --verify "${BASE_REF}" >/dev/null 2>&1 || die_setup "missing base ref ${BASE_REF}"
 fi
 
-WORKTREE_PARENT="$(mktemp -d)"
-LINTER_WT="${WORKTREE_PARENT}/linter-base"
-git worktree add --detach "${LINTER_WT}" "${BASE_REF}" || die_setup "worktree add failed for ${BASE_REF}"
+CONFIG_FROM_REF="${BASE_REF}"
 
-linter_sha="$(git -C "${LINTER_WT}" rev-parse HEAD)"
-base_tip="$(git rev-parse "${BASE_REF}")"
-[[ "${linter_sha}" == "${base_tip}" ]] || die_setup "linter worktree HEAD ${linter_sha} != base tip ${base_tip}"
+if [[ "${LINTER_REF_MODE}" == "head" ]]; then
+  LINTER_PROJECT="${root}"
+  linter_sha="$(git rev-parse HEAD)"
+  JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_PROJECT}" \
+    -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()' || die_setup "instantiate/precompile failed"
+  CONFIG_FROM_REF="HEAD"
+else
+  # BEGIN DOGFOOD_BASE_LINTER_SETUP (golden-locked in test/test_dogfood_base_linter_setup.jl)
+  WORKTREE_PARENT="$(mktemp -d)"
+  LINTER_WT="${WORKTREE_PARENT}/linter-base"
+  git worktree add --detach "${LINTER_WT}" "${BASE_REF}" || die_setup "worktree add failed for ${BASE_REF}"
+  LINTER_WT_IS_GIT_WORKTREE=1
 
-JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" \
-  -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()' || die_setup "instantiate/precompile failed"
+  linter_sha="$(git -C "${LINTER_WT}" rev-parse HEAD)"
+  base_tip="$(git rev-parse "${BASE_REF}")"
+  [[ "${linter_sha}" == "${base_tip}" ]] || die_setup "linter worktree HEAD ${linter_sha} != base tip ${base_tip}"
+
+  JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" \
+    -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()' || die_setup "instantiate/precompile failed"
+  # END DOGFOOD_BASE_LINTER_SETUP
+
+  LINTER_PROJECT="${LINTER_WT}"
+fi
 
 if ! base_sha="$(git merge-base "${BASE_REF}" HEAD 2>/dev/null)" || [[ -z "${base_sha}" ]]; then
   die_setup "no merge-base between ${BASE_REF} and HEAD"
 fi
-linter_sha="$(git -C "${LINTER_WT}" rev-parse HEAD)"
-pkg_version="$(sed -n -E 's/^version = "([^"]+)".*/\1/p' "${LINTER_WT}/Project.toml" | head -1)"
-[[ -n "${pkg_version}" ]] || die_setup "could not read package version from linter worktree Project.toml"
+linter_sha="$(git -C "${LINTER_PROJECT}" rev-parse HEAD)"
+pkg_version="$(sed -n -E 's/^version = "([^"]+)".*/\1/p' "${LINTER_PROJECT}/Project.toml" | head -1)"
+[[ -n "${pkg_version}" ]] || die_setup "could not read package version from linter project Project.toml"
 
 APPROVAL_BY_REVIEW=0
 if [[ -n "${DOGFOOD_APPROVAL_BY_REVIEW:-}" ]]; then
@@ -266,25 +298,25 @@ fi
 run_check() {
   local fmt="$1"
   if [[ "${fmt}" == "json" ]]; then
-    JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" -m AgentRuleLint check \
+    JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_PROJECT}" -m AgentRuleLint check \
       --diff "${base_sha}" \
-      --config-from "${BASE_REF}" \
+      --config-from "${CONFIG_FROM_REF}" \
       ${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"} \
       --format json \
       --output "${OUTPUT_DIR}/dogfood.jsonl" 2> "${OUTPUT_DIR}/json.stderr"
     return $?
   fi
   if [[ "${fmt}" == "human" ]]; then
-    JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" -m AgentRuleLint check \
+    JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_PROJECT}" -m AgentRuleLint check \
       --diff "${base_sha}" \
-      --config-from "${BASE_REF}" \
+      --config-from "${CONFIG_FROM_REF}" \
       ${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"} \
       --format human > "${OUTPUT_DIR}/human.log" 2>&1
     return $?
   fi
-  JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_WT}" -m AgentRuleLint check \
+  JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_PROJECT}" -m AgentRuleLint check \
     --diff "${base_sha}" \
-    --config-from "${BASE_REF}" \
+    --config-from "${CONFIG_FROM_REF}" \
     ${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"} \
     --format "${fmt}" > "${OUTPUT_DIR}/${fmt}.log" 2>&1
   return $?
@@ -352,11 +384,13 @@ if ! jq -n \
   --argjson human_exit_code "${human_exit}" \
   --argjson json_exit_code "${json_exit}" \
   --argjson approval_by_review "${APPROVAL_BY_REVIEW}" \
+  --arg linter_ref "${LINTER_REF_MODE}" \
   '{
     pr_number: (if $prn == "" then null else ($prn | tonumber) end),
     head_sha: $head_sha,
     merge_base_sha: $merge_base_sha,
     base_ref: $base_ref,
+    linter_ref: $linter_ref,
     linter_commit_sha: $linter_commit_sha,
     package_version: $package_version,
     julia_version: $julia_version,

@@ -1409,4 +1409,54 @@
         end
     end
 
+    @testset "DOGFOOD_LINTER_REF head" begin
+        @testset "uses HEAD config-from and no base linter worktree" begin
+            repo = _two_commit_repo()
+            bindir = _install_fake_julia_bin()
+            out = mktempdir()
+            try
+                wt_before = count(!isempty, split(strip(git_read(repo, "worktree", "list")), '\n'))
+                proc, _stdout, _stderr, _out, wt_after, meta = _run_dogfood(
+                    repo,
+                    bindir;
+                    output_dir = out,
+                    extra_env = [
+                        "DOGFOOD_LINTER_REF" => "head",
+                        "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => "HEAD",
+                    ],
+                )
+                @test proc.exitcode == 0
+                @test wt_after == wt_before
+                @test meta !== nothing
+                @test meta["linter_ref"] == "head"
+            finally
+                rm(repo; force = true, recursive = true)
+                rm(bindir; force = true, recursive = true)
+            end
+        end
+
+        @testset "invalid value exits 2 before checks" begin
+            repo = _two_commit_repo()
+            bindir = _install_fake_julia_bin()
+            out = mktempdir()
+            assert_log = joinpath(out, "assert.log")
+            try
+                proc, _stdout, stderr, _out, _wt, _meta = _run_dogfood(
+                    repo,
+                    bindir;
+                    output_dir = out,
+                    assert_log,
+                    extra_env = ["DOGFOOD_LINTER_REF" => "workspace"],
+                )
+                @test proc.exitcode == 2
+                @test occursin("DOGFOOD_LINTER_REF", stderr)
+                log = read(assert_log, String)
+                @test !occursin("AgentRuleLint check", log)
+            finally
+                rm(repo; force = true, recursive = true)
+                rm(bindir; force = true, recursive = true)
+            end
+        end
+    end
+
 end
