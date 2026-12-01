@@ -1,6 +1,8 @@
 using AgentRuleLint
 
-AgentRuleLint.git_worker_bootstrap!()
+if isdefined(AgentRuleLint, :git_worker_bootstrap!)
+    AgentRuleLint.git_worker_bootstrap!()
+end
 path = AgentRuleLint._process_empty_global_config_path()
 fh = open(path, "r+")
 try
