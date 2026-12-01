@@ -4,6 +4,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Constant folder: char literals, `String([...])` hex bytes, and real JuliaSyntax kinds ([#307](https://github.com/yamanori99/AgentRuleLint.jl/issues/307))
+
+Syntax walks now compare `kind(node)` to `JuliaSyntax.K"..."` constants instead of
+bogus `string(kind)` names such as `"inertparen"` or `"''"`. The constant folder folds
+char literals in `*` / `string(...)`, unwraps `parens` nodes, and accepts `HexInt`
+children in `String([...])`, so split forbidden literals like `"MAR" * 'K'` are reported.
+
 ### manifest-sync: sort project `[sources]` by package name only ([#318](https://github.com/yamanori99/AgentRuleLint.jl/issues/318))
 
 Julia 1.13 compares both elements of `Pair` during `sort` on `collect(sources)`;

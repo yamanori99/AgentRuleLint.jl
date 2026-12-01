@@ -1,0 +1,1 @@
+msg = string("MAR", 'K')

@@ -37,4 +37,13 @@
             end
         end
     end
+
+    @testset "src does not compare kind() via string()" begin
+        for path in walk_jl_files(SRC)
+            for (i, line) in enumerate(eachline(path))
+                occursin(r"string\s*\(\s*kind\s*\(", line) &&
+                    error("kind must use JuliaSyntax.K\"...\" or kind constants, not string(kind): $path:$i: $line")
+            end
+        end
+    end
 end

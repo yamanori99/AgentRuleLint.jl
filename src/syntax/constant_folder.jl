@@ -1,5 +1,4 @@
-const KString = JuliaSyntax.K"String"
-const KChar = JuliaSyntax.K"Char"
+const KCharLeaf = JuliaSyntax.K"Char"
 
 const FOLD_MAX_DEPTH = 48
 const FOLD_MAX_STEPS = 16_000
@@ -63,9 +62,11 @@ function _collect_string_chars(node::GreenNode, src::AbstractString, pos::Int)
     parts = String[]
     for (c, p) in _child_positions(node, pos)[1]
         k = kind(c)
-        if k == KString
+        if k == KStringLeaf
             push!(parts, _node_text(src, p, c))
-        elseif syntax_is_trivia(c) || string(k) in ("()", "inertparen", "\"", "''")
+        elseif k == KCharLeaf
+            push!(parts, _node_text(src, p, c))
+        elseif syntax_is_trivia(c) || syntax_is_string_char_literal_delim(c) || syntax_skip_call_arg_delim(c)
             continue
         else
             return nothing
@@ -76,7 +77,7 @@ end
 
 function _string_node_interpolated(node::GreenNode, pos::Int)
     for (c, _) in _child_positions(node, pos)[1]
-        string(kind(c)) == "\$" && return true
+        kind(c) == KDollar && return true
         syntax_interpolation_child(c) && return true
     end
     return false
@@ -134,8 +135,7 @@ function _fold_vect_strings(node::GreenNode, src::AbstractString, pos::Int, dept
     vals = String[]
     for (c, p) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
-        sk = string(kind(c))
-        sk in ("()", ",") && continue
+        syntax_skip_vect_delim(c) && continue
         v = if kind(c) == KStringExpr
             _fold_atom(c, src, p, depth + 1, budget)
         else
@@ -151,8 +151,9 @@ end
 function _fold_uint8_vect(node::GreenNode, src::AbstractString, pos::Int)
     bytes = UInt8[]
     for (c, p) in _child_positions(node, pos)[1]
-        string(kind(c)) in ("()", "inertparen") && continue
-        kind(c) == JuliaSyntax.K"Integer" || return nothing
+        syntax_is_trivia(c) && continue
+        syntax_skip_vect_delim(c) && continue
+        kind(c) in (KInteger, KHexInt) || return nothing
         n = parse(Int, strip(_node_text(src, p, c)))
         push!(bytes, UInt8(n))
     end
@@ -162,7 +163,9 @@ end
 function _fold_uint8_ref(node::GreenNode, src::AbstractString, pos::Int)
     bytes = UInt8[]
     for (c, p) in _child_positions(node, pos)[1]
-        kind(c) == JuliaSyntax.K"Integer" || continue
+        syntax_is_trivia(c) && continue
+        syntax_skip_vect_delim(c) && continue
+        kind(c) in (KInteger, KHexInt) || continue
         n = parse(Int, strip(_node_text(src, p, c)))
         push!(bytes, UInt8(n))
     end
@@ -178,6 +181,14 @@ function try_fold_expr(
     )::Union{Nothing, FoldedStringExpr}
     _fold_budget!(budget)
     depth > FOLD_MAX_DEPTH && return nothing
+    if kind(node) == KParens
+        kids = Tuple{GreenNode, Int}[]
+        for (c, cp) in _child_positions(node, pos)[1]
+            syntax_is_trivia(c) || push!(kids, (c, cp))
+        end
+        length(kids) == 1 || return nothing
+        return try_fold_expr(kids[1][1], src, kids[1][2], depth, budget)
+    end
     sp = span(node)
     byte_end = pos + sp - 1
 
@@ -228,8 +239,7 @@ function try_fold_expr(
             argpos = Int[]
             for i in 2:length(ch)
                 c = ch[i]
-                k = kind(c)
-                (string(k) in ("()", "inertparen", ",") || syntax_is_trivia(c)) && (p += span(c); continue)
+                (syntax_skip_call_arg_delim(c) || syntax_is_trivia(c)) && (p += span(c); continue)
                 push!(args, c)
                 push!(argpos, p)
                 p += span(c)
@@ -258,8 +268,7 @@ function try_fold_expr(
             p = pos + span(ch[1])
             for i in 2:length(ch)
                 c = ch[i]
-                k = kind(c)
-                (string(k) in ("()", "inertparen", ",") || syntax_is_trivia(c)) && (p += span(c); continue)
+                (syntax_skip_call_arg_delim(c) || syntax_is_trivia(c)) && (p += span(c); continue)
                 push!(args, c)
                 push!(argpos, p)
                 p += span(c)
