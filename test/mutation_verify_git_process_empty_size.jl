@@ -1,6 +1,7 @@
 using AgentRuleLint
 
-bad = mktemp()[1]
+bad = tempname()
+touch(bad)
 try
     open(bad, "w") do io
         write(io, "x")

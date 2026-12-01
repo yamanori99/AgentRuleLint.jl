@@ -74,14 +74,10 @@ end
 
 @testset "process-wide empty git config fallback" begin
     path = AgentRuleLint._process_empty_global_config_path()
-    if Sys.iswindows()
-        @test isfile(path)
-        @test filesize(path) == 0
-    else
-        @test path == "/dev/null"
-        @test filesize(path) == 0
-    end
-    bad = mktemp()[1]
+    @test isfile(path)
+    @test filesize(path) == 0
+    bad = tempname()
+    touch(bad)
     try
         open(bad, "w") do io
             write(io, "x")
@@ -92,15 +88,31 @@ end
     end
 end
 
+@testset "non-empty process-wide global config fails closed without scope" begin
+    path = AgentRuleLint._process_empty_global_config_path()
+    @test isfile(path)
+    fh = open(path, "r+")
+    try
+        write(fh, "x")
+        flush(fh)
+        @test_throws AgentRuleLint.InternalError AgentRuleLint._process_empty_global_config_path()
+        @test_throws AgentRuleLint.InternalError AgentRuleLint._git_global_config_path()
+    finally
+        close(fh)
+        open(path, "w")
+    end
+    @test filesize(path) == 0
+end
+
 @testset "git_run_scope uses a fresh empty config, not the process fallback" begin
     Sys.iswindows() || return
     proc_path = AgentRuleLint._process_empty_global_config_path()
-    scope_path = AgentRuleLint.git_run_scope() do
-        AgentRuleLint._git_global_config_path()
+    AgentRuleLint.git_run_scope() do
+        scope_path = AgentRuleLint._git_global_config_path()
+        @test scope_path != proc_path
+        @test isfile(scope_path)
+        @test filesize(scope_path) == 0
     end
-    @test scope_path != proc_path
-    @test isfile(scope_path)
-    @test filesize(scope_path) == 0
 end
 
 @testset "plain check on non-repository fails closed for file set" begin

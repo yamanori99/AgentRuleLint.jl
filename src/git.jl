@@ -32,16 +32,12 @@ function _task_tls()
 end
 
 const _PROCESS_EMPTY_GLOBAL = Base.OncePerProcess{String}() do
-    if Sys.iswindows()
-        # GIT_CONFIG_GLOBAL=NUL does not work with bundled Git for Windows (observed on runner:
-        # https://github.com/yamanori99/AgentRuleLint.jl/actions/runs/46567024129).
-        wdir = mktempdir(prefix = "agentrulelint-git-global-")
-        cfg = joinpath(wdir, "gitconfig")
-        touch(cfg)
-        return cfg
-    else
-        return "/dev/null"
-    end
+    # GIT_CONFIG_GLOBAL=NUL does not work with bundled Git for Windows (observed on runner:
+    # https://github.com/yamanori99/AgentRuleLint.jl/actions/runs/46567024129).
+    wdir = mktempdir(prefix = "agentrulelint-git-global-")
+    cfg = joinpath(wdir, "gitconfig")
+    touch(cfg)
+    return cfg
 end
 
 """Fail closed if a process-wide empty global config path is no longer empty."""
@@ -54,7 +50,7 @@ function _assert_process_empty_global!(path::AbstractString)
     return nothing
 end
 
-"""Empty global git config path shared by tasks in this process (Unix: `/dev/null`; Windows: empty file)."""
+"""Process-wide empty global git config path (one empty file per process; not task-local scope)."""
 function _process_empty_global_config_path()
     path = _PROCESS_EMPTY_GLOBAL()
     _assert_process_empty_global!(path)
@@ -137,18 +133,6 @@ function _git_merged_env(base_cmd::Cmd)
     _git_strip_inherited!(env)
     merge!(env, _git_isolated_overrides())
     return env
-end
-
-"""
-    git_worker_bootstrap!()
-
-Call once per parallel test worker so git helpers work for the worker lifetime (Windows).
-"""
-function git_worker_bootstrap!()
-    tls = _task_tls()
-    haskey(tls, _TLS_GLOBAL_CONFIG) && return nothing
-    tls[_TLS_GLOBAL_CONFIG] = _process_empty_global_config_path()
-    return nothing
 end
 
 function git_runtime()
