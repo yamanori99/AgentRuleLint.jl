@@ -3,8 +3,8 @@ include("mutation_lib.jl")
 run_source_mutation(;
     name = "constant folder string(...) call",
     rel_path = "src/syntax/constant_folder.jl",
-    needle = "elseif fname == \"string\"",
-    replacement = "elseif false && fname == \"string\"",
+    needle = "if fname == \"string\"",
+    replacement = "if false && fname == \"string\"",
     verify = root -> begin
         script = join(
             [
