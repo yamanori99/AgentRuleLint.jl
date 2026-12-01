@@ -10,10 +10,8 @@ function config_key_names(table::AbstractVector{ConfigKeyEntry})::Set{String}
     return Set(entry.key for entry in table)
 end
 
-const RULE_BUILTIN_CONFIG_TABLE = [ConfigKeyEntry("level", ConfigValueKind.LEVEL, false)]
-
 """Built-in `rules.<id>` tables (schema + loader allowlist); intent/do_not live in `RuleDef` only."""
-const RULE_COMMON_CONFIG_TABLE = RULE_BUILTIN_CONFIG_TABLE
+const RULE_BUILTIN_CONFIG_TABLE = [ConfigKeyEntry("level", ConfigValueKind.LEVEL, false)]
 
 const RULE_EXTRA_CONFIG_TABLE = Dict{String, Vector{ConfigKeyEntry}}(
     "expect-audit" => [ConfigKeyEntry("on_allow_rule", ConfigValueKind.ON_ALLOW_RULE, false)],
@@ -32,7 +30,7 @@ const RULE_EXTRA_CONFIG_TABLE = Dict{String, Vector{ConfigKeyEntry}}(
 
 function rule_config_key_table(rule_id::String)::Vector{ConfigKeyEntry}
     extras = get(RULE_EXTRA_CONFIG_TABLE, rule_id, ConfigKeyEntry[])
-    return vcat(RULE_COMMON_CONFIG_TABLE, extras)
+    return vcat(RULE_BUILTIN_CONFIG_TABLE, extras)
 end
 
 const PROTECTED_PATH_ENTRY_TABLE = [

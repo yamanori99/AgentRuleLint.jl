@@ -35,7 +35,7 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
         for (_, extras) in AgentRuleLint.RULE_EXTRA_CONFIG_TABLE
             append!(out, extras)
         end
-        for entry in AgentRuleLint.RULE_COMMON_CONFIG_TABLE
+        for entry in AgentRuleLint.RULE_BUILTIN_CONFIG_TABLE
             push!(out, entry)
         end
         return out
@@ -267,7 +267,7 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
             end
             integrity = id in AgentRuleLint.INTEGRITY_FORBID_RULES
             level_line = integrity ? "level = \"forbid\"\n" : ""
-            for common in AgentRuleLint.RULE_COMMON_CONFIG_TABLE
+            for common in AgentRuleLint.RULE_BUILTIN_CONFIG_TABLE
                 common.key == "level" || continue
                 wire = integrity ? "forbid" : "deny"
                 @test load_cfg("[rules.$id]\nlevel = \"$wire\"\n") isa AgentRuleLint.PolicyBundle

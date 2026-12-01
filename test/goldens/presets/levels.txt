@@ -1,0 +1,3 @@
+moved-definition	moved-definition	warn
+shell-safety	shell-safety/process-pattern	deny
+unsafe-boundary/strict	unsafe-boundary/strict	warn

@@ -4,6 +4,27 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Ceilings exclude forbid-level rules ([#292](https://github.com/yamanori99/AgentRuleLint.jl/issues/292))
+
+**[CI-breaking]** `ratchet --write` no longer writes `[violations]` or `[expects]`
+entries for rules whose effective level is `forbid`. A hand-written ceilings
+entry for a forbid rule is a `ConfigError` (exit 2): forbid findings cannot be
+accepted by ceilings. `deny` and `warn` ceilings are unchanged.
+
+### Config: presets as frozen rule level sets ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283))
+
+Built-in presets (`shell-safety`, `moved-definition`, `unsafe-boundary/strict`) are
+defined once in `src/presets.jl` as fixed `(rule id => level)` sets derived from each
+rule's `RuleDef`. Enabling a preset turns on its rules at those levels; an optional
+`[rules.<id>]` table still overrides `level`. Preset contents are pinned in
+`test/goldens/presets/levels.txt` (change only with a minor version bump).
+
+### manifest-sync: sort project `[sources]` by package name only ([#318](https://github.com/yamanori99/AgentRuleLint.jl/issues/318))
+
+Julia 1.13 compares both elements of `Pair` during `sort` on `collect(sources)`;
+`Dict` source tables are not ordered and previously crashed `check` (exit 3).
+`manifest-sync` now sorts source entries with `by = first` (package name).
+
 ### Config rule table `level` defaults ([#283](https://github.com/yamanori99/AgentRuleLint.jl/issues/283))
 
 **[CI-breaking]** Omitting `level` in a `[rules.<id>]` table now uses each rule's

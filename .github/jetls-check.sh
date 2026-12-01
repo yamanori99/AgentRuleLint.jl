@@ -149,7 +149,9 @@ trap 'rm -f "${_log}"' EXIT
 set +e
 # Match aviatesk/JETLS.jl check@release: no `--threads=auto` (segfaults
 # on Julia 1.13 in signature_analysis_worker; exit 139).
-_run_jetls check --root=. --exit-severity=hint --show-severity=hint "${jetls_args[@]}" "${files[@]}" >"${_log}" 2>&1
+_run_jetls check --root=. --exit-severity=hint --show-severity=hint \
+    ${jetls_args[@]+"${jetls_args[@]}"} \
+    "${files[@]}" >"${_log}" 2>&1
 _status=$?
 set -e
 cat "${_log}"

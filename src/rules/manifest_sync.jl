@@ -170,7 +170,7 @@ function _report_manifest_project_conflicts!(
         intent::String,
         do_not::String,
     )
-    for (m, p1, p2) in sort(conflicts)
+    for (m, p1, p2) in sort(conflicts; by = first)
         _push_ms_violation!(
             diags,
             level,
@@ -491,7 +491,7 @@ function _check_project_deps_in_manifest!(
         intent::String,
         do_not::String,
     )
-    for (pkg, want_uuid) in sort(collect(wanted))
+    for (pkg, want_uuid) in sort(collect(wanted); by = first)
         rel = get(pkg_src, pkg, ctx.project_rel)
         text = get(pkg_text, pkg, "")
         if pkg ∉ names
@@ -530,7 +530,7 @@ function _check_manifest_internal_closure!(
         intent::String,
         do_not::String,
     )
-    for (pkg, refs) in sort(collect(internal))
+    for (pkg, refs) in sort(collect(internal); by = first)
         for ref in refs
             ref in names && continue
             _push_ms_violation!(
@@ -592,7 +592,7 @@ function _check_sources_warn!(
     )
     sources = _toml_get_dict(proj, "sources", ctx.project_rel)
     base = dirname(ctx.project_rel)
-    for (pkg, src) in sort(collect(sources))
+    for (pkg, src) in sort(collect(sources); by = first)
         sd = _project_sources_entry(pkg, src, ctx.project_rel)
         if haskey(sd, "path")
             want = _normalize_rel_path(base, String(sd["path"]))

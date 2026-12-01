@@ -358,8 +358,8 @@ function ratchet_write!(
     )
     path = _ceilings_path(root)
     mkpath(dirname(path))
-    viol_counts = count_violation_hits(result.violations)
-    exp_counts = count_expect_lines(contexts)
+    viol_counts = _strip_forbid_ceiling_counts(count_violation_hits(result.violations), policy)
+    exp_counts = _strip_forbid_ceiling_counts(count_expect_lines(contexts), policy)
     entry = if merge_scope
         base_entry = isfile(path) ? load_ceilings(root, policy) : CeilingEntry(Dict(), Dict())
         merge_ceiling_entry(base_entry, viol_counts, exp_counts, scope_paths)
