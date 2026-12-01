@@ -141,10 +141,10 @@ if summary:
 PY
 
 probe_log="${JULIACHECK_INVEST_OUT}/call-name-probe.txt"
-echo "juliacheck-investigate: probing get_call_name_from_call_node for Base.empty!()"
+echo "juliacheck-investigate: probing get_call_name_from_call_node (Base.empty!(), setup!())"
 set +e
 "${juliacheck_julia[@]}" --startup-file=no --project="${JULIACHECK_PROJECT}" \
-    "${root}/.github/juliacheck-probe-call-name.jl" 'Base.empty!()' \
+    "${root}/.github/juliacheck-probe-call-name.jl" 'Base.empty!()' 'setup!()' \
     >"${probe_log}" 2>&1
 probe_ec=$?
 set -e
@@ -171,7 +171,7 @@ inv["refinement"] = (
 summary = os.environ.get("GITHUB_STEP_SUMMARY")
 if summary:
     with open(summary, "a", encoding="utf-8") as fh:
-        fh.write("\n### `get_call_name_from_call_node` probe (`Base.empty!()`)\n\n")
+        fh.write("\n### `get_call_name_from_call_node` probe\n\n")
         fh.write("```text\n")
         fh.write(probe.strip() + "\n")
         fh.write("```\n")
