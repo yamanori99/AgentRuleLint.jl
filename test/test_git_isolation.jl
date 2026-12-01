@@ -50,6 +50,39 @@ end
     @test proc.exitcode == 0
 end
 
+@testset "git works in a fresh task without git_run_scope" begin
+    dir = mktempdir()
+    try
+        init_git_repo!(dir)
+        proc = Threads.@spawn begin
+            local d = $dir
+            out = String(
+                AgentRuleLint.read_git_cmd(
+                    d,
+                    "rev-parse",
+                    "--is-inside-work-tree";
+                    error_prefix = "fresh-task git",
+                ),
+            )
+            return strip(out) == "true"
+        end
+        @test fetch(proc)
+    finally
+        rm(dir, recursive = true, force = true)
+    end
+end
+
+@testset "Windows NUL empty global config probe" begin
+    Sys.iswindows() || return
+    @test AgentRuleLint._windows_nul_empty_global_ok() in (true, false)
+    path = AgentRuleLint._process_empty_global_config_path()
+    if AgentRuleLint._windows_nul_empty_global_ok()
+        @test path == "NUL"
+    else
+        @test isfile(path)
+    end
+end
+
 @testset "plain check on non-repository fails closed for file set" begin
     dir = mktempdir()
     try
