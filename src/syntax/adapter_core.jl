@@ -70,7 +70,7 @@ const KQuestion = JuliaSyntax.K"?"
 const KOpenBracket = JuliaSyntax.K"["
 const KCloseBracket = JuliaSyntax.K"]"
 
-const _CALL_ARG_DELIM_KINDS = (KOpenParen, KCloseParen, KParens, KComma)
+const _CALL_ARG_DELIM_KINDS = (KOpenParen, KCloseParen, KComma)
 const _VECT_DELIM_KINDS = (KOpenBracket, KCloseBracket, KComma)
 
 syntax_skip_call_arg_delim(node) = kind(node) in _CALL_ARG_DELIM_KINDS

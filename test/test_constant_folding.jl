@@ -35,7 +35,14 @@
     end
 
     @testset "parens wrapper folds" begin
-        src = "x = (\"MAR\" * 'K')\n"
+        src = "x = (\"MA\" * 'R') * 'K'\n"
+        tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
+        vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]
+        @test "MARK" in vals
+    end
+
+    @testset "String([...]) parenthesized byte" begin
+        src = "x = String([0x4d, (0x41), 0x52, 0x4b])\n"
         tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
         vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]
         @test "MARK" in vals
