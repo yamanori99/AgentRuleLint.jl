@@ -72,14 +72,119 @@ end
     end
 end
 
-@testset "Windows NUL empty global config probe" begin
-    Sys.iswindows() || return
-    @test AgentRuleLint._windows_nul_empty_global_ok() in (true, false)
+@testset "process-wide empty git config fallback" begin
     path = AgentRuleLint._process_empty_global_config_path()
-    if AgentRuleLint._windows_nul_empty_global_ok()
-        @test path == "NUL"
-    else
-        @test isfile(path)
+    @test isfile(path)
+    @test filesize(path) == 0
+    bad = tempname()
+    touch(bad)
+    try
+        open(bad, "w") do io
+            write(io, "x")
+        end
+        @test_throws AgentRuleLint.InternalError AgentRuleLint._assert_empty_git_config!(bad)
+    finally
+        rm(bad, force = true)
+    end
+end
+
+@testset "non-empty process-wide global config fails closed without scope" begin
+    path = AgentRuleLint._process_empty_global_config_path()
+    @test isfile(path)
+    fh = open(path, "r+")
+    try
+        write(fh, "x")
+        flush(fh)
+        @test_throws AgentRuleLint.InternalError AgentRuleLint._process_empty_global_config_path()
+        @test_throws AgentRuleLint.InternalError AgentRuleLint._git_global_config_path()
+    finally
+        close(fh)
+        open(path, "w") do io
+        end
+    end
+    @test filesize(path) == 0
+end
+
+@testset "non-empty scoped global config fails closed inside git_run_scope" begin
+    AgentRuleLint.git_run_scope() do
+        path = AgentRuleLint._git_global_config_path()
+        open(path, "r+") do fh
+            write(fh, "x")
+            flush(fh)
+            @test_throws AgentRuleLint.InternalError AgentRuleLint._git_global_config_path()
+        end
+        open(path, "w") do io
+        end
+        @test filesize(path) == 0
+    end
+end
+
+@testset "git_run_scope removes scope temp directory after body" begin
+    scope_workdir = Ref("")
+    AgentRuleLint.git_run_scope() do
+        path = AgentRuleLint._git_global_config_path()
+        scope_workdir[] = dirname(path)
+        @test isdir(scope_workdir[])
+    end
+    @test !isdir(scope_workdir[])
+end
+
+@testset "git_run_scope removes scope temp directory when body throws" begin
+    scope_workdir = Ref("")
+    @test_throws ErrorException AgentRuleLint.git_run_scope() do
+        path = AgentRuleLint._git_global_config_path()
+        scope_workdir[] = dirname(path)
+        error("git isolation scope cleanup probe")
+    end
+    @test !isdir(scope_workdir[])
+end
+
+@testset "unwritable TMPDIR fails closed with ConfigError" begin
+    Sys.isunix() || return
+    parent = mktempdir()
+    locked = joinpath(parent, "locked")
+    mkpath(locked)
+    chmod(locked, 0o000)
+    try
+        script = raw"""
+        using AgentRuleLint
+        try
+            AgentRuleLint.git_run_scope() do
+            end
+            exit(42)
+        catch err
+            err isa InterruptException && rethrow()
+            err isa AgentRuleLint.ConfigError || rethrow(err)
+            occursin("TMPDIR", err.msg) || exit(43)
+            occursin("writable", err.msg) || exit(44)
+            exit(0)
+        end
+        """
+        cmd = Cmd(
+            [
+                joinpath(Sys.BINDIR, Base.julia_exename()),
+                "--compiled-modules=existing",
+                "--startup-file=no",
+                "--project=$(ROOT)",
+                "-e",
+                script,
+            ],
+        )
+        proc = run(ignorestatus(setenv(cmd, "TMPDIR" => locked; dir = @__DIR__)))
+        @test proc.exitcode == 0
+    finally
+        chmod(locked, 0o700)
+        rm(parent, recursive = true, force = true)
+    end
+end
+
+@testset "git_run_scope uses a fresh empty config, not the process fallback" begin
+    proc_path = AgentRuleLint._process_empty_global_config_path()
+    AgentRuleLint.git_run_scope() do
+        scope_path = AgentRuleLint._git_global_config_path()
+        @test scope_path != proc_path
+        @test isfile(scope_path)
+        @test filesize(scope_path) == 0
     end
 end
 

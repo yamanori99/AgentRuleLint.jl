@@ -4,6 +4,8 @@
 
 The linter runs on Julia 1.13 or later, on macOS or Linux. On Windows it exits
 with status 2 ([#99](https://github.com/yamanori99/AgentRuleLint.jl/issues/99)).
+A writable system temp directory is required (`TMPDIR` on Unix, default temp on
+Windows) for isolated git configuration files during `check`.
 The project being
 checked may support older Julia versions. Files are parsed at the lowest
 version allowed by `[compat] julia` in its `Project.toml`.
