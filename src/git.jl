@@ -49,14 +49,18 @@ function _raise_git_config_temp_error!(err, stage::AbstractString)
     rethrow(err)
 end
 
-"""Create an empty global git config in a fresh temp directory (every scope and OS uses this)."""
-function _new_empty_git_config()
-    local wdir
+function _git_mktempdir_global()::String
     try
-        wdir = mktempdir(prefix = "agentrulelint-git-global-")
+        return mktempdir(prefix = "agentrulelint-git-global-")
     catch err
         _raise_git_config_temp_error!(err, "mktempdir")
     end
+    error("unreachable")
+end
+
+"""Create an empty global git config in a fresh temp directory (every scope and OS uses this)."""
+function _new_empty_git_config()
+    wdir = _git_mktempdir_global()
     cfg = joinpath(wdir, "gitconfig")
     try
         touch(cfg)
