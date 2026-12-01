@@ -5,11 +5,14 @@ run_source_mutation(;
     rel_path = "src/git.jl",
     needle = raw"""function _git_global_config_path()
         tls = _task_tls()
-        if haskey(tls, _TLS_GLOBAL_CONFIG)
-            return tls[_TLS_GLOBAL_CONFIG]::String
+        path = if haskey(tls, _TLS_GLOBAL_CONFIG)
+            tls[_TLS_GLOBAL_CONFIG]::String
+        else
+            # Parallel test tasks may call git without `git_run_scope`; use the process-wide empty config.
+            _PROCESS_EMPTY_GLOBAL()
         end
-        # Parallel test tasks may call git without `git_run_scope`; use the process-wide empty config.
-        return _process_empty_global_config_path()
+        _assert_empty_git_config!(path)
+        return path
     end""",
     replacement = raw"""function _git_global_config_path()
         tls = _task_tls()
