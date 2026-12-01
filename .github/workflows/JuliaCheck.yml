@@ -53,6 +53,7 @@ jobs:
           echo "JULIACHECK_ROOT=${dest}" >> "${GITHUB_ENV}"
 
       - name: Investigation (unpatched)
+        id: investigate-unpatched
         shell: bash
         env:
           JULIACHECK_JULIA: julia +1.13
@@ -72,6 +73,7 @@ jobs:
           julia +1.13 --startup-file=no --project="${JULIACHECK_ROOT}" -e 'using Pkg; Pkg.precompile()'
 
       - name: Investigation (patched)
+        id: investigate-patched
         shell: bash
         env:
           JULIACHECK_ROOT: ${{ runner.temp }}/JuliaCheck-patched
@@ -84,17 +86,35 @@ jobs:
       - name: Investigation patch effect
         if: always()
         shell: bash
+        env:
+          INVEST_UNPATCHED_OUTCOME: ${{ steps.investigate-unpatched.outcome }}
+          INVEST_UNPATCHED_CONCLUSION: ${{ steps.investigate-unpatched.conclusion }}
+          INVEST_PATCHED_OUTCOME: ${{ steps.investigate-patched.outcome }}
+          INVEST_PATCHED_CONCLUSION: ${{ steps.investigate-patched.conclusion }}
         run: |
-          set -uo pipefail
+          set -euo pipefail
+          bp="${RUNNER_TEMP}/jc-invest-unpatched/investigation.json"
+          ap="${RUNNER_TEMP}/jc-invest-patched/investigation.json"
+          missing=0
+          if [[ ! -f "${bp}" ]]; then
+            echo "juliacheck patch-effect: missing file: ${bp}" >&2
+            echo "juliacheck patch-effect: expected writer: step 'Investigation (unpatched)' (id investigate-unpatched) outcome=${INVEST_UNPATCHED_OUTCOME} conclusion=${INVEST_UNPATCHED_CONCLUSION}" >&2
+            missing=1
+          fi
+          if [[ ! -f "${ap}" ]]; then
+            echo "juliacheck patch-effect: missing file: ${ap}" >&2
+            echo "juliacheck patch-effect: expected writer: step 'Investigation (patched)' (id investigate-patched) outcome=${INVEST_PATCHED_OUTCOME} conclusion=${INVEST_PATCHED_CONCLUSION}" >&2
+            missing=1
+          fi
+          if (( missing != 0 )); then
+            exit 1
+          fi
           python3 - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
           import json
           from pathlib import Path
           import os
           rt = Path(os.environ["RUNNER_TEMP"])
           bp, ap = rt / "jc-invest-unpatched/investigation.json", rt / "jc-invest-patched/investigation.json"
-          if not bp.is_file() or not ap.is_file():
-              print("\n## JuliaCheck investigation: patch effect\n\nInvestigation JSON missing; see job logs.\n")
-              raise SystemExit(0)
           b = json.loads(bp.read_text(encoding="utf-8"))
           a = json.loads(ap.read_text(encoding="utf-8"))
           print("\n## JuliaCheck investigation: patch effect\n")
