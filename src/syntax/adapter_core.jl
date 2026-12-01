@@ -1,6 +1,8 @@
 # Single boundary for JuliaSyntax tree access from rules (and shared kind constants for syntax/).
 
-using JuliaSyntax: GreenNode, children, head, is_infix_op_call, is_leaf, kind, span, summary
+using JuliaSyntax:
+    ErrorVal, GreenNode, children, head, is_infix_op_call, is_leaf, kind, parse_julia_literal,
+    span, summary
 
 const SyntaxTree = GreenNode
 

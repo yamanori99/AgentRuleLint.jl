@@ -15,6 +15,31 @@
         @test "MARK" in vals
     end
 
+    @testset "char and string escapes decode via JuliaSyntax.parse_julia_literal" begin
+        cases = [
+            ("x = \"MAR\" * '\\x4b'\n", "MARK"),
+            ("x = \"MA\" * '\\x52'\n", "MAR"),
+            ("x = \"MAR\" * '\\u004b'\n", "MARK"),
+            ("x = 'K' * \"AR\"\n", "KAR"),
+            ("x = '\\113' * \"AR\"\n", "KAR"),
+            ("x = '\\n'\n", "\n"),
+            ("x = \"MAR\" * '\\''\n", "MAR'"),
+            ("x = \"MAR\" * '\\\\'\n", "MAR\\"),
+            ("x = \"MA\\x52\"\n", "MAR"),
+            ("x = string(\"MAR\", '\\x4b')\n", "MARK"),
+        ]
+        for (src, want) in cases
+            tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
+            vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]
+            @test want in vals
+        end
+        tree = AgentRuleLint.parse_source("x = '\\U0000004b'\n"; syntax_version = VERSION)
+        vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, "x = '\\U0000004b'\n").folds]
+        @test "K" in vals
+        relaxed = AgentRuleLint.parse_source_relaxed_syntax_errors("x = 'ab'\n"; syntax_version = VERSION)
+        @test isempty(AgentRuleLint.collect_folded_string_exprs(relaxed, "x = 'ab'\n").folds)
+    end
+
     @testset "char literal in string()" begin
         src = "x = string(\"MAR\", 'K')\n"
         tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
@@ -101,6 +126,7 @@
         mark_corpus = (
             "fold_char_star_mark.jl",
             "fold_string_char_mark.jl",
+            "fold_string_esc_mark.jl",
             "fold_string_hex_mark.jl",
             "fold_string_int_mark.jl",
         )

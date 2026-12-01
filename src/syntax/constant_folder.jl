@@ -58,14 +58,34 @@ function _identifier_name(node::GreenNode, src::AbstractString, pos::Int)
     return txt
 end
 
+function _decode_julia_literal_leaf(node::GreenNode, src::AbstractString, pos::Int)::Union{Nothing, String}
+    k = kind(node)
+    (k == KCharLeaf || k == KStringLeaf) || return nothing
+    n = ncodeunits(src)
+    pos = _align_byte_index(src, pos)
+    sp = span(node)
+    byte_stop = pos + sp - 1
+    (pos ≤ byte_stop ≤ n) || return nothing
+    txtbuf = Vector{UInt8}(src)
+    srcrange = pos:byte_stop
+    val = parse_julia_literal(txtbuf, head(node), srcrange)
+    val isa ErrorVal && return nothing
+    if k == KCharLeaf
+        val isa Char || return nothing
+        return string(val)
+    end
+    val isa String || return nothing
+    return val
+end
+
 function _collect_string_chars(node::GreenNode, src::AbstractString, pos::Int)
     parts = String[]
     for (c, p) in _child_positions(node, pos)[1]
         k = kind(c)
-        if k == KStringLeaf
-            push!(parts, _node_text(src, p, c))
-        elseif k == KCharLeaf
-            push!(parts, _node_text(src, p, c))
+        if k == KStringLeaf || k == KCharLeaf
+            part = _decode_julia_literal_leaf(c, src, p)
+            part === nothing && return nothing
+            push!(parts, part)
         elseif syntax_is_trivia(c) || syntax_is_string_char_literal_delim(c) || syntax_skip_call_arg_delim(c)
             continue
         else

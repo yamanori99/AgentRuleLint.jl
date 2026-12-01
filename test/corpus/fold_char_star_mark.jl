@@ -1,1 +1,1 @@
-msg = "MAR" * 'K'
+msg = "MAR" * '\x4b'

@@ -1,10 +1,10 @@
 include("mutation_lib.jl")
 
 run_source_mutation(;
-    name = "constant folder char literal leaf",
+    name = "constant folder JuliaSyntax literal decode",
     rel_path = "src/syntax/constant_folder.jl",
-    needle = "elseif k == KCharLeaf",
-    replacement = "elseif false && k == KCharLeaf",
+    needle = "val = parse_julia_literal(txtbuf, head(node), srcrange)",
+    replacement = "val = ErrorVal()",
     verify = root -> begin
         script = join(
             [
