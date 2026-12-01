@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# Check one Julia file with JuliaCheck (called from juliacheck-check.sh).
-set -uo pipefail
+# Check one Julia file with JuliaCheck (called from juliacheck-check.sh / investigate).
+set -euo pipefail
 
 jl="${1:?juliacheck-one: missing file argument}"
-: "${JC_MAIN:?}"
-: "${JC_PROJECT:?}"
+: "${JULIACHECK_PROJECT:?juliacheck-one: JULIACHECK_PROJECT unset}"
 : "${JC_PARTIAL_DIR:?}"
 : "${JC_WORK:?}"
 : "${JC_JULIA_CMD:?}"
+
+record_py="$(cd "$(dirname "$0")" && pwd)/juliacheck-record-result.py"
+if [[ ! -f "${record_py}" ]]; then
+    echo "juliacheck-one: missing ${record_py}" >&2
+    exit 1
+fi
 
 key="$(printf '%s' "${jl}" | sha256sum | awk '{print $1}')"
 partial="${JC_PARTIAL_DIR}/${key}.json"
@@ -16,37 +21,21 @@ meta="${JC_PARTIAL_DIR}/${key}.toolmeta.json"
 mkdir -p "${JC_WORK}/runs"
 
 read -r -a jc_julia <<< "${JC_JULIA_CMD}"
-rm -f "${meta}"
+rm -f "${meta}" "${partial}"
 
 set +e
-"${jc_julia[@]}" --startup-file=no --project="${JC_PROJECT}" \
-    "${JC_MAIN}" --output json --outputfile "${partial}" -- "${jl}" >"${log}" 2>&1
+"${jc_julia[@]}" --startup-file=no --project="${JULIACHECK_PROJECT}" \
+    -m JuliaCheck --output json --outputfile "${partial}" -- "${jl}" >"${log}" 2>&1
 rc=$?
 set -e
 
-if (( rc != 0 )); then
-    : > "${partial}"
-    tail -n 80 "${log}" > "${log}.tail" || true
-    python3 - "${jl}" "${rc}" "${log}" "${meta}" <<'PY'
-import json, pathlib, sys
-
-jl, rc_s, log_path, meta_path = sys.argv[1:5]
-log = pathlib.Path(log_path)
-text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
-stderr_tail = text[-8000:] if len(text) > 8000 else text
-payload = {
-    "file": jl,
-    "exit_code": int(rc_s),
-    "stderr_tail": stderr_tail,
-}
-pathlib.Path(meta_path).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-PY
-    echo "juliacheck-check: TOOL_ERROR file=${jl} exit=${rc}" >&2
+if ! python3 "${record_py}" "${jl}" "${rc}" "${log}" "${partial}" "${meta}"; then
+    echo "juliacheck-check: TOOL_ERROR file=${jl} (see ${meta})" >&2
     if [[ -s "${log}" ]]; then
-        echo "juliacheck-check: stderr tail for ${jl}:" >&2
-        tail -n 40 "${log}" >&2 || true
+        echo "juliacheck-check: log tail for ${jl}:" >&2
+        tail -n 40 "${log}" >&2
     fi
+    exit 1
 fi
 
-# Wrapper must not fail the parallel driver; parent aggregates and fails closed.
 exit 0

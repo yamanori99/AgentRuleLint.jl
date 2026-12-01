@@ -1,36 +1,31 @@
 #!/usr/bin/env bash
-# JuliaCheck.jl evaluation runner (fail closed). Tool lives outside this repo's Project.toml.
-#
-#   JULIACHECK_ROOT=/path/to/JuliaCheck.jl ./.github/juliacheck-check.sh
-#
-# Julia is selected by JULIACHECK_JULIA (whitespace-split argv, default: julia +1.13).
+# JuliaCheck.jl evaluation runner (fail closed). Pinned env: .github/juliacheck/
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 one_sh="${root}/.github/juliacheck-one.sh"
 
-pin_file="${root}/.github/juliacheck-rev"
-if [[ ! -f "${pin_file}" ]]; then
-    echo "juliacheck-check: missing pin file: ${pin_file}" >&2
-    exit 1
-fi
-pin="$(tr -d '[:space:]' < "${pin_file}")"
-if [[ -z "${pin}" ]]; then
-    echo "juliacheck-check: empty pin in ${pin_file}" >&2
+if [[ ! -x "${one_sh}" ]]; then
+    echo "juliacheck-check: missing worker script: ${one_sh}" >&2
     exit 1
 fi
 
-if [[ -z "${JULIACHECK_ROOT:-}" ]]; then
-    echo "juliacheck-check: JULIACHECK_ROOT must point at a JuliaCheck.jl checkout" >&2
+project="${JULIACHECK_PROJECT:-${root}/.github/juliacheck}"
+if [[ ! -f "${project}/Project.toml" ]]; then
+    echo "juliacheck-check: missing project: ${project}" >&2
     exit 1
 fi
-if [[ ! -f "${JULIACHECK_ROOT}/src/JuliaCheck.jl" ]]; then
-    echo "juliacheck-check: not a JuliaCheck checkout: ${JULIACHECK_ROOT}" >&2
-    exit 1
+
+pin=""
+if [[ -f "${project}/Manifest.toml" ]]; then
+    pin="$(grep -A1 'name = "JuliaCheck"' "${project}/Manifest.toml" | grep 'version = ' | head -1 | sed 's/.*"\(.*\)".*/\1/')"
 fi
-if [[ ! -x "${one_sh}" ]]; then
-    echo "juliacheck-check: missing worker script: ${one_sh}" >&2
+if [[ -z "${pin}" ]]; then
+    pin="$(tr -d '[:space:]' < "${root}/.github/juliacheck-rev" 2>/dev/null || true)"
+fi
+if [[ -z "${pin}" ]]; then
+    echo "juliacheck-check: could not determine JuliaCheck version pin" >&2
     exit 1
 fi
 
@@ -66,13 +61,9 @@ if (( file_count == 0 )); then
     exit 1
 fi
 
-echo "juliacheck-check: pin=${pin} files=${file_count}"
+echo "juliacheck-check: pin=${pin} files=${file_count} project=${project}"
 
-"${juliacheck_julia[@]}" --startup-file=no --project="${JULIACHECK_ROOT}" -e 'using Pkg; Pkg.instantiate()'
-
-jc_main="${JULIACHECK_ROOT}/src/JuliaCheck.jl"
-tool_errors="${work}/tool-errors.log"
-: > "${tool_errors}"
+"${juliacheck_julia[@]}" --startup-file=no --project="${project}" -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
 
 jobs="${JULIACHECK_JOBS:-1}"
 if [[ ! "${jobs}" =~ ^[1-9][0-9]*$ ]]; then
@@ -81,10 +72,9 @@ if [[ ! "${jobs}" =~ ^[1-9][0-9]*$ ]]; then
 fi
 echo "juliacheck-check: jobs=${jobs}"
 
-export JC_MAIN="${jc_main}"
+export JULIACHECK_PROJECT="${project}"
 export JC_PARTIAL_DIR="${partial_dir}"
 export JC_WORK="${work}"
-export JC_PROJECT="${JULIACHECK_ROOT}"
 export JC_JULIA_CMD="${JULIACHECK_JULIA:-julia +1.13}"
 
 driver_rc=0
@@ -93,66 +83,104 @@ while IFS= read -r jl; do
     if (( active >= jobs )); then
         if ! wait -n; then
             driver_rc=1
-            echo "juliacheck-check: parallel wait: a worker exited non-zero (unexpected)" >&2
+            echo "juliacheck-check: parallel wait: a worker exited non-zero" >&2
         fi
-        ((active--)) || true
+        active=$((active - 1))
     fi
     bash "${one_sh}" "${jl}" &
-    ((active++)) || true
+    active=$((active + 1))
 done < "${list_file}"
 
 while (( active > 0 )); do
     if ! wait -n; then
         driver_rc=1
-        echo "juliacheck-check: parallel wait: a worker exited non-zero (unexpected)" >&2
+        echo "juliacheck-check: parallel wait: a worker exited non-zero" >&2
     fi
-    ((active--)) || true
+    active=$((active - 1))
 done
-
-if (( driver_rc != 0 )); then
-    echo "juliacheck-check: parallel driver exit=${driver_rc}" >&2
-fi
 
 export JULIACHECK_JSON_OUT="${json_out}"
 export JULIACHECK_PARTIAL_DIR="${partial_dir}"
-export JULIACHECK_TOOL_ERRORS="${tool_errors}"
 export JULIACHECK_PIN="${pin}"
 export JULIACHECK_FILE_COUNT="${file_count}"
+export JULIACHECK_LIST_FILE="${list_file}"
+export JULIACHECK_RECORD_PY="${root}/.github/juliacheck-record-result.py"
+export JC_WORK="${work}"
 
 python_fail=0
 if ! python3 - <<'PY'
-import json, os, sys
+import hashlib, json, os, sys
 from collections import defaultdict
+from pathlib import Path
 
-partial_dir = os.environ["JULIACHECK_PARTIAL_DIR"]
+list_file = Path(os.environ["JULIACHECK_LIST_FILE"])
+partial_dir = Path(os.environ["JULIACHECK_PARTIAL_DIR"])
 out_path = os.environ["JULIACHECK_JSON_OUT"]
-tool_errors_path = os.environ["JULIACHECK_TOOL_ERRORS"]
 pin = os.environ["JULIACHECK_PIN"]
 file_count = int(os.environ["JULIACHECK_FILE_COUNT"])
+record_py = Path(os.environ["JULIACHECK_RECORD_PY"])
 
 violations = []
-for name in sorted(os.listdir(partial_dir)):
-    if not name.endswith(".json"):
-        continue
-    if name.endswith(".toolmeta.json"):
-        continue
-    path = os.path.join(partial_dir, name)
-    if os.path.getsize(path) == 0:
-        continue
-    with open(path, encoding="utf-8") as f:
-        chunk = json.load(f)
-    if isinstance(chunk, list):
-        violations.extend(chunk)
-
 tool_errors = []
-for name in sorted(os.listdir(partial_dir)):
-    if not name.endswith(".toolmeta.json"):
+expected = [ln for ln in list_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+for jl in expected:
+    key = hashlib.sha256(jl.encode("utf-8")).hexdigest()
+    partial = partial_dir / f"{key}.json"
+    meta = partial_dir / f"{key}.toolmeta.json"
+    log = Path(os.environ.get("JC_WORK", partial_dir.parent)) / "runs" / f"{key}.log"
+    if meta.is_file():
+        with meta.open(encoding="utf-8") as f:
+            tool_errors.append(json.load(f))
         continue
-    path = os.path.join(partial_dir, name)
-    with open(path, encoding="utf-8") as f:
-        meta = json.load(f)
-    tool_errors.append(meta)
+    if not partial.is_file() or partial.stat().st_size == 0:
+        tool_errors.append(
+            {
+                "file": jl,
+                "exit_code": None,
+                "reasons": ["missing_partial_after_workers"],
+                "log_error_lines": [],
+                "stderr_tail": "",
+            }
+        )
+        continue
+    try:
+        chunk = json.loads(partial.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        tool_errors.append(
+            {
+                "file": jl,
+                "exit_code": 0,
+                "reasons": ["output_not_parseable_json"],
+                "log_error_lines": [],
+                "stderr_tail": "",
+            }
+        )
+        continue
+    if not isinstance(chunk, list):
+        tool_errors.append(
+            {
+                "file": jl,
+                "exit_code": 0,
+                "reasons": ["output_not_json_array"],
+                "log_error_lines": [],
+                "stderr_tail": "",
+            }
+        )
+        continue
+    violations.extend(chunk)
+
 tool_errors.sort(key=lambda m: m.get("file", ""))
+
+if len(expected) != file_count:
+    print("juliacheck-check: file list mismatch", file=sys.stderr)
+    sys.exit(2)
+
+partial_jsons = {
+    p.name for p in partial_dir.glob("*.json") if not p.name.endswith(".toolmeta.json")
+}
+if len(partial_jsons) + len([t for t in tool_errors if "missing_partial" in ",".join(t.get("reasons", []))]) < len(expected):
+    pass  # tool_errors already account for gaps
 
 payload = {
     "juliacheck_pin": pin,
@@ -162,9 +190,7 @@ payload = {
     "violations": violations,
     "tool_errors": tool_errors,
 }
-with open(out_path, "w", encoding="utf-8") as f:
-    json.dump(payload, f, indent=2)
-    f.write("\n")
+Path(out_path).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 by_rule = defaultdict(list)
 for v in violations:
@@ -191,11 +217,11 @@ if summary_path:
             ls = v.get("line_start", "?")
             lines.append(f"- `{fn}:{ls}`\n")
     if tool_errors:
-        lines.append("\n### Tool errors (file, exit code)\n")
+        lines.append("\n### Tool errors (file, reasons)\n")
         for te in tool_errors[:50]:
             fn = te.get("file", "?")
-            ec = te.get("exit_code", "?")
-            lines.append(f"- `{fn}` exit={ec}\n")
+            rs = ",".join(te.get("reasons", []))
+            lines.append(f"- `{fn}` {rs}\n")
         if len(tool_errors) > 50:
             lines.append(f"- … and {len(tool_errors) - 50} more (see JSON artifact)\n")
     with open(summary_path, "a", encoding="utf-8") as f:

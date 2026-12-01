@@ -29,28 +29,39 @@ jobs:
         with:
           channel: "1.13"
 
-      - name: JuliaCheck pin
-        id: jc-pin
+      - name: Install JuliaCheck (General registry pin)
         shell: bash
         run: |
           set -euo pipefail
-          pin="$(tr -d '[:space:]' < .github/juliacheck-rev)"
-          if [[ -z "${pin}" ]]; then
-            echo ".github/juliacheck-rev: pin missing or empty" >&2
-            exit 1
-          fi
-          echo "pin=${pin}" >> "${GITHUB_OUTPUT}"
+          julia +1.13 --startup-file=no --project=.github/juliacheck -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+          echo "JULIACHECK_PROJECT=${GITHUB_WORKSPACE}/.github/juliacheck" >> "${GITHUB_ENV}"
 
-      - name: Install JuliaCheck.jl (isolated checkout)
+      - name: JuliaCheck bulk timing (src+test, single process)
         shell: bash
-        env:
-          JC_PIN: ${{ steps.jc-pin.outputs.pin }}
         run: |
           set -euo pipefail
-          dest="${RUNNER_TEMP}/JuliaCheck.jl"
-          rm -rf "${dest}"
-          git clone --depth 1 --branch "${JC_PIN}" https://github.com/tiobe/JuliaCheck.jl.git "${dest}"
-          echo "JULIACHECK_ROOT=${dest}" >> "${GITHUB_ENV}"
+          bulk_out="${RUNNER_TEMP}/jc-bulk.json"
+          bulk_log="${RUNNER_TEMP}/jc-bulk.log"
+          start=$(date +%s)
+          set +e
+          julia +1.13 --startup-file=no --project=.github/juliacheck \
+            -m JuliaCheck --output json --outputfile "${bulk_out}" -- src test \
+            >"${bulk_log}" 2>&1
+          ec=$?
+          set -e
+          end=$(date +%s)
+          elapsed=$((end - start))
+          {
+            echo "## JuliaCheck bulk run (single process)"
+            echo ""
+            echo "- JuliaCheck via \`julia -m JuliaCheck\` on directories \`src\` and \`test\` (per README)."
+            echo "- Wall time: **${elapsed}s**"
+            echo "- Exit code: **${ec}** (first crashing file aborts the whole process; partial JSON may be missing or incomplete.)"
+            echo ""
+            echo "Per-file parallel runs are used for the full evaluation because one BoundsError in \`is_mutating_call\` stops the entire process and would otherwise lose rule output for all remaining files."
+          } >> "${GITHUB_STEP_SUMMARY}"
+          echo "jc_bulk_elapsed_seconds=${elapsed}" >> "${GITHUB_OUTPUT}"
+          echo "jc_bulk_exit=${ec}" >> "${GITHUB_OUTPUT}"
 
       - name: Investigation (unpatched)
         id: investigate-unpatched
@@ -62,21 +73,28 @@ jobs:
           JULIACHECK_INVEST_LABEL: unpatched
         run: ./.github/juliacheck-investigate.sh
 
-      - name: Patched JuliaCheck checkout
+      - name: Patched JuliaCheck source + env
         shell: bash
         run: |
           set -euo pipefail
-          cp -a "${JULIACHECK_ROOT}" "${RUNNER_TEMP}/JuliaCheck-patched"
-          export JULIACHECK_ROOT="${RUNNER_TEMP}/JuliaCheck-patched"
+          pin="$(grep -A1 'name = "JuliaCheck"' .github/juliacheck/Manifest.toml | grep 'version = ' | head -1 | sed 's/.*"\(.*\)".*/\1/')"
+          tag="v${pin}"
+          patched_src="${RUNNER_TEMP}/JuliaCheck-patched"
+          patched_env="${RUNNER_TEMP}/jc-env-patched"
+          rm -rf "${patched_src}" "${patched_env}"
+          git clone --depth 1 --branch "${tag}" https://github.com/tiobe/JuliaCheck.jl.git "${patched_src}"
+          export JULIACHECK_ROOT="${patched_src}"
           chmod +x .github/juliacheck-apply-patch.sh
           ./.github/juliacheck-apply-patch.sh
-          julia +1.13 --startup-file=no --project="${JULIACHECK_ROOT}" -e 'using Pkg; Pkg.precompile()'
+          cp -a .github/juliacheck "${patched_env}"
+          julia +1.13 --startup-file=no --project="${patched_env}" -e "using Pkg; Pkg.develop(path=\"${patched_src}\"); Pkg.precompile()"
+          echo "JULIACHECK_PROJECT_PATCHED=${patched_env}" >> "${GITHUB_ENV}"
 
       - name: Investigation (patched)
         id: investigate-patched
         shell: bash
         env:
-          JULIACHECK_ROOT: ${{ runner.temp }}/JuliaCheck-patched
+          JULIACHECK_PROJECT: ${{ runner.temp }}/jc-env-patched
           JULIACHECK_JULIA: julia +1.13
           JULIACHECK_JOBS: "4"
           JULIACHECK_INVEST_OUT: ${{ runner.temp }}/jc-invest-patched
@@ -131,7 +149,6 @@ jobs:
       - name: Run JuliaCheck (all rules, fail closed, unpatched)
         shell: bash
         env:
-          JULIACHECK_ROOT: ${{ runner.temp }}/JuliaCheck.jl
           JULIACHECK_JULIA: julia +1.13
           JULIACHECK_JOBS: "4"
           JULIACHECK_JSON_OUT: ${{ runner.temp }}/juliacheck.json
@@ -144,7 +161,9 @@ jobs:
           name: juliacheck-${{ github.sha }}
           path: |
             ${{ runner.temp }}/juliacheck.json
+            ${{ runner.temp }}/jc-bulk.json
+            ${{ runner.temp }}/jc-bulk.log
             ${{ runner.temp }}/jc-invest-unpatched/
             ${{ runner.temp }}/jc-invest-patched/
           retention-days: 90
-          if-no-files-found: error
+          if-no-files-found: warn
