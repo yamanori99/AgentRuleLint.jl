@@ -4,6 +4,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Ceilings exclude forbid-level rules ([#292](https://github.com/yamanori99/AgentRuleLint.jl/issues/292))
+
+**[CI-breaking]** `ratchet --write` no longer writes `[violations]` or `[expects]`
+entries for rules whose effective level is `forbid`. A hand-written ceilings
+entry for a forbid rule is a `ConfigError` (exit 2): forbid findings cannot be
+accepted by ceilings. `deny` and `warn` ceilings are unchanged.
+
 ### manifest-sync: sort project `[sources]` by package name only ([#318](https://github.com/yamanori99/AgentRuleLint.jl/issues/318))
 
 Julia 1.13 compares both elements of `Pair` during `sort` on `collect(sources)`;
