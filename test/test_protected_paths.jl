@@ -13,6 +13,24 @@ RULE = "protected-paths"
         """
     end
 
+    _CEILINGS_DENY_RULE = "project/pp-ceil-lit"
+
+    function cfg_with_ceilings_deny_rule(extra = "")
+        return base_cfg(
+            extra *
+                """
+
+                [[project_rules]]
+                id = \"pp-ceil-lit\"
+                level = \"deny\"
+                paths = [\"a.jl\"]
+                forbid_literals = [\"T\"]
+                intent = \"\"
+                do_not = \"\"
+                """,
+        )
+    end
+
     function protected_hits(res)
         return filter(
             d ->
@@ -193,12 +211,12 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg_with_ceilings_deny_rule())
             mkpath(joinpath(dir, ".agentrulelint"))
             write(
                 joinpath(dir, ".agentrulelint", "ceilings.toml"),
                 """
-                [violations."protected-paths"]
+                [violations.\"$_CEILINGS_DENY_RULE\"]
                 "a.jl" = 2
                 """,
             )
@@ -206,7 +224,7 @@ RULE = "protected-paths"
             write(
                 joinpath(dir, ".agentrulelint", "ceilings.toml"),
                 """
-                [violations."protected-paths"]
+                [violations.\"$_CEILINGS_DENY_RULE\"]
                 "a.jl" = 1
                 """,
             )
@@ -224,12 +242,12 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg_with_ceilings_deny_rule())
             mkpath(joinpath(dir, ".agentrulelint"))
             write(
                 joinpath(dir, ".agentrulelint", "ceilings.toml"),
                 """
-                [violations."protected-paths"]
+                [violations.\"$_CEILINGS_DENY_RULE\"]
                 "a.jl" = 1
                 """,
             )
@@ -237,7 +255,7 @@ RULE = "protected-paths"
             write(
                 joinpath(dir, ".agentrulelint", "ceilings.toml"),
                 """
-                [violations."protected-paths"]
+                [violations.\"$_CEILINGS_DENY_RULE\"]
                 "a.jl" = 2
                 """,
             )
@@ -318,11 +336,11 @@ RULE = "protected-paths"
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), base_cfg())
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), cfg_with_ceilings_deny_rule())
             mkpath(joinpath(dir, ".agentrulelint"))
             write(
                 joinpath(dir, ".agentrulelint", "ceilings.toml"),
-                "[violations.\"protected-paths\"]\n\"x.jl\" = 1\n",
+                "[violations.\"$_CEILINGS_DENY_RULE\"]\n\"a.jl\" = 1\n",
             )
             git_commit_all!(dir, "base")
             mv(
