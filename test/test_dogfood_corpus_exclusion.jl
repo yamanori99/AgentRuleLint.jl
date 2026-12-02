@@ -53,9 +53,9 @@ end
         @test occursin("DOGFOOD_EXCLUDE_ARGS", script)
         @test occursin("grep -q -- '--dogfood-excludes'", script)
         for block in eachmatch(
-            r"-m AgentRuleLint check[\s\S]*?(?:\n\s+--format|\n\s+\$\{CHECK_APPROVAL)",
-            script,
-        )
+                r"-m AgentRuleLint check[\s\S]*?(?:\n\s+--format|\n\s+\$\{CHECK_APPROVAL)",
+                script,
+            )
             @test occursin("DOGFOOD_EXCLUDE_ARGS", block.match)
         end
     end
