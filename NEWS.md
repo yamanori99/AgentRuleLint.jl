@@ -4,6 +4,15 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+<<<<<<< HEAD
+### Reject symlink config and ceilings paths ([#338](https://github.com/yamanori99/AgentRuleLint.jl/issues/338))
+
+**[CI-breaking]** `.AgentRuleLint.jl.toml` and `.agentrulelint/ceilings.toml`
+must be regular files in the worktree. A symlink at either path is a `ConfigError`
+(exit 2). This closes a fail-open where a committed symlink could load policy
+from outside the repository without a git diff. Git blob reads at a ref are
+unchanged.
+=======
 ### Constant folder: char literals, `String([...])` hex bytes, and real JuliaSyntax kinds ([#307](https://github.com/yamanori99/AgentRuleLint.jl/issues/307))
 
 Syntax walks now compare `kind(node)` to `JuliaSyntax.K"..."` constants instead of
@@ -16,6 +25,7 @@ with `nothing` without throwing. Split forbidden literals like `"MAR" * 'K'` are
 Comparisons in `try_catch_analysis` that never matched before now use real kinds, so
 `silent-catch` may report differently on user code; this repository's check findings
 did not change.
+>>>>>>> origin/main
 
 ### Ceilings exclude forbid-level rules ([#292](https://github.com/yamanori99/AgentRuleLint.jl/issues/292))
 
