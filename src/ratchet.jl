@@ -360,6 +360,63 @@ function _ceilings_toml_dict(entry::CeilingEntry)
     return d
 end
 
+function _ceiling_accept_sort_key(d::Violation)
+    return (d.path, d.span, d.rule_id, d.message, d.fingerprint)
+end
+
+function _violation_with_disposition(d::Violation, disposition::FindingDisposition.T)
+    return Violation(
+        d.rule_id,
+        d.origin,
+        d.level,
+        d.path,
+        d.span,
+        d.anchor_line,
+        d.fingerprint,
+        d.expect_status,
+        d.suppressed,
+        d.message,
+        d.intent,
+        d.do_not,
+        disposition;
+        fix = d.fix,
+        diff_preview = d.diff_preview,
+    )
+end
+
+"""
+    assign_ceiling_acceptance!(diags, ceilings, policy)
+
+Plain `check` only: mark violation hits at or below the recorded per-(rule, path) count
+as `accepted-by-ceiling`. Forbid-level rules are never accepted. Excess hits over the
+ceiling stay `must-fix`. `--diff` leaves disposition unchanged.
+"""
+function assign_ceiling_acceptance!(
+        diags::Vector{Violation},
+        ceilings::CeilingEntry,
+        policy::PolicyBundle,
+    )
+    buckets = Dict{Tuple{String, String}, Vector{Int}}()
+    for (i, d) in enumerate(diags)
+        is_violation_hit(d) || continue
+        d.rule_id == CEILING_RATCHET_RULE && continue
+        d.disposition != FindingDisposition.MUST_FIX && continue
+        effective_ceiling_rule_level(policy, d.rule_id) == Level.FORBID && continue
+        key = (d.rule_id, d.path)
+        push!(get!(buckets, key, Int[]), i)
+    end
+    for ((rid, path), idxs) in buckets
+        ceiling = get(get(ceilings.violations, rid, Dict{String, Int}()), path, 0)
+        ceiling < 1 && continue
+        sort!(idxs; by = i -> _ceiling_accept_sort_key(diags[i]))
+        for (k, i) in enumerate(idxs)
+            k > ceiling && break
+            diags[i] = _violation_with_disposition(diags[i], FindingDisposition.ACCEPTED_BY_CEILING)
+        end
+    end
+    return nothing
+end
+
 function write_ceilings_toml!(path::AbstractString, entry::CeilingEntry)
     io = IOBuffer()
     println(io, "# Updated via agentrulelint ratchet --write")

@@ -46,7 +46,7 @@ end
 end
 
 """How a finding participates in exit status when review preconditions are met."""
-@enumx FindingDisposition MUST_FIX NEEDS_HUMAN_APPROVAL INFORMATION
+@enumx FindingDisposition MUST_FIX NEEDS_HUMAN_APPROVAL ACCEPTED_BY_CEILING INFORMATION
 
 """Static checker precision for built-in rules (`explain` and JSON diagnostics)."""
 @enumx RuleClassification EXACT HEURISTIC PER_ROW

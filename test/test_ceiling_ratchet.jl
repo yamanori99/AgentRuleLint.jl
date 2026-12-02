@@ -74,6 +74,7 @@
                 "violation count decreased for project/ratchet-lit at hit.jl: actual=0 ceiling=1 (run agentrulelint ratchet --write)",
                 first(ratchet_hits).message,
             )
+            @test res.exit_code == 1
         finally
             rm(dir, recursive = true, force = true)
         end

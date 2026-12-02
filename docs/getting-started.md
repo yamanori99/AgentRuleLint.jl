@@ -52,13 +52,17 @@ error. The default threshold is `warn`, so a warning also exits 1.
 
 ## Existing findings
 
-Plain `check` reports every finding, including those that were there before
-you started. In a project that already has findings, run the linter on pull
-requests with `check --diff`, which checks only the changed lines.
+To adopt the linter on a tree that already has findings:
 
-`agentrulelint ratchet --write` records the current counts in
-`.agentrulelint/ceilings.toml`. The ceilings do not accept findings. They make
-`check` report any change in a count, up or down, until the file is updated.
+1. Run `agentrulelint ratchet --write` once. It writes per-file violation
+   counts to `.agentrulelint/ceilings.toml` (no fingerprints).
+2. Plain `check` then passes while each `(rule, path)` count stays at or below
+   its recorded value. Matching findings appear under **Accepted by ceilings**
+   with their counts. A rise fails until you fix the cause; a fall is reported
+   until you run `ratchet --write` to lower the ceiling. `forbid`-level rule
+   findings are never accepted.
+3. On pull requests, use `check --diff`. It still reports findings on changed
+   lines even when the full-file count is under the ceiling (swap / move cases).
 
 Run `agentrulelint explain <rule-id>` to see what a rule checks and why.
 

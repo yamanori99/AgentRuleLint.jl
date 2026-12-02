@@ -294,6 +294,15 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     all_diags = _unique_violations(all_diags)
     all_diags = sort(all_diags; by = diag_sort_key)
 
+    empty_ceilings = CeilingEntry(
+        Dict{String, Dict{String, Int}}(),
+        Dict{String, Dict{String, Int}}(),
+    )
+    display_ceilings = working_ceil_present ? load_ceilings(root, policy) : empty_ceilings
+    if working_ceil_present && get(kwargs, :diff_base, nothing) === nothing
+        assign_ceiling_acceptance!(all_diags, display_ceilings, policy)
+    end
+
     approval_by_review = get(kwargs, :approval_by_review, false)
     scount = count(d -> d.suppressed, all_diags)
     threshold, thr_source, baseline, baseline_src = resolve_exit_severity(
@@ -308,7 +317,9 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     end
     below = Violation[
         d for d in all_diags if
-            is_violation_hit(d) && !violation_counts_toward_exit(d, threshold)
+            is_violation_hit(d) &&
+            d.disposition != FindingDisposition.ACCEPTED_BY_CEILING &&
+            !violation_counts_toward_exit(d, threshold)
     ]
     below_n = length(below)
     below_lvl, below_mixed = if below_n == 0
@@ -318,11 +329,6 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     else
         nothing, true
     end
-    empty_ceilings = CeilingEntry(
-        Dict{String, Dict{String, Int}}(),
-        Dict{String, Dict{String, Int}}(),
-    )
-    display_ceilings = working_ceil_present ? load_ceilings(root, policy) : empty_ceilings
     result = CheckResult(
         all_diags,
         true,

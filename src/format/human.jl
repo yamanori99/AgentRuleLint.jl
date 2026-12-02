@@ -148,7 +148,12 @@ function format_human(
         cap_section = _human_location_cap_applies(sec.disposition)
         title = _human_heading_styled(io, human_disposition_title(sec.disposition))
         _human_print_line!(buf, width, title)
-        hint = "($(human_disposition_hint(sec.disposition)))"
+        hint_body = if sec.disposition == FindingDisposition.ACCEPTED_BY_CEILING
+            human_accepted_ceiling_hint(violations, result.ceilings)
+        else
+            human_disposition_hint(sec.disposition)
+        end
+        hint = "($(hint_body))"
         _human_print_line!(buf, width, HUMAN_DISPOSITION_HINT_INDENT * hint)
         println(buf)
 
