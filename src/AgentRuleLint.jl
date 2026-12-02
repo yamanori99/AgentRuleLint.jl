@@ -389,7 +389,7 @@ function _cli_init(::Vector{String}, ::Dict)
     root = pwd()
     reject_legacy_config_file!(root)
     path = joinpath(root, CONFIG_FILENAME)
-    reject_worktree_symlink_policy_file!(path)
+    reject_worktree_symlink_policy_file!(root, CONFIG_FILENAME)
     isfile(path) &&
         throw(ConfigError("config already exists: $CONFIG_FILENAME"))
     write(path, render_init_config())

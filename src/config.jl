@@ -14,8 +14,8 @@ end
 
 function reject_legacy_config_file!(root::AbstractString)
     root = abspath(String(root))
+    reject_worktree_symlink_policy_file!(root, LEGACY_CONFIG_FILENAME)
     legacy = joinpath(root, LEGACY_CONFIG_FILENAME)
-    reject_worktree_symlink_policy_file!(legacy)
     isfile(legacy) && throw(legacy_config_rename_error())
     return nothing
 end
@@ -243,22 +243,35 @@ function load_toml_string(toml_string::String, path_label::String)
 end
 
 """
-    reject_worktree_symlink_policy_file!(path)
+    reject_worktree_symlink_policy_file!(root, path)
 
-Fail closed when a config or ceilings path in the worktree is a symlink (before any read).
-Git blob reads are unaffected.
+Fail closed when any path component from `root` to a config or ceilings file is a symlink
+(before any read). Git blob reads are unaffected.
 """
-function reject_worktree_symlink_policy_file!(path::AbstractString)
-    ap = String(path)
-    islink(ap) || return nothing
-    throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
+function reject_worktree_symlink_policy_file!(root::AbstractString, path::AbstractString)
+    root = abspath(String(root))
+    raw = String(path)
+    ap = isabspath(raw) ? abspath(raw) : abspath(joinpath(root, normalize_path(raw)))
+    root_prefix = rstrip(root, '/') * "/"
+    if ap != root && !startswith(ap, root_prefix)
+        throw(ConfigError("policy file path must be under repository root: $ap"))
+    end
+    rel = relpath(ap, root)
+    rel == "." && return nothing
+    cur = root
+    for part in split(rel, '/'; keepempty = false)
+        cur = joinpath(cur, part)
+        islink(cur) && throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
+    end
+    return nothing
 end
 
-function load_toml_file(path::String)
-    reject_worktree_symlink_policy_file!(path)
-    isfile(path) || throw(ConfigError("config not found: $path"))
+function load_toml_file(root::AbstractString, path::String)
+    reject_worktree_symlink_policy_file!(root, path)
+    ap = isabspath(path) ? abspath(path) : abspath(joinpath(abspath(root), normalize_path(path)))
+    isfile(ap) || throw(ConfigError("config not found: $path"))
     try
-        return TOML.parsefile(path)
+        return TOML.parsefile(ap)
     catch err
         err isa InterruptException && rethrow()
         throw(SourceError("TOML parse error in $path: $(format_error(err))"))
@@ -688,7 +701,7 @@ end
 function load_policy(root::AbstractString; config_path = nothing)
     root = abspath(String(root))
     cfg = something(config_path, joinpath(root, CONFIG_FILENAME))
-    raw = load_toml_file(cfg)
+    raw = load_toml_file(root, cfg)
     rel = relpath(cfg, root)
     cs = ConfigSource(ConfigSourceKind.PATH, rel, "", "")
     return policy_from_dict(raw, cfg; config_source = cs)
@@ -859,7 +872,7 @@ function resolve_policy(root::AbstractString; config_path = nothing, config_from
     end
     reject_legacy_config_file!(root)
     given, cfg = resolve_user_config_path(root, config_path)
-    reject_worktree_symlink_policy_file!(cfg)
+    reject_worktree_symlink_policy_file!(root, cfg)
     if isfile(cfg)
         return load_policy(root; config_path = cfg)
     end

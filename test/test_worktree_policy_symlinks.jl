@@ -95,6 +95,81 @@ end
         end
     end
 
+    @testset "ceilings parent directory symlink to outside" begin
+        dir = mktempdir()
+        outside = mktempdir()
+        try
+            _init_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), _minimal_config_body())
+            mkpath(outside)
+            symlink(outside, joinpath(dir, ".agentrulelint"))
+            write(joinpath(outside, "ceilings.toml"), "[violations]\n")
+            run_git_cmd(dir, "add", "-A"; cwd = dir)
+            git_commit_all!(dir, "ceilings parent symlink")
+            _expect_symlink_config_error(() -> AgentRuleLint.check(dir))
+            @test _config_exit_code(dir) == 2
+        finally
+            rm(dir, recursive = true, force = true)
+            rm(outside, recursive = true, force = true)
+        end
+    end
+
+    @testset "config parent directory symlink to outside (--config)" begin
+        dir = mktempdir()
+        outside = mktempdir()
+        try
+            _init_repo!(dir)
+            write(joinpath(dir, "stub.jl"), "x = 1\n")
+            mkpath(outside)
+            write(
+                joinpath(outside, "cfg.toml"),
+                _minimal_config_body() * "[rules.silent-catch]\nlevel = \"allow\"\n",
+            )
+            symlink(outside, joinpath(dir, "policy"))
+            run_git_cmd(dir, "add", "-A"; cwd = dir)
+            git_commit_all!(dir, "config parent symlink")
+            _expect_symlink_config_error(() -> AgentRuleLint.check(dir; config_path = "policy/cfg.toml"))
+            ec = cd(dir) do
+                AgentRuleLint.cli_main(["check", "--config", "policy/cfg.toml"])
+            end
+            @test ec == 2
+        finally
+            rm(dir, recursive = true, force = true)
+            rm(outside, recursive = true, force = true)
+        end
+    end
+
+    @testset "config parent directory symlink inside repo" begin
+        dir = mktempdir()
+        try
+            _init_repo!(dir)
+            mkpath(joinpath(dir, "real"))
+            write(joinpath(dir, "real", "cfg.toml"), _minimal_config_body())
+            symlink("real", joinpath(dir, "link"))
+            run_git_cmd(dir, "add", "-A"; cwd = dir)
+            git_commit_all!(dir, "config parent inside symlink")
+            _expect_symlink_config_error(() -> AgentRuleLint.check(dir; config_path = "link/cfg.toml"))
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "ceilings parent directory symlink inside repo" begin
+        dir = mktempdir()
+        try
+            _init_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), _minimal_config_body())
+            mkpath(joinpath(dir, "store"))
+            write(joinpath(dir, "store", "ceilings.toml"), "[violations]\n")
+            symlink("store", joinpath(dir, ".agentrulelint"))
+            run_git_cmd(dir, "add", "-A"; cwd = dir)
+            git_commit_all!(dir, "ceilings parent inside symlink")
+            _expect_symlink_config_error(() -> AgentRuleLint.check(dir))
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "ceilings symlink" begin
         dir = mktempdir()
         outside = mktempdir()
