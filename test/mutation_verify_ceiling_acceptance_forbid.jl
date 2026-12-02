@@ -11,14 +11,6 @@ function _minimal_cfg()
     level = \"forbid\"
 
     [[project_rules]]
-    id = \"deny-lit\"
-    level = \"deny\"
-    paths = [\"hit.jl\"]
-    forbid_literals = [\"DENY_TOKEN\"]
-    intent = \"\"
-    do_not = \"\"
-
-    [[project_rules]]
     id = \"forbid-lit\"
     level = \"forbid\"
     paths = [\"hit.jl\"]
@@ -32,17 +24,23 @@ AgentRuleLint.git_run_scope() do
     dir = abspath(mktempdir())
     try
         write(joinpath(dir, ".AgentRuleLint.jl.toml"), _minimal_cfg())
-        write(joinpath(dir, "hit.jl"), "x = \"DENY_TOKEN\"\ny = \"FORBID_TOKEN\"\n")
+        write(joinpath(dir, "hit.jl"), "x = \"FORBID_TOKEN\"\n")
         mkpath(joinpath(dir, ".agentrulelint"))
         write(
             joinpath(dir, ".agentrulelint", "ceilings.toml"),
             """
-            [violations."project/deny-lit"]
+            [violations."project/forbid-lit"]
             "hit.jl" = 1
             """,
         )
         prepare_plain_check_root!(dir)
-        res = AgentRuleLint.check(dir)
+        res = try
+            AgentRuleLint.check(dir)
+        catch err
+            err isa AgentRuleLint.ConfigError && occursin("forbid findings cannot be accepted", err.msg) &&
+                exit(0)
+            rethrow(err)
+        end
         accepted_forbid = any(
             d ->
             d.rule_id == "project/forbid-lit" &&
