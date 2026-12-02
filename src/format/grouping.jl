@@ -3,6 +3,7 @@ const HUMAN_LOCATION_CAP_TOTAL = 200
 const _HUMAN_DISPOSITION_ORDER = (
     FindingDisposition.MUST_FIX,
     FindingDisposition.NEEDS_HUMAN_APPROVAL,
+    FindingDisposition.ACCEPTED_BY_CEILING,
     FindingDisposition.INFORMATION,
 )
 
@@ -73,8 +74,27 @@ end
 function human_disposition_title(disp::FindingDisposition.T)
     disp == FindingDisposition.MUST_FIX && return "Must fix:"
     disp == FindingDisposition.NEEDS_HUMAN_APPROVAL && return "Needs approval:"
+    disp == FindingDisposition.ACCEPTED_BY_CEILING && return "Accepted by ceilings:"
     disp == FindingDisposition.INFORMATION && return "Information:"
     throw(InternalError("internal: unknown disposition $disp"))
+end
+
+function human_accepted_ceiling_hint(vs::Vector{Violation}, ceilings::CeilingEntry)
+    counts = Dict{Tuple{String, String}, Int}()
+    for d in vs
+        d.disposition == FindingDisposition.ACCEPTED_BY_CEILING || continue
+        key = (d.rule_id, d.path)
+        counts[key] = get(counts, key, 0) + 1
+    end
+    parts = String[]
+    for ((rid, path), actual) in sort(collect(counts); by = x -> (x[1][1], x[1][2]))
+        ceiling = get(get(ceilings.violations, rid, Dict{String, Int}()), path, 0)
+        push!(parts, "$rid at $path: $actual/$ceiling")
+    end
+    base =
+        "within recorded per-file violation counts; run ratchet --write after fixes to lower ceilings"
+    isempty(parts) && return base
+    return base * " (" * join(parts, "; ") * ")"
 end
 
 function human_disposition_hint(disp::FindingDisposition.T)
@@ -82,6 +102,8 @@ function human_disposition_hint(disp::FindingDisposition.T)
         return "fix the code; do not suppress the finding or weaken the test"
     disp == FindingDisposition.NEEDS_HUMAN_APPROVAL &&
         return "ask the owner; do not edit these files to clear the finding"
+    disp == FindingDisposition.ACCEPTED_BY_CEILING &&
+        return "at or below recorded ceilings; not a merge blocker until counts rise"
     disp == FindingDisposition.INFORMATION && return "context only; no action required"
     throw(InternalError("internal: unknown disposition $disp"))
 end
@@ -101,10 +123,12 @@ end
 function _human_verdict_counts(result::CheckResult, violations::Vector{Violation})
     fix_vs = Violation[]
     ask_vs = Violation[]
+    accept_vs = Violation[]
     info_vs = Violation[]
     for d in violations
         d.disposition == FindingDisposition.MUST_FIX && push!(fix_vs, d)
         d.disposition == FindingDisposition.NEEDS_HUMAN_APPROVAL && push!(ask_vs, d)
+        d.disposition == FindingDisposition.ACCEPTED_BY_CEILING && push!(accept_vs, d)
         d.disposition == FindingDisposition.INFORMATION && push!(info_vs, d)
     end
     if result.approval_by_review
@@ -116,6 +140,11 @@ function _human_verdict_counts(result::CheckResult, violations::Vector{Violation
         push!(parts, "fix $(length(fix_vs)) ($(_human_rule_breakdown(_human_rule_counts(fix_vs))))")
     !isempty(ask_vs) &&
         push!(parts, "ask $(length(ask_vs)) ($(_human_rule_breakdown(_human_rule_counts(ask_vs))))")
+    !isempty(accept_vs) &&
+        push!(
+        parts,
+        "accepted $(length(accept_vs)) ($(_human_rule_breakdown(_human_rule_counts(accept_vs))))",
+    )
     !isempty(info_vs) &&
         push!(parts, "info $(length(info_vs)) ($(_human_rule_breakdown(_human_rule_counts(info_vs))))")
     return isempty(parts) ? "no findings" : join(parts, ", ")

@@ -4,6 +4,16 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Ceilings accept existing findings by count ([#293](https://github.com/yamanori99/AgentRuleLint.jl/issues/293))
+
+**[CI-breaking]** After `ratchet --write`, plain `check` exits 0 while each
+recorded per-(rule, path) violation count stays at or below its ceiling. Covered
+findings use disposition `accepted-by-ceiling` and appear in human output under
+**Accepted by ceilings** (with counts). An increase still fails (`ceiling-ratchet`);
+a decrease is reported until `ratchet --write` lowers the ceiling. `forbid`-level
+rule findings are never accepted. `check --diff` is unchanged: new findings on
+changed lines fail regardless of ceilings.
+
 ### Config: `[files] exclude` for default scans ([#344](https://github.com/yamanori99/AgentRuleLint.jl/pull/344))
 
 **[CI-breaking]** Optional top-level `[files] exclude` replaces the removed

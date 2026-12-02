@@ -33,6 +33,7 @@ Findings at level `forbid` always fail the check, regardless of threshold (integ
 """
 function violation_counts_toward_exit(d::Violation, threshold::Level.T)
     is_violation_hit(d) || return false
+    d.disposition == FindingDisposition.ACCEPTED_BY_CEILING && return false
     d.level == Level.FORBID && return true
     return level_exit_rank(d.level) >= level_exit_rank(threshold)
 end

@@ -16,6 +16,7 @@
         },
         "disposition": {
           "enum": [
+            "accepted-by-ceiling",
             "information",
             "must-fix",
             "needs-human-approval"
