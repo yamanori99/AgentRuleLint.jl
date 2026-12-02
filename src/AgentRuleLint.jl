@@ -420,7 +420,20 @@ function _cli_check(positional::Vector{String}, opts, full_argv::Vector{String})
                 )
             catch log_err
                 log_err isa InterruptException && rethrow()
-                rethrow_preserving_with_run_log_failure(err, log_err)
+                suffix = "run log write failed: $(format_error(log_err))"
+                if err isa ConfigError
+                    throw(ConfigError(err.msg * "; " * suffix))
+                elseif err isa GitError
+                    throw(GitError(err.msg * "; " * suffix))
+                elseif err isa SourceError
+                    throw(SourceError(err.msg * "; " * suffix))
+                elseif err isa ArgumentError
+                    throw(ArgumentError(err.msg * "; " * suffix))
+                elseif err isa InternalError
+                    throw(InternalError(err.msg * "; " * suffix, err.bt))
+                else
+                    rethrow(err)
+                end
             end
         end
         rethrow(err)

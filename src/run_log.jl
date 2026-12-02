@@ -63,34 +63,25 @@ const RUN_LOG_OUTSIDE_REPO_ARGV_PREFIX = "<outside>/"
 
 const RUN_LOG_MAX_FILENAME_COLLISIONS = 1000
 
-"""errno value when `open(2)` with `O_EXCL` finds an existing path (Linux and macOS)."""
-const RUN_LOG_ERRNO_EEXIST = 17
-
 function run_log_filename_stem(t::RunLogInstant, head_short::String)
     return "$(run_log_filename_stamp(t))-$(head_short)"
 end
 
-function _run_log_exclusive_open_flags()
-    if Sys.isapple()
-        return 0x0001 | 0x0200 | 0x0800
-    end
-    return 0x0001 | 0x0040 | 0x0080
-end
+const _FS = Base.Filesystem
 
 """
-Create a run-log file exclusively via POSIX `open(2)` (`O_WRONLY|O_CREAT|O_EXCL`, see `man 2 open`),
-returning a Julia `IO` from `fdio`. Fails with `SystemError` and `errno == RUN_LOG_ERRNO_EEXIST` when
-the path already exists (no overwrite).
+Create a run-log file exclusively via `Base.Filesystem.open(path, flags, mode)` with
+`JL_O_WRONLY|JL_O_CREAT|JL_O_EXCL` (libuv `UV_FS_O_EXCL`; see Julia docs for `JL_O_EXCL`).
+Raises `IOError` with message containing `EEXIST` when the path already exists.
 """
 function _run_log_open_exclusive_io(path::AbstractString)
-    flags = _run_log_exclusive_open_flags()
-    fd = ccall(:open, Cint, (Cstring, Cint, Cuint), String(path), flags, 0o644)
-    fd == -1 && throw(SystemError("open run log exclusive", Libc.errno()))
-    return fdio(fd)
+    flags = _FS.JL_O_WRONLY | _FS.JL_O_CREAT | _FS.JL_O_EXCL
+    mode = _FS.S_IRUSR | _FS.S_IWUSR | _FS.S_IRGRP | _FS.S_IROTH
+    return _FS.open(path, flags, mode)
 end
 
-function _run_log_errno_taken(err)::Bool
-    return err isa SystemError && err.errnum == RUN_LOG_ERRNO_EEXIST
+function _run_log_name_taken(err)::Bool
+    return err isa Base.IOError && occursin("EEXIST", err.msg)
 end
 
 function _run_log_candidate_names(stem::AbstractString)
@@ -304,7 +295,7 @@ function write_run_log_file!(
             return last_rel
         catch err
             err isa InterruptException && rethrow()
-            _run_log_errno_taken(err) && continue
+            _run_log_name_taken(err) && continue
             throw(ConfigError("run log: failed to write $last_rel: $(format_error(err))"))
         end
     end
@@ -359,21 +350,4 @@ function write_run_log_for_early_exit!(
         started_at,
         collected.head_short,
     )
-end
-
-function rethrow_preserving_with_run_log_failure(primary, log_err)
-    suffix = "run log write failed: $(format_error(log_err))"
-    if primary isa ConfigError
-        throw(ConfigError(primary.msg * "; " * suffix))
-    elseif primary isa GitError
-        throw(GitError(primary.msg * "; " * suffix))
-    elseif primary isa SourceError
-        throw(SourceError(primary.msg * "; " * suffix))
-    elseif primary isa ArgumentError
-        throw(ArgumentError(primary.msg * "; " * suffix))
-    elseif primary isa InternalError
-        throw(InternalError(primary.msg * "; " * suffix, primary.bt))
-    else
-        rethrow(primary)
-    end
 end
