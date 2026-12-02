@@ -1,19 +1,22 @@
 include("mutation_lib.jl")
 
 run_source_mutation(;
-    name = "constant folder JuliaSyntax literal decode",
+    name = "constant folder raw literal leaf (fail-open)",
     rel_path = "src/syntax/constant_folder.jl",
-    needle = "val = _parse_julia_literal_for_fold(txtbuf, head(node), srcrange)",
-    replacement = "val = ErrorVal()",
+    needle = "part = _decode_julia_literal_leaf(c, src, p, budget)",
+    replacement = "part = _node_text(src, p, c)",
     verify = root -> begin
         script = join(
             [
                 "using AgentRuleLint",
-                "path = joinpath(\"test\", \"corpus\", \"fold_char_star_mark.jl\")",
-                "src = read(path, String)",
-                "tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)",
-                "vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, src).folds]",
-                "ok = \"MARK\" in vals",
+                "corpus = joinpath(\"test\", \"corpus\", \"fold_char_star_mark.jl\")",
+                "v = AgentRuleLint.AGENTRULELINT_VERSION",
+                "ver = string(v.major, \".\", v.minor)",
+                "cfg = \"agentrulelint_version = \\\"\" * ver * \"\\\"\\n\\n[[project_rules]]\\nid = \\\"mark-fold\\\"\\nlevel = \\\"deny\\\"\\npaths = [\\\"**\\\"]\\nforbid_literals = [\\\"MARK\\\"]\\nintent = \\\"\\\"\\ndo_not = \\\"\\\"\\n\"",
+                "write(\".AgentRuleLint.jl.toml\", cfg)",
+                "res = AgentRuleLint.check(\".\"; paths = [corpus])",
+                "hits = filter(d -> d.rule_id == \"project/mark-fold\" && d.message == \"forbidden literal matched (folded)\", res.violations)",
+                "ok = !isempty(hits)",
                 "exit(ok ? 0 : $(_MUTATION_VERIFY_DETECTED_EXIT))",
             ],
             '\n',
