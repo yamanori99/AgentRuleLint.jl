@@ -205,8 +205,23 @@ function _apply_project_rules_site!(raw::Dict{String, Any}, site::_ConfigSchemaK
     return nothing
 end
 
+function _build_run_log_table(root::Dict{String, Any})
+    run_log_schema = _schema_at_path(root, ["run_log"])
+    props = _schema_properties(run_log_schema)
+    props === nothing && error("run_log schema missing properties")
+    tbl = Dict{String, Any}()
+    for rk in get(run_log_schema, "required", String[])
+        tbl[rk] = _minimal_schema_example_value(props[rk])
+    end
+    return tbl
+end
+
 function _build_loader_dict_for_site(root::Dict, site::_ConfigSchemaKeySite)
     raw = Dict{String, Any}("agentrulelint_version" => _agentrulelint_version_pin())
+    if isempty(site.path) && site.key == "run_log"
+        raw["run_log"] = _build_run_log_table(root)
+        return raw
+    end
     isempty(site.path) && return (raw[site.key] = _minimal_schema_example_value(site.prop_schema); raw)
     if site.path == ["project_rules", "[]"]
         items = _array_items_schema(root, site.path)
@@ -217,6 +232,20 @@ function _build_loader_dict_for_site(root::Dict, site::_ConfigSchemaKeySite)
     if site.path[1] == "rules"
         items = _array_items_schema(root, site.path)
         _apply_config_schema_site!(raw, site, items)
+        return raw
+    end
+    if site.path == ["run_log"]
+        tbl = get!(raw, "run_log") do
+            _build_run_log_table(root)
+        end
+        run_log_schema = _schema_at_path(root, ["run_log"])
+        props = _schema_properties(run_log_schema)
+        for rk in get(run_log_schema, "required", String[])
+            rk == site.key && continue
+            haskey(tbl, rk) && continue
+            tbl[rk] = _minimal_schema_example_value(props[rk])
+        end
+        tbl[site.key] = _minimal_schema_example_value(site.prop_schema)
         return raw
     end
     error("unhandled config schema site path $(site.path) key $(site.key)")
