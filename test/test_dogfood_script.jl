@@ -119,131 +119,131 @@
 
     function _fake_julia_stub_body()
         return raw"""#!/usr/bin/env bash
-                set -euo pipefail
-                if [[ -n "${DOGFOOD_STUB_ASSERT_LOG:-}" ]]; then
-                  printf '%s\n' "$*" >> "${DOGFOOD_STUB_ASSERT_LOG}"
-                fi
-                if [[ "$*" == *"Pkg.instantiate"* ]] || [[ "$*" == *"Pkg.precompile"* ]]; then
-                  if [[ "${STUB_FAIL_INSTANTIATE:-}" == "1" ]]; then
-                    exit 1
-                  fi
-                  exit 0
-                fi
-                if [[ "$*" == *"--version"* ]]; then
-                  if [[ "${STUB_FAIL_VERSION:-}" == "1" ]]; then
-                    echo "stub: version probe failed" >&2
-                    exit 1
-                  fi
-                  echo "julia version 1.13.4"
-                  exit 0
-                fi
-                if [[ "$*" != *"AgentRuleLint check"* ]]; then
-                  echo "fake julia: unexpected args: $*" >&2
-                  exit 125
-                fi
-                fmt=""
-                diff_arg=""
-                cfg_arg=""
-                out_arg=""
-                approval_by_review=0
-                while (($#)); do
-                  case "$1" in
-                    --format) fmt="$2"; shift 2 ;;
-                    --diff) diff_arg="$2"; shift 2 ;;
-                    --config-from) cfg_arg="$2"; shift 2 ;;
-                    --output) out_arg="$2"; shift 2 ;;
-                    --approval-by-review) approval_by_review=1; shift ;;
-                    *) shift ;;
-                  esac
-                done
-                [[ -n "${fmt}" ]] || { echo "stub: missing --format" >&2; exit 125; }
-                if [[ -z "${diff_arg}" ]]; then
-                  echo "stub: missing --diff" >&2
-                  exit 125
-                fi
-                if [[ -z "${DOGFOOD_STUB_EXPECT_DIFF:-}" ]]; then
-                  echo "stub: --diff passed but DOGFOOD_STUB_EXPECT_DIFF unset" >&2
-                  exit 125
-                fi
-                [[ "${diff_arg}" == "${DOGFOOD_STUB_EXPECT_DIFF}" ]] || {
-                  echo "stub: --diff expected ${DOGFOOD_STUB_EXPECT_DIFF}, got ${diff_arg}" >&2
-                  exit 125
-                }
-                if [[ -z "${cfg_arg}" ]]; then
-                  echo "stub: missing --config-from" >&2
-                  exit 125
-                fi
-                if [[ -z "${DOGFOOD_STUB_EXPECT_CONFIG_FROM:-}" ]]; then
-                  echo "stub: --config-from passed but DOGFOOD_STUB_EXPECT_CONFIG_FROM unset" >&2
-                  exit 125
-                fi
-                [[ "${cfg_arg}" == "${DOGFOOD_STUB_EXPECT_CONFIG_FROM}" ]] || {
-                  echo "stub: --config-from expected ${DOGFOOD_STUB_EXPECT_CONFIG_FROM}, got ${cfg_arg}" >&2
-                  exit 125
-                }
-                if [[ "${fmt}" == "human" ]]; then
-                  scenario="${STUB_REVIEW_SCENARIO:-}"
-                  if [[ "${scenario}" == "protected_dogfood_worktree" ]]; then
-                    repo_pwd="$(pwd)"
-                    if [[ -n "${DOGFOOD_ROOT:-}" ]]; then
-                      repo_pwd="${DOGFOOD_ROOT}"
-                    fi
-                    git -C "${repo_pwd}" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-                      || { echo "stub: protected_dogfood_worktree needs git repo" >&2; exit 125; }
-                    if git -C "${repo_pwd}" diff --quiet "${diff_arg}" HEAD -- scripts/dogfood.sh 2>/dev/null; then
-                      printf 'Summary: 0 violations across 0 rules — PASSED (exit 0)\n'
-                      exit 0
-                    fi
-                    if git -C "${repo_pwd}" diff --quiet HEAD -- scripts/dogfood.sh; then
-                      printf 'protected-paths  scripts/dogfood.sh:1  protected path changed\n'
-                      printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
-                      exit 1
-                    fi
-                    printf 'Summary: 0 violations across 0 rules — PASSED (exit 0)\n'
-                    exit 0
-                  fi
-                  if [[ "${scenario}" == "protected_only" ]]; then
-                    if [[ "${approval_by_review}" -eq 1 ]]; then
-                      printf 'Needs human approval (1 findings, excluded from exit):\n'
-                      printf 'Summary: 0 violations across 0 rules — PASSED (exit 0)\n'
-                      exit 0
-                    fi
-                    printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
-                    exit 1
-                  fi
-                  if [[ "${scenario}" == "protected_plus_mustfix" ]]; then
-                    if [[ "${approval_by_review}" -eq 1 ]]; then
-                      printf 'Needs human approval (1 findings, excluded from exit):\n'
-                      printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
-                      exit 1
-                    fi
-                  fi
-                  if [[ "${scenario}" == "analysis_incomplete" ]]; then
-                    if [[ "${approval_by_review}" -eq 1 ]]; then
-                      printf 'analysis-incomplete\n'
-                      printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
-                      exit 1
-                    fi
-                  fi
-                  exit_code="${STUB_HUMAN_EXIT:-${STUB_EXIT:-0}}"
-                  line="${STUB_HUMAN_LINE:-ok}"
-                  if [[ -n "${STUB_HUMAN_STDERR:-}" ]]; then
-                    printf '%s\n' "${STUB_HUMAN_STDERR}" >&2
-                  fi
-                  printf '%s\n' "${line}"
-                  exit "${exit_code}"
-                fi
-                if [[ "${fmt}" == "json" ]]; then
-                  [[ -n "${out_arg}" ]] || { echo "missing --output" >&2; exit 125; }
-                  printf '' > "${out_arg}"
-                  : > "${out_arg%.jsonl}.stderr" 2>/dev/null || true
-                  exit_code="${STUB_JSON_EXIT:-${STUB_EXIT:-0}}"
-                  exit "${exit_code}"
-                fi
-                printf 'fmt-%s\n' "${fmt}"
-                exit_code="${STUB_EXTRA_FMT_EXIT:-${STUB_EXIT:-0}}"
-                exit "${exit_code}"
-                """
+        set -euo pipefail
+        if [[ -n "${DOGFOOD_STUB_ASSERT_LOG:-}" ]]; then
+          printf '%s\n' "$*" >> "${DOGFOOD_STUB_ASSERT_LOG}"
+        fi
+        if [[ "$*" == *"Pkg.instantiate"* ]] || [[ "$*" == *"Pkg.precompile"* ]]; then
+          if [[ "${STUB_FAIL_INSTANTIATE:-}" == "1" ]]; then
+            exit 1
+          fi
+          exit 0
+        fi
+        if [[ "$*" == *"--version"* ]]; then
+          if [[ "${STUB_FAIL_VERSION:-}" == "1" ]]; then
+            echo "stub: version probe failed" >&2
+            exit 1
+          fi
+          echo "julia version 1.13.4"
+          exit 0
+        fi
+        if [[ "$*" != *"AgentRuleLint check"* ]]; then
+          echo "fake julia: unexpected args: $*" >&2
+          exit 125
+        fi
+        fmt=""
+        diff_arg=""
+        cfg_arg=""
+        out_arg=""
+        approval_by_review=0
+        while (($#)); do
+          case "$1" in
+            --format) fmt="$2"; shift 2 ;;
+            --diff) diff_arg="$2"; shift 2 ;;
+            --config-from) cfg_arg="$2"; shift 2 ;;
+            --output) out_arg="$2"; shift 2 ;;
+            --approval-by-review) approval_by_review=1; shift ;;
+            *) shift ;;
+          esac
+        done
+        [[ -n "${fmt}" ]] || { echo "stub: missing --format" >&2; exit 125; }
+        if [[ -z "${diff_arg}" ]]; then
+          echo "stub: missing --diff" >&2
+          exit 125
+        fi
+        if [[ -z "${DOGFOOD_STUB_EXPECT_DIFF:-}" ]]; then
+          echo "stub: --diff passed but DOGFOOD_STUB_EXPECT_DIFF unset" >&2
+          exit 125
+        fi
+        [[ "${diff_arg}" == "${DOGFOOD_STUB_EXPECT_DIFF}" ]] || {
+          echo "stub: --diff expected ${DOGFOOD_STUB_EXPECT_DIFF}, got ${diff_arg}" >&2
+          exit 125
+        }
+        if [[ -z "${cfg_arg}" ]]; then
+          echo "stub: missing --config-from" >&2
+          exit 125
+        fi
+        if [[ -z "${DOGFOOD_STUB_EXPECT_CONFIG_FROM:-}" ]]; then
+          echo "stub: --config-from passed but DOGFOOD_STUB_EXPECT_CONFIG_FROM unset" >&2
+          exit 125
+        fi
+        [[ "${cfg_arg}" == "${DOGFOOD_STUB_EXPECT_CONFIG_FROM}" ]] || {
+          echo "stub: --config-from expected ${DOGFOOD_STUB_EXPECT_CONFIG_FROM}, got ${cfg_arg}" >&2
+          exit 125
+        }
+        if [[ "${fmt}" == "human" ]]; then
+          scenario="${STUB_REVIEW_SCENARIO:-}"
+          if [[ "${scenario}" == "protected_dogfood_worktree" ]]; then
+            repo_pwd="$(pwd)"
+            if [[ -n "${DOGFOOD_ROOT:-}" ]]; then
+              repo_pwd="${DOGFOOD_ROOT}"
+            fi
+            git -C "${repo_pwd}" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+              || { echo "stub: protected_dogfood_worktree needs git repo" >&2; exit 125; }
+            if git -C "${repo_pwd}" diff --quiet "${diff_arg}" HEAD -- scripts/dogfood.sh 2>/dev/null; then
+              printf 'Summary: 0 violations across 0 rules — PASSED (exit 0)\n'
+              exit 0
+            fi
+            if git -C "${repo_pwd}" diff --quiet HEAD -- scripts/dogfood.sh; then
+              printf 'protected-paths  scripts/dogfood.sh:1  protected path changed\n'
+              printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
+              exit 1
+            fi
+            printf 'Summary: 0 violations across 0 rules — PASSED (exit 0)\n'
+            exit 0
+          fi
+          if [[ "${scenario}" == "protected_only" ]]; then
+            if [[ "${approval_by_review}" -eq 1 ]]; then
+              printf 'Needs human approval (1 findings, excluded from exit):\n'
+              printf 'Summary: 0 violations across 0 rules — PASSED (exit 0)\n'
+              exit 0
+            fi
+            printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
+            exit 1
+          fi
+          if [[ "${scenario}" == "protected_plus_mustfix" ]]; then
+            if [[ "${approval_by_review}" -eq 1 ]]; then
+              printf 'Needs human approval (1 findings, excluded from exit):\n'
+              printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
+              exit 1
+            fi
+          fi
+          if [[ "${scenario}" == "analysis_incomplete" ]]; then
+            if [[ "${approval_by_review}" -eq 1 ]]; then
+              printf 'analysis-incomplete\n'
+              printf 'Summary: 1 violations across 1 rules — FAILED (exit 1)\n'
+              exit 1
+            fi
+          fi
+          exit_code="${STUB_HUMAN_EXIT:-${STUB_EXIT:-0}}"
+          line="${STUB_HUMAN_LINE:-ok}"
+          if [[ -n "${STUB_HUMAN_STDERR:-}" ]]; then
+            printf '%s\n' "${STUB_HUMAN_STDERR}" >&2
+          fi
+          printf '%s\n' "${line}"
+          exit "${exit_code}"
+        fi
+        if [[ "${fmt}" == "json" ]]; then
+          [[ -n "${out_arg}" ]] || { echo "missing --output" >&2; exit 125; }
+          printf '' > "${out_arg}"
+          : > "${out_arg%.jsonl}.stderr" 2>/dev/null || true
+          exit_code="${STUB_JSON_EXIT:-${STUB_EXIT:-0}}"
+          exit "${exit_code}"
+        fi
+        printf 'fmt-%s\n' "${fmt}"
+        exit_code="${STUB_EXTRA_FMT_EXIT:-${STUB_EXIT:-0}}"
+        exit "${exit_code}"
+        """
     end
 
     function _two_commit_repo()
@@ -329,17 +329,17 @@
             bindir,
             "dogfood-shim",
             raw"""#!/usr/bin/env bash
-                set -euo pipefail
-                if [[ -n "${DOGFOOD_JULIA_ASSERT_LOG:-}" ]]; then
-                  printf '%s\n' "$*" >> "${DOGFOOD_JULIA_ASSERT_LOG}"
-                fi
-                [[ "${1:-}" == "+1.13" ]] || {
-                  echo "dogfood-shim: expected +1.13 as first argument" >&2
-                  exit 125
-                }
-                shift
-                exec "$(dirname "$0")/julia" "$@"
-                """,
+            set -euo pipefail
+            if [[ -n "${DOGFOOD_JULIA_ASSERT_LOG:-}" ]]; then
+              printf '%s\n' "$*" >> "${DOGFOOD_JULIA_ASSERT_LOG}"
+            fi
+            [[ "${1:-}" == "+1.13" ]] || {
+              echo "dogfood-shim: expected +1.13 as first argument" >&2
+              exit 125
+            }
+            shift
+            exec "$(dirname "$0")/julia" "$@"
+            """,
         )
         return bindir
     end
