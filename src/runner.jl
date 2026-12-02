@@ -64,8 +64,14 @@ end
 
 # All scanned targets must be valid UTF-8 (`isvalid(String, bytes)`); invalid bytes
 # fail closed before any rule runs (not via incidental JuliaSyntax errors on non-.jl).
-function read_parsed_file(root::AbstractString, relpath::AbstractString)
+function read_parsed_file(root::AbstractString, relpath::AbstractString; follow_symlinks::Bool = true)
     ap = joinpath(root, relpath)
+    if !follow_symlinks && islink(ap)
+        raw = read_worktree_symlink_text(ap)
+        isvalid(String, raw) || throw(SourceError("file is not valid UTF-8: $relpath"))
+        norm = normalize_source(raw)
+        return ParsedFile(String(relpath), raw, norm)
+    end
     !isfile(ap) && throw(SourceError("file not found: $relpath"))
     bytes = read(ap)
     isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
@@ -77,12 +83,14 @@ end
 function build_file_context(
         root::AbstractString,
         relpath::AbstractString,
-        syntax_version::VersionNumber,
+        syntax_version::VersionNumber;
+        follow_symlinks::Bool = true,
     )
-    parsed = read_parsed_file(root, relpath)
+    parsed = read_parsed_file(root, relpath; follow_symlinks = follow_symlinks)
+    symlink_text_only = !follow_symlinks && worktree_path_is_symlink(root, relpath)
     tree = nothing
     parse_error = nothing
-    if julia_source_path(relpath)
+    if julia_source_path(relpath) && !symlink_text_only
         try
             tree = parse_source(parsed.normalized; filename = parsed.path, syntax_version = syntax_version)
         catch err
@@ -90,14 +98,16 @@ function build_file_context(
             parse_error = err
         end
     end
-    expects = if julia_source_path(relpath)
+    expects = if symlink_text_only
+        ExpectLine[]
+    elseif julia_source_path(relpath)
         tree === nothing ?
             extract_expect_lines_text(parsed.normalized) :
             extract_expect_lines(parsed.normalized, tree)
     else
         extract_expect_lines_text(parsed.normalized)
     end
-    return FileContext(parsed, tree, expects, Violation[], syntax_version, parse_error)
+    return FileContext(parsed, tree, expects, Violation[], syntax_version, parse_error, symlink_text_only)
 end
 
 function is_violation_hit(d::Violation)
@@ -130,10 +140,14 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     rel_files = lint_set.paths
     validate_user_lint_paths!(root, user_paths_given, rel_files)
 
-    contexts = FileContext[build_file_context(root, rel, parse_syntax) for rel in rel_files]
+    follow_symlinks = diff_base === nothing
+    contexts = FileContext[
+        build_file_context(root, rel, parse_syntax; follow_symlinks = follow_symlinks) for rel in rel_files
+    ]
     all_diags = Violation[]
 
     for fc in contexts
+        file_context_symlink_text_only(fc) && continue
         if julia_source_path(fc.parsed.path)
             append!(all_diags, expect_audit_diagnostics(fc, policy))
         else
@@ -162,6 +176,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
 
     used_by_path = Dict{String, Set{Int}}()
     for (fc, rel) in zip(contexts, rel_files)
+        file_context_symlink_text_only(fc) && continue
         path_diags = Violation[]
         idxs = Int[]
         for (di, d) in enumerate(all_diags)
@@ -187,7 +202,8 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     end
 
     for fc in contexts
-        used = used_by_path[fc.parsed.path]
+        file_context_symlink_text_only(fc) && continue
+        used = get(used_by_path, fc.parsed.path, Set{Int}())
         append!(all_diags, unused_expect_diagnostics(fc.expects, used, fc, policy, all_diags))
     end
 
@@ -202,6 +218,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     end
 
     if diff_base !== nothing
+        append!(all_diags, enforce_diff_symlinks(root, diff_base, policy))
         append!(all_diags, enforce_protected_paths(root, diff_base, policy))
         append!(all_diags, enforce_moved_definitions(root, diff_base, policy, parse_syntax))
     end

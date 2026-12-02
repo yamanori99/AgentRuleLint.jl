@@ -1,6 +1,7 @@
 Defaults when no config file is present (from RuleDef; the current config is not applied).
 analysis-incomplete	forbid	on	-	exact	static analysis could not finish
 ceiling-ratchet	forbid	on	-	exact	ceiling count increased above baseline
+diff-symlink	deny	on	-	exact	changed symlink in --diff
 expect-audit	forbid	on	-	exact	invalid or misplaced expect comment
 manifest-sync	deny	on	-	exact	manifest out of sync with Project.toml
 moved-definition	warn	off	moved-definition	heuristic	definition moved elsewhere in the diff

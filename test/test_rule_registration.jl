@@ -6,7 +6,7 @@
         ids = [d.id for d in AgentRuleLint.RULE_DEFS]
         @test ids == sort(ids)
         @test length(ids) == length(unique(ids))
-        @test length(AgentRuleLint.RULE_DEFS) == 13
+        @test length(AgentRuleLint.RULE_DEFS) == 14
     end
 
     @testset "every built-in RuleDef has title" begin
