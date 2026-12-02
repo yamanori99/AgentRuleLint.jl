@@ -128,11 +128,7 @@ end
 
 """Policy for run-log enablement and path (working-tree config; not `--config-from` policy)."""
 function resolve_run_log_policy(root::AbstractString; config_path = nothing)
-    try
-        return resolve_policy(root; config_path = config_path, config_from = nothing)
-    catch
-        return nothing
-    end
+    return resolve_policy(root; config_path = config_path, config_from = nothing)
 end
 
 function git_head_short_sha(root::AbstractString)
@@ -182,14 +178,9 @@ function _minimal_run_log_result(
         complete::Bool,
         config_source::ConfigSource = ConfigSource(),
     )
-    git_exec = ""
-    git_ver = ""
-    try
-        rt = git_runtime()
-        git_exec = rt.executable
-        git_ver = rt.version
-    catch
-    end
+    rt = git_runtime()
+    git_exec = rt.executable
+    git_ver = rt.version
     return CheckResult(
         Violation[],
         complete,
@@ -220,13 +211,13 @@ function collect_run_log_metadata(
     head_short = git_head_short_sha(root)
     dirty = git_worktree_dirty(root)
     diff_ref = diff_base === nothing ? nothing : String(diff_base)
-    diff_sha = if diff_ref === nothing
-        nothing
-    else
+    diff_sha = nothing
+    if diff_ref !== nothing
         try
-            git_resolve_commit_sha(root, diff_ref)
-        catch
-            nothing
+            diff_sha = git_resolve_commit_sha(root, diff_ref)
+        catch err
+            err isa InterruptException && rethrow()
+            err isa GitError || rethrow(err)
         end
     end
     return (

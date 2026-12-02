@@ -387,7 +387,7 @@ function _cli_check(positional::Vector{String}, opts, full_argv::Vector{String})
         fmt = _resolve_emit_format(result, opts)
         _emit(result, fmt, opts; root = root)
         exit_code = result.exit_code
-        if run_log_policy !== nothing && run_log_enabled(run_log_policy)
+        if run_log_enabled(run_log_policy)
             write_run_log_for_check_result!(
                 root,
                 run_log_policy,
@@ -399,7 +399,7 @@ function _cli_check(positional::Vector{String}, opts, full_argv::Vector{String})
         end
         return exit_code
     catch err
-        if run_log_policy !== nothing && run_log_enabled(run_log_policy)
+        if run_log_enabled(run_log_policy)
             ec = exit_code_for_error(err)
             write_run_log_for_early_exit!(
                 root,
