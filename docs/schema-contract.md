@@ -71,9 +71,10 @@ and does not enforce a bump.
 `--format=json` writes JSONL: one object per line, in this order: `header`,
 zero or more `diagnostic` records, then `summary`.
 
-Config-driven run logs (see `[run_log]` in `schemas/config.schema.json`) reuse the same
-record types and add optional header fields (`invocation_argv`, diff and HEAD SHAs,
-`started_at`, `worktree_dirty`, `error_class`). Those keys are not emitted by
+Config-driven run logs (see `[run_log]` in `schemas/config.schema.json`) reuse the
+same `diagnostic` and `summary` records and extend the `header` with extra keys
+(`invocation_argv`, diff and HEAD SHAs, `started_at`, `worktree_dirty`, `error_class`).
+Those header keys are not part of `check-jsonl.schema.json` and are not emitted by
 `--format=json`; consumers must ignore unknown keys.
 
 Field shapes: [`schemas/check-jsonl.schema.json`](../schemas/check-jsonl.schema.json).

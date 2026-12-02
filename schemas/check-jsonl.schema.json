@@ -139,43 +139,11 @@
           ],
           "type": "object"
         },
-        "diff_base_ref": {
-          "description": "Resolved diff base ref when --diff is used; run log only.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "diff_base_sha": {
-          "description": "Commit SHA for diff_base_ref; run log only.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "error_class": {
-          "description": "Exception class name when the check did not complete normally; run log only.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "git_executable": {
           "type": "string"
         },
         "git_version": {
           "type": "string"
-        },
-        "head_sha": {
-          "description": "HEAD commit SHA at run start; run log only.",
-          "type": "string"
-        },
-        "invocation_argv": {
-          "description": "CLI argv after the program name (repo-relative paths only); run log only.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
         },
         "julia_version": {
           "type": "string"
@@ -187,10 +155,6 @@
         },
         "position_encoding": {
           "const": "utf8-codepoint-1based",
-          "type": "string"
-        },
-        "started_at": {
-          "description": "Run start time (UTC RFC 3339); run log only.",
           "type": "string"
         },
         "syntax_version": {
@@ -212,10 +176,6 @@
         },
         "version": {
           "type": "string"
-        },
-        "worktree_dirty": {
-          "description": "Whether the working tree had unstaged or uncommitted changes; run log only.",
-          "type": "boolean"
         }
       },
       "required": [
