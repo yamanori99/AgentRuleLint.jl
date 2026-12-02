@@ -55,7 +55,7 @@ end
     @testset "corpus golden config has no dogfood excludes" begin
         raw = AgentRuleLint.load_toml_file(_CORPUS_CFG)
         @test !haskey(raw, "dogfood")
-        policy, _ = AgentRuleLint.resolve_policy(ROOT; config_path = _CORPUS_CFG)
+        policy = AgentRuleLint.resolve_policy(ROOT; config_path = _CORPUS_CFG)
         @test isempty(policy.dogfood_exclude_regexes)
     end
 
