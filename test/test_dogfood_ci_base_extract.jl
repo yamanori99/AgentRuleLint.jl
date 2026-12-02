@@ -53,10 +53,7 @@ function _ci_dogfood_run_block_for_prove(script::AbstractString)
     return join(out, '\n')
 end
 
-function _file_sha256(path::AbstractString)
-    out = read(`shasum -a 256 $path`, String)
-    return strip(split(out)[1])
-end
+const _file_sha256 = shell_file_sha256
 
 function _run_ci_dogfood_step_script(
         script::AbstractString,
@@ -67,7 +64,7 @@ function _run_ci_dogfood_step_script(
     script_path = joinpath(runner_temp, "ci-dogfood-step.sh")
     write(script_path, script)
     chmod(script_path, 0o755)
-    cmd = `bash $(abspath(script_path))`
+    cmd = shell_bash_cmd(script_path)
     env = copy(ENV)
     env["GITHUB_WORKSPACE"] = abspath(String(repo))
     env["RUNNER_TEMP"] = abspath(String(runner_temp))

@@ -117,11 +117,8 @@
         )
     end
 
-    function _write_fake_julia!(path::AbstractString)
-        open(path, "w") do io
-            write(
-                io,
-                raw"""#!/usr/bin/env bash
+    function _fake_julia_stub_body()
+        return raw"""#!/usr/bin/env bash
                 set -euo pipefail
                 if [[ -n "${DOGFOOD_STUB_ASSERT_LOG:-}" ]]; then
                   printf '%s\n' "$*" >> "${DOGFOOD_STUB_ASSERT_LOG}"
@@ -246,11 +243,7 @@
                 printf 'fmt-%s\n' "${fmt}"
                 exit_code="${STUB_EXTRA_FMT_EXIT:-${STUB_EXIT:-0}}"
                 exit "${exit_code}"
-                """,
-            )
-        end
-        chmod(path, 0o755)
-        return path
+                """
     end
 
     function _two_commit_repo()
@@ -303,16 +296,6 @@
         return dir
     end
 
-    function _install_fake_jq_fail!()
-        bindir = mktempdir()
-        write(
-            joinpath(bindir, "jq"),
-            "#!/usr/bin/env bash\necho \"fake jq\" >&2\nexit 1\n",
-        )
-        chmod(joinpath(bindir, "jq"), 0o755)
-        return bindir
-    end
-
     function _merge_base(repo::AbstractString)
         return strip(git_read(repo, "merge-base", _BASE_REF, "HEAD"))
     end
@@ -326,17 +309,26 @@
 
     function _install_fake_julia_bin()
         bindir = mktempdir()
-        _write_fake_julia!(joinpath(bindir, "julia"))
+        shell_write_bash_stub_executable(bindir, "julia", _fake_julia_stub_body())
+        return bindir
+    end
+
+    function _install_fake_jq_fail!()
+        bindir = mktempdir()
+        shell_write_bash_stub_executable(
+            bindir,
+            "jq",
+            "#!/usr/bin/env bash\nset -euo pipefail\necho \"fake jq\" >&2\nexit 1\n",
+        )
         return bindir
     end
 
     function _install_julia_shim_bin()
         bindir = _install_fake_julia_bin()
-        shim = joinpath(bindir, "dogfood-shim")
-        open(shim, "w") do io
-            write(
-                io,
-                raw"""#!/usr/bin/env bash
+        shell_write_bash_stub_executable(
+            bindir,
+            "dogfood-shim",
+            raw"""#!/usr/bin/env bash
                 set -euo pipefail
                 if [[ -n "${DOGFOOD_JULIA_ASSERT_LOG:-}" ]]; then
                   printf '%s\n' "$*" >> "${DOGFOOD_JULIA_ASSERT_LOG}"
@@ -348,9 +340,7 @@
                 shift
                 exec "$(dirname "$0")/julia" "$@"
                 """,
-            )
-        end
-        chmod(shim, 0o755)
+        )
         return bindir
     end
 
@@ -376,7 +366,7 @@
             assert_log = nothing,
             formats = "human,json",
             jq_fail_dir = nothing,
-            bash_executable = "bash",
+            bash_executable = shell_bash_executable(),
             script_path = nothing,
             run_dir = nothing,
         )
@@ -389,20 +379,22 @@
         mb = _merge_base_if_any(repo)
         args = String[_BASE_REF]
         if out_arg != ""
-            push!(args, out_arg, formats)
+            push!(args, shell_bash_path_for_argv(out_arg), formats)
         else
             push!(args, formats)
         end
-        argv = String[String(bash_executable)]
+        bash = String(bash_executable) == "bash" ? shell_bash_executable() : String(bash_executable)
+        argv = String[bash]
         if noclobber
             push!(argv, "-o", "noclobber")
         end
-        push!(argv, "--", script)
+        push!(argv, "--", shell_bash_path_for_argv(script))
         append!(argv, args)
         cmd = Cmd(argv)
-        jq_prefix = jq_fail_dir === nothing ? "" : "$(abspath(String(jq_fail_dir))):"
+        jq_dirs = jq_fail_dir === nothing ? String[] : String[abspath(String(jq_fail_dir))]
+        path_dirs = vcat(jq_dirs, String[abspath(String(fake_julia_dir))])
         env_pairs = Pair{String, Union{String, Nothing}}[
-            "PATH" => "$(jq_prefix)$(fake_julia_dir):$(get(ENV, "PATH", ""))",
+            "PATH" => shell_dogfood_path_prefix(path_dirs...),
             "HOME" => nothing,
             "GIT_CONFIG_GLOBAL" => nothing,
             "GIT_CONFIG_NOSYSTEM" => nothing,
@@ -607,14 +599,14 @@
         out = mktempdir()
         try
             script = joinpath(repo, "scripts", "dogfood.sh")
-            cmd = `bash $script $_BASE_REF $out human,json`
+            cmd = shell_bash_cmd(script, _BASE_REF, shell_bash_path_for_argv(out), "human,json")
             stdout = IOBuffer()
             stderr = IOBuffer()
             proc = _dogfood_run_subprocess(
                 cmd,
                 repo,
                 [
-                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "PATH" => shell_dogfood_path_prefix(bindir),
                     "DOGFOOD_STUB_EXPECT_DIFF" => _merge_base(repo),
                     "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => nothing,
                     "HOME" => nothing,
@@ -639,14 +631,14 @@
         out = mktempdir()
         try
             script = joinpath(repo, "scripts", "dogfood.sh")
-            cmd = `bash $script $_BASE_REF $out human,json`
+            cmd = shell_bash_cmd(script, _BASE_REF, shell_bash_path_for_argv(out), "human,json")
             stdout = IOBuffer()
             stderr = IOBuffer()
             proc = _dogfood_run_subprocess(
                 cmd,
                 repo,
                 [
-                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "PATH" => shell_dogfood_path_prefix(bindir),
                     "DOGFOOD_STUB_EXPECT_DIFF" => nothing,
                     "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
                     "HOME" => nothing,
@@ -869,13 +861,19 @@
         out = mktempdir()
         try
             script = joinpath(repo, "scripts", "dogfood.sh")
-            cmd = `bash $script $_BASE_REF $out human,json extra-arg`
+            cmd = shell_bash_cmd(
+                script,
+                _BASE_REF,
+                shell_bash_path_for_argv(out),
+                "human,json",
+                "extra-arg",
+            )
             stderr = IOBuffer()
             proc = _dogfood_run_subprocess(
                 cmd,
                 repo,
                 [
-                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "PATH" => shell_dogfood_path_prefix(bindir),
                     "HOME" => nothing,
                     "GIT_CONFIG_GLOBAL" => nothing,
                     "GIT_CONFIG_NOSYSTEM" => nothing,
@@ -934,7 +932,7 @@
     @testset "DOGFOOD_JULIA whitespace split passes channel to shim" begin
         repo = _two_commit_repo()
         bindir = _install_julia_shim_bin()
-        shim = joinpath(bindir, "dogfood-shim")
+        shim = shell_bash_path_for_argv(joinpath(bindir, "dogfood-shim"))
         out = mktempdir()
         argv_log = joinpath(out, "julia-argv.log")
         try
@@ -945,7 +943,7 @@
                 extra_env = [
                     "DOGFOOD_JULIA" => "$shim +1.13",
                     "DOGFOOD_JULIA_ASSERT_LOG" => argv_log,
-                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "PATH" => shell_dogfood_path_prefix(bindir),
                 ],
             )
             @test proc.exitcode == 0
@@ -995,14 +993,24 @@
 
     @testset "stub rejects check missing --diff" begin
         bindir = _install_fake_julia_bin()
-        fake = joinpath(bindir, "julia")
+        fake = shell_fake_julia_stub_path(bindir)
         try
             stderr = IOBuffer()
             proc = _dogfood_run_subprocess(
-                `$fake --startup-file=no -m AgentRuleLint check --config-from origin/main --format human`,
+                shell_bash_invoke_script(
+                    fake,
+                    "--startup-file=no",
+                    "-m",
+                    "AgentRuleLint",
+                    "check",
+                    "--config-from",
+                    "origin/main",
+                    "--format",
+                    "human",
+                ),
                 pwd(),
                 [
-                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "PATH" => shell_dogfood_path_prefix(bindir),
                     "DOGFOOD_STUB_EXPECT_DIFF" => "abc",
                     "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => "origin/main",
                 ];
@@ -1019,14 +1027,24 @@
 
     @testset "stub rejects check missing --config-from" begin
         bindir = _install_fake_julia_bin()
-        fake = joinpath(bindir, "julia")
+        fake = shell_fake_julia_stub_path(bindir)
         try
             stderr = IOBuffer()
             proc = _dogfood_run_subprocess(
-                `$fake --startup-file=no -m AgentRuleLint check --diff abc --format human`,
+                shell_bash_invoke_script(
+                    fake,
+                    "--startup-file=no",
+                    "-m",
+                    "AgentRuleLint",
+                    "check",
+                    "--diff",
+                    "abc",
+                    "--format",
+                    "human",
+                ),
                 pwd(),
                 [
-                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "PATH" => shell_dogfood_path_prefix(bindir),
                     "DOGFOOD_STUB_EXPECT_DIFF" => "abc",
                     "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => "origin/main",
                 ];
@@ -1050,7 +1068,7 @@
                 bindir;
                 extra_env = [
                     "DOGFOOD_JULIA" => "/nonexistent/dogfood-julia-missing",
-                    "PATH" => "/usr/bin:/bin",
+                    "PATH" => shell_path_without_julia(),
                 ],
             )
             @test proc.exitcode == 125
@@ -1300,8 +1318,17 @@
                 @test proc_new.exitcode == 1
                 @test occursin("scripts/dogfood.sh", human_new)
                 @test meta_new !== nothing
-                @test meta_new["root"] == repo
-                @test occursin("dogfood: root=$(repo)", stderr_new)
+                @test shell_repo_path_equal(meta_new["root"], repo)
+                root_capture = nothing
+                for line in split(stderr_new, '\n')
+                    m = match(r"^dogfood: root=(.+)$", strip(line))
+                    if m !== nothing
+                        root_capture = strip(m.captures[1])
+                        break
+                    end
+                end
+                @test root_capture !== nothing
+                @test shell_repo_path_equal(root_capture, repo)
                 status = strip(git_read(repo, "status", "--porcelain"))
                 @test isempty(status)
                 @test wt_new == 1
@@ -1381,13 +1408,13 @@
         assert_log = joinpath(out, "assert.log")
         try
             script = joinpath(repo, "scripts", "dogfood.sh")
-            cmd = `bash $script $_BASE_REF $out json`
+            cmd = shell_bash_cmd(script, _BASE_REF, shell_bash_path_for_argv(out), "json")
             mb = _merge_base(repo)
             _dogfood_run_subprocess(
                 cmd,
                 repo,
                 [
-                    "PATH" => "$(bindir):$(get(ENV, "PATH", ""))",
+                    "PATH" => shell_dogfood_path_prefix(bindir),
                     "DOGFOOD_STUB_ASSERT_LOG" => assert_log,
                     "DOGFOOD_STUB_EXPECT_DIFF" => mb,
                     "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
