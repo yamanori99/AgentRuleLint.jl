@@ -3,7 +3,7 @@ include("mutation_lib.jl")
 run_source_mutation(;
     name = "constant folder JuliaSyntax literal decode",
     rel_path = "src/syntax/constant_folder.jl",
-    needle = "val = parse_julia_literal(txtbuf, head(node), srcrange)",
+    needle = "val = _parse_julia_literal_for_fold(txtbuf, head(node), srcrange)",
     replacement = "val = ErrorVal()",
     verify = root -> begin
         script = join(
