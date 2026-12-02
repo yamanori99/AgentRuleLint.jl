@@ -117,6 +117,7 @@ function _catch_var_type_test(lhs::GreenNode, lpos::Int, src::AbstractString, ca
 end
 
 function _expr_is_catchvar_isa_value(node::GreenNode, pos::Int, src::AbstractString, catch_var::Union{Nothing, Symbol})
+    (catch_var === nothing || catch_var == :anonymous) && return false
     infix = _infix_call_operands(node, pos)
     if infix !== nothing
         opname = _node_text_trim(infix[2][1], src, infix[2][2])
@@ -427,6 +428,7 @@ function _catch_returns_isa_value_only(
         src::AbstractString,
         catch_var::Union{Nothing, Symbol},
     )
+    (catch_var === nothing || catch_var == :anonymous) && return false
     stmts = _block_statements(body, body_pos)
     length(stmts) == 1 || return false
     stmt, sp = only(stmts)

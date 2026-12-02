@@ -1,5 +1,5 @@
 function swallow_exit_var(code)
-    try
+    return try
         risky()
     catch err
         err isa InterruptException && rethrow()

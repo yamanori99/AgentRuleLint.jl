@@ -1,7 +1,7 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  silent-catch (62): catch block swallows exceptions
+  silent-catch (64): catch block swallows exceptions
   fix: Catch only the expected exception type; rethrow() otherwise.
         test/corpus/expect_above_catch.jl:1:1 `try`
           no rethrow or throw on an unhandled path
@@ -101,19 +101,23 @@ Must fix:
           no rethrow or throw on an unhandled path
         test/corpus/silent_catch_empty.jl:2:1 `return try`
           no rethrow or throw on an unhandled path
-        test/corpus/silent_catch_evasion_exit_bare.jl:2:1 `try`
+        test/corpus/silent_catch_evasion_and_interrupt_rethrow_only.jl:2:1 `re…`
           no rethrow or throw on an unhandled path
-        test/corpus/silent_catch_evasion_exit_var.jl:2:1 `try`
+        test/corpus/silent_catch_evasion_anonymous_catch_exit_zero.jl:2:1 `try`
+          catch binding named with a leading underscore is never rethrown
+        test/corpus/silent_catch_evasion_anonymous_try_isa_value.jl:2:1 `retur…`
+          catch binding named with a leading underscore is never rethrown
+        test/corpus/silent_catch_evasion_exit_bare.jl:2:1 `return try`
           no rethrow or throw on an unhandled path
-        test/corpus/silent_catch_evasion_exit_zero.jl:2:1 `try`
+        test/corpus/silent_catch_evasion_exit_var.jl:2:1 `return try`
+          no rethrow or throw on an unhandled path
+        test/corpus/silent_catch_evasion_exit_zero.jl:2:1 `return try`
           no rethrow or throw on an unhandled path
         test/corpus/silent_catch_evasion_isa_filter_return_false.jl:2:1 `retur…`
           no rethrow or throw on an unhandled path
         test/corpus/silent_catch_evasion_isa_try_value_unasserted.jl:2:1 `retu…`
           no rethrow or throw on an unhandled path
         test/corpus/silent_catch_fake_emit.jl:6:1 `return try`
-          no rethrow or throw on an unhandled path
-        test/corpus/silent_catch_fp_and_interrupt_rethrow_only.jl:2:1 `return …`
           no rethrow or throw on an unhandled path
         test/corpus/silent_catch_info_not_warn.jl:2:1 `return try`
           no rethrow or throw on an unhandled path
@@ -312,6 +316,6 @@ Must fix:
           analysis incomplete: constant-fold budget exceeded in
           test/corpus/test_integrity_fold_budget_const.jl (test-integrity)
 
-AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 172 tracked, 0 untracked, 0 skipped (not in worktree))
+AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 175 tracked, 0 untracked, 0 skipped (not in worktree))
 Explain one finding: agentrulelint explain silent-catch
-FAILED (exit 1): fix 143 (analysis-incomplete 2, expect-audit 20, shell-safety/process-pattern 12, silent-catch 62, test-integrity 17, unsafe-boundary 30).
+FAILED (exit 1): fix 145 (analysis-incomplete 2, expect-audit 20, shell-safety/process-pattern 12, silent-catch 64, test-integrity 17, unsafe-boundary 30).
