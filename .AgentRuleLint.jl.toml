@@ -47,6 +47,7 @@ paths = [
   { glob = "test/*_helpers.jl", reason = "Functions many tests share; changing one changes what all of those tests check." },
   { glob = "test/failure_digest.jl", reason = "Prints which tests failed; changing it can hide failures." },
   { glob = "test/suite_git_status_exclusions.jl", reason = "Files the clean-tree test ignores; adding one here hides leftover files." },
+  { glob = "test/.AgentRuleLint.corpus.toml", reason = "Corpus golden policy; adding dogfood excludes here would hollow corpus checks." },
 
   # Static guards over src/ and repo policy (allowlists, pattern lists, contract pins).
   { glob = "test/test_no_*.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },

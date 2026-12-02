@@ -1,4 +1,5 @@
 const _REPO_CFG = joinpath(ROOT, ".AgentRuleLint.jl.toml")
+const _CORPUS_CFG = joinpath(ROOT, "test", ".AgentRuleLint.corpus.toml")
 const _DOGFOOD_EXCLUDE_PIN = ["test/corpus/**"]
 
 const _CORPUS_LOAD_PATTERNS = (
@@ -38,6 +39,10 @@ function _static_corpus_inclusion_scan(root::AbstractString)
     return violations
 end
 
+function _ver_cfg(body::AbstractString)
+    return "agentrulelint_version = \"0.1\"\n" * body
+end
+
 @testset "dogfood corpus exclusion" begin
     @testset "repo config dogfood.exclude_globs pinned" begin
         raw = AgentRuleLint.load_toml_file(_REPO_CFG)
@@ -47,70 +52,95 @@ end
         @test globs == _DOGFOOD_EXCLUDE_PIN
     end
 
-    @testset "dogfood.sh wires dogfood excludes on every check" begin
-        script = read(joinpath(ROOT, "scripts", "dogfood.sh"), String)
-        @test occursin("resolve_dogfood_exclude_args", script)
-        @test occursin("DOGFOOD_EXCLUDE_ARGS", script)
-        @test occursin("grep -q -- '--dogfood-excludes'", script)
-        for block in eachmatch(
-                r"-m AgentRuleLint check[\s\S]*?(?:\n\s+--format|\n\s+\$\{CHECK_APPROVAL)",
-                script,
-            )
-            @test occursin("DOGFOOD_EXCLUDE_ARGS", block.match)
-        end
+    @testset "corpus golden config has no dogfood excludes" begin
+        raw = AgentRuleLint.load_toml_file(_CORPUS_CFG)
+        @test !haskey(raw, "dogfood")
+        policy, _ = AgentRuleLint.resolve_policy(ROOT; config_path = _CORPUS_CFG)
+        @test isempty(policy.dogfood_exclude_regexes)
     end
 
-    @testset "--dogfood-excludes without config globs is ConfigError" begin
+    @testset "default scan excludes corpus via config; explicit paths keep corpus" begin
+        default_scan = AgentRuleLint.check(ROOT)
+        corpus_scan = AgentRuleLint.check(
+            ROOT;
+            paths = [joinpath("test", "corpus")],
+            config_path = _CORPUS_CFG,
+        )
+        corpus_default = count(
+            v -> startswith(AgentRuleLint.normalize_path(v.path), "test/corpus/"),
+            default_scan.violations,
+        )
+        corpus_explicit = count(
+            v -> startswith(AgentRuleLint.normalize_path(v.path), "test/corpus/"),
+            corpus_scan.violations,
+        )
+        @test corpus_default == 0
+        @test corpus_explicit > 0
+        non_corpus = [
+            v for v in default_scan.violations if
+                !startswith(AgentRuleLint.normalize_path(v.path), "test/corpus/")
+        ]
+        @test !isempty(non_corpus)
+    end
+
+    @testset "CLI --config-from on diff ignores HEAD widened exclude_globs" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
+            mkpath(joinpath(dir, "test", "corpus"))
+            write(
+                joinpath(dir, "test", "corpus", "x.jl"),
+                "try\ncatch\nend\n# expect silent-catch silent catch\n",
+            )
+            write(
+                joinpath(dir, "src.jl"),
+                "x = 1\n",
+            )
             write(
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
-                """
-                agentrulelint_version = "0.1"
+                _ver_cfg(
+                    """
+                    [dogfood]
+                    exclude_globs = ["test/corpus/**"]
 
-                [rules.test-integrity]
-                level = "deny"
-                """,
+                    [rules.silent-catch]
+                    level = "deny"
+                    """,
+                ),
             )
             git_commit_all!(dir, "base")
-            @test_throws AgentRuleLint.ConfigError AgentRuleLint.check(
-                dir;
-                dogfood_excludes = true,
+            write(joinpath(dir, "src.jl"), "try\ncatch\nend\n# expect silent-catch silent catch\n")
+            write(
+                joinpath(dir, ".AgentRuleLint.jl.toml"),
+                _ver_cfg(
+                    """
+                    [dogfood]
+                    exclude_globs = ["test/corpus/**", "src.jl"]
+
+                    [rules.silent-catch]
+                    level = "deny"
+                    """,
+                ),
             )
+            git_commit_all!(dir, "head widen exclude")
+            cd(dir) do
+                res = AgentRuleLint.check(dir; diff_base = "HEAD^1", config_from = "HEAD^1")
+                src_hits = filter(
+                    v -> AgentRuleLint.normalize_path(v.path) == "src.jl" &&
+                        v.rule_id == "silent-catch" &&
+                        !v.suppressed,
+                    res.violations,
+                )
+                @test length(src_hits) == 1
+                corpus_hits = count(
+                    v -> startswith(AgentRuleLint.normalize_path(v.path), "test/corpus/"),
+                    res.violations,
+                )
+                @test corpus_hits == 0
+            end
         finally
             rm(dir; recursive = true, force = true)
         end
-    end
-
-    @testset "--dogfood-excludes drops corpus; plain check keeps corpus" begin
-        with_excludes = AgentRuleLint.check(ROOT; dogfood_excludes = true)
-        plain = AgentRuleLint.check(ROOT)
-        corpus_plain =
-            count(v -> startswith(AgentRuleLint.normalize_path(v.path), "test/corpus/"), plain.violations)
-        corpus_ex =
-            count(v -> startswith(AgentRuleLint.normalize_path(v.path), "test/corpus/"), with_excludes.violations)
-        @test corpus_plain > 0
-        @test corpus_ex == 0
-        non_corpus_plain = [
-            v for v in plain.violations if !startswith(AgentRuleLint.normalize_path(v.path), "test/corpus/")
-        ]
-        non_corpus_ex = [
-            v for v in with_excludes.violations if
-                !startswith(AgentRuleLint.normalize_path(v.path), "test/corpus/")
-        ]
-        @test sort([(v.rule_id, v.path, v.message) for v in non_corpus_plain]) ==
-            sort([(v.rule_id, v.path, v.message) for v in non_corpus_ex])
-    end
-
-    @testset "output goldens still scan test/corpus with explicit paths" begin
-        res = AgentRuleLint.check(ROOT; paths = [joinpath("test", "corpus")])
-        @test !isempty(res.violations)
-        corpus_hits = count(
-            v -> startswith(AgentRuleLint.normalize_path(v.path), "test/corpus/"),
-            res.violations,
-        )
-        @test corpus_hits > 0
     end
 
     @testset "src and test drivers do not load corpus (static scan)" begin

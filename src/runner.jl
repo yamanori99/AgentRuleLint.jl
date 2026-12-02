@@ -128,13 +128,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     project_regexes = project_rule_path_regexes(policy)
     lint_set = discover_lint_file_set(root; paths = paths_kw, diff_base = diff_base, project_regexes = project_regexes)
     rel_files = lint_set.paths
-    if get(kwargs, :dogfood_excludes, false)
-        isempty(policy.dogfood_exclude_regexes) &&
-            throw(
-            ConfigError(
-                "--dogfood-excludes requires non-empty dogfood.exclude_globs in $(CONFIG_FILENAME)",
-            ),
-        )
+    if isempty(paths_kw)
         rel_files = filter_dogfood_excluded_paths(rel_files, policy.dogfood_exclude_regexes)
     end
     validate_user_lint_paths!(root, user_paths_given, rel_files)

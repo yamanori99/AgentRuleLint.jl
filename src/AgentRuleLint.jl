@@ -44,7 +44,7 @@ include("format/report.jl")
 include("format/explain_list.jl")
 include("schema.jl")
 
-const _CHECK_BOOL_KWS = (:approval_by_review, :worktree_config, :dogfood_excludes)
+const _CHECK_BOOL_KWS = (:approval_by_review, :worktree_config)
 
 function _require_check_bool_kw(kwargs, name::Symbol)
     name in keys(kwargs) || return
@@ -145,7 +145,6 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
         :syntax_version => nothing,
         :diagnostic_width => nothing,
         :approval_by_review => false,
-        :dogfood_excludes => false,
         :color => nothing,
         :list => false,
     )
@@ -240,13 +239,6 @@ function _parse_cli_args(cmd::String, rest::Vector{String})
             continue
         elseif startswith(a, "--approval-by-review=")
             throw(ArgumentError("--approval-by-review does not take a value (use --approval-by-review)"))
-        elseif a == "--dogfood-excludes"
-            opts[:dogfood_excludes] && throw(ArgumentError("duplicate --dogfood-excludes"))
-            opts[:dogfood_excludes] = true
-            i += 1
-            continue
-        elseif startswith(a, "--dogfood-excludes=")
-            throw(ArgumentError("--dogfood-excludes does not take a value (use --dogfood-excludes)"))
         elseif a == "--color"
             opts[:color] !== nothing && throw(ArgumentError("duplicate --color"))
             if i + 1 > length(rest) || startswith(rest[i + 1], "-")
@@ -386,7 +378,6 @@ function _cli_check(positional::Vector{String}, opts)
         exit_severity = opts[:exit_severity],
         syntax_version_cli = syntax_cli,
         approval_by_review = opts[:approval_by_review],
-        dogfood_excludes = opts[:dogfood_excludes],
     )
     fmt = _resolve_emit_format(result, opts)
     _emit(result, fmt, opts; root = root)
@@ -530,7 +521,6 @@ function _print_cli_help(cmd::String)
               --diagnostic-width N          Human output width (default 140 off TTY, else terminal width)
               --color auto|always|never     Human ANSI color (default auto; NO_COLOR disables)
               --approval-by-review          Defer protected-paths findings from exit (CLI only; see docs/levels-and-suppression.md)
-              --dogfood-excludes            Apply dogfood.exclude_globs from config (scripts/dogfood.sh only)
 
             Config is fail-closed: unknown keys, rule levels, and preset names error.
             """,
