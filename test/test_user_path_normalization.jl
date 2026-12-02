@@ -84,6 +84,36 @@
         end
     end
 
+    @testset "violation paths always use forward slashes" begin
+        bs = "test\\corpus\\silent_catch_empty.jl"
+        res = AgentRuleLint.check(ROOT; paths = [bs])
+        paths = unique(d.path for d in res.violations if !d.suppressed)
+        @test all(p -> !occursin('\\', p), paths)
+        corpus = filter(d -> startswith(d.path, "test/corpus/"), res.violations)
+        @test !isempty(corpus)
+    end
+
+    @testset "backslash config path cannot bypass protected-paths classification" begin
+        policy, = AgentRuleLint.resolve_check_policy(ROOT)
+        for entry in (".gitattributes", ".\\.gitattributes")
+            matched, reason = AgentRuleLint.classify_protected_path(entry, policy)
+            @test matched
+            @test !isempty(reason)
+        end
+        matched_slash, _ = AgentRuleLint.classify_protected_path(".gitattributes", policy)
+        matched_bs, _ = AgentRuleLint.classify_protected_path(".\\.gitattributes", policy)
+        @test matched_slash == matched_bs
+    end
+
+    @testset "backslash path cannot bypass scope-paths glob" begin
+        rx_sl = AgentRuleLint.compile_allow_path_globs(["src/**"])
+        rx_bs = AgentRuleLint.compile_allow_path_globs(["src\\**"])
+        @test rx_sl == rx_bs
+        for p in ("src/foo.jl", "src\\foo.jl")
+            @test AgentRuleLint._path_matches_allowlist(p, rx_sl)
+        end
+    end
+
     @testset "non-matching --config fails closed" begin
         root = mktempdir()
         try

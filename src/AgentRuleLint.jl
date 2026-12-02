@@ -10,6 +10,7 @@ const AGENTRULELINT_VERSION = pkgversion(@__MODULE__)
 const JULIASYNTAX_LOADED_VERSION_STRING = string(pkgversion(JuliaSyntax))
 
 include("enums.jl")
+include("repo_paths.jl")
 include("types.jl")
 include("platform.jl")
 include("fingerprints.jl")

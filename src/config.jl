@@ -674,7 +674,7 @@ function load_policy(root::AbstractString; config_path = nothing)
     root = abspath(String(root))
     cfg = something(config_path, joinpath(root, CONFIG_FILENAME))
     raw = load_toml_file(cfg)
-    rel = relpath(cfg, root)
+    rel = normalize_path(relpath(cfg, root))
     cs = ConfigSource(ConfigSourceKind.PATH, rel, "", "")
     return policy_from_dict(raw, cfg; config_source = cs)
 end
