@@ -36,8 +36,43 @@
         tree = AgentRuleLint.parse_source("x = '\\U0000004b'\n"; syntax_version = VERSION)
         vals = [f.value for f in AgentRuleLint.collect_folded_string_exprs(tree, "x = '\\U0000004b'\n").folds]
         @test "K" in vals
-        relaxed = AgentRuleLint.parse_source_relaxed_syntax_errors("x = 'ab'\n"; syntax_version = VERSION)
-        @test isempty(AgentRuleLint.collect_folded_string_exprs(relaxed, "x = 'ab'\n").folds)
+    end
+
+    @testset "literal decode ErrorVal is fail-closed (analysis-incomplete for forbid_literals)" begin
+        src = "x = \"MAR\" * 'K'\n"
+        tree = AgentRuleLint.parse_source(src; syntax_version = VERSION)
+        res = AgentRuleLint.with_fold_literal_decode_force_error() do
+            AgentRuleLint.collect_folded_string_exprs(tree, src)
+        end
+        @test res.literal_decode_failed
+        cfg = """
+        agentrulelint_version = \"$(agentrulelint_version_pin())\"
+
+        [[project_rules]]
+        id = \"mark-fold\"
+        level = \"deny\"
+        paths = [\"**\"]
+        forbid_literals = [\"MARK\"]
+        intent = \"\"
+        do_not = \"\"
+        """
+        root = abspath(mktempdir())
+        try
+            write(joinpath(root, ".AgentRuleLint.jl.toml"), cfg)
+            write(joinpath(root, "bad.jl"), src)
+            prepare_plain_check_root!(root)
+            AgentRuleLint.with_fold_literal_decode_force_error() do
+                lint = AgentRuleLint.check(root; paths = ["bad.jl"])
+                incomplete = filter(AgentRuleLint.is_analysis_incomplete, lint.violations)
+                @test length(incomplete) == 1
+                @test occursin("literal could not be decoded", incomplete[1].message)
+                @test occursin("(project/mark-fold)", incomplete[1].message)
+                deny = filter(v -> v.rule_id == "project/mark-fold", lint.violations)
+                @test isempty(deny)
+            end
+        finally
+            rm(root, recursive = true, force = true)
+        end
     end
 
     @testset "char literal in string()" begin

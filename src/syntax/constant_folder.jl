@@ -7,9 +7,27 @@ mutable struct FoldBudget
     count::Int
     limit::Int
     at_byte::Int
+    literal_decode_failed::Bool
 end
 
-FoldBudget(limit::Int = FOLD_MAX_STEPS) = FoldBudget(0, limit, 1)
+FoldBudget(limit::Int = FOLD_MAX_STEPS) = FoldBudget(0, limit, 1, false)
+
+const PARSE_JULIA_LITERAL_FOLD_FORCE_ERROR = Base.ScopedValues.ScopedValue{Bool}(false)
+
+function with_fold_literal_decode_force_error(f::Function)
+    return Base.ScopedValues.with(f, PARSE_JULIA_LITERAL_FOLD_FORCE_ERROR => true)
+end
+
+function _parse_julia_literal_for_fold(txtbuf::Vector{UInt8}, h, srcrange)
+    PARSE_JULIA_LITERAL_FOLD_FORCE_ERROR[] && return ErrorVal()
+    return parse_julia_literal(txtbuf, h, srcrange)
+end
+
+function _fold_literal_decode_failed!(b::FoldBudget, byte::Int = 0)
+    b.literal_decode_failed = true
+    byte > 0 && (b.at_byte = byte)
+    return nothing
+end
 
 function _fold_budget!(b::FoldBudget, byte::Int = 0)
     b.count += 1
@@ -58,7 +76,12 @@ function _identifier_name(node::GreenNode, src::AbstractString, pos::Int)
     return txt
 end
 
-function _decode_julia_literal_leaf(node::GreenNode, src::AbstractString, pos::Int)::Union{Nothing, String}
+function _decode_julia_literal_leaf(
+        node::GreenNode,
+        src::AbstractString,
+        pos::Int,
+        budget::FoldBudget,
+    )::Union{Nothing, String}
     k = kind(node)
     (k == KCharLeaf || k == KStringLeaf) || return nothing
     n = ncodeunits(src)
@@ -68,8 +91,11 @@ function _decode_julia_literal_leaf(node::GreenNode, src::AbstractString, pos::I
     (pos ≤ byte_stop ≤ n) || return nothing
     txtbuf = Vector{UInt8}(src)
     srcrange = pos:byte_stop
-    val = parse_julia_literal(txtbuf, head(node), srcrange)
-    val isa ErrorVal && return nothing
+    val = _parse_julia_literal_for_fold(txtbuf, head(node), srcrange)
+    if val isa ErrorVal
+        _fold_literal_decode_failed!(budget, pos)
+        return nothing
+    end
     if k == KCharLeaf
         val isa Char || return nothing
         return string(val)
@@ -78,12 +104,12 @@ function _decode_julia_literal_leaf(node::GreenNode, src::AbstractString, pos::I
     return val
 end
 
-function _collect_string_chars(node::GreenNode, src::AbstractString, pos::Int)
+function _collect_string_chars(node::GreenNode, src::AbstractString, pos::Int, budget::FoldBudget)
     parts = String[]
     for (c, p) in _child_positions(node, pos)[1]
         k = kind(c)
         if k == KStringLeaf || k == KCharLeaf
-            part = _decode_julia_literal_leaf(c, src, p)
+            part = _decode_julia_literal_leaf(c, src, p, budget)
             part === nothing && return nothing
             push!(parts, part)
         elseif syntax_is_trivia(c) || syntax_is_string_char_literal_delim(c) || syntax_skip_call_arg_delim(c)
@@ -114,9 +140,9 @@ function _fold_atom(
     depth > FOLD_MAX_DEPTH && return nothing
     if kind(node) == KStringExpr
         _string_node_interpolated(node, pos) && return nothing
-        return _collect_string_chars(node, src, pos)
+        return _collect_string_chars(node, src, pos, budget)
     elseif kind(node) == KCharExpr
-        return _collect_string_chars(node, src, pos)
+        return _collect_string_chars(node, src, pos, budget)
     end
     return nothing
 end
@@ -401,14 +427,24 @@ function collect_folded_string_exprs(
         _walk_collect_folds(tree, src, 1, 0, budget, out)
     catch err
         if _fold_budget_exceeded(err)
-            return FoldCollectResult(out, true, budget.at_byte)
+            return FoldCollectResult(
+                out,
+                true,
+                budget.at_byte;
+                literal_decode_failed = budget.literal_decode_failed,
+            )
         elseif err isa InterruptException
             rethrow()
         else
             throw(err)
         end
     end
-    return FoldCollectResult(out, false, budget.at_byte)
+    return FoldCollectResult(
+        out,
+        false,
+        budget.at_byte;
+        literal_decode_failed = budget.literal_decode_failed,
+    )
 end
 
 function folded_string_literals(tree::GreenNode, source::AbstractString)
