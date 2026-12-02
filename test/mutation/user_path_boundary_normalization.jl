@@ -5,7 +5,7 @@ const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 
 run_source_mutation(;
     name = "user path input normalization",
-    rel_path = "src/path_glob.jl",
+    rel_path = "src/repo_paths.jl",
     needle = "    s = replace(String(p), '\\\\' => '/')",
     replacement = "    s = String(p)",
     verify = root -> begin
