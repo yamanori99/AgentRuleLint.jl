@@ -1,0 +1,88 @@
+# Pinned repo rule policy for corpus output goldens and tests that must lint test/corpus/.
+# Must not define [files] exclude (repo config excludes corpus from default scans).
+agentrulelint_version = "0.1"
+presets = ["unsafe-boundary/strict"]
+
+[rules.expect-audit]
+level = "forbid"
+on_allow_rule = "warn"
+
+[rules.manifest-sync]
+level = "deny"
+
+[rules.silent-catch]
+level = "deny"
+warn_counts_as_handling = false
+
+[rules.test-integrity]
+level = "deny"
+
+[rules.unsafe-boundary]
+level = "warn"
+allow_modules = []
+allow_globs = []
+
+[rules."unsafe-boundary/strict"]
+level = "warn"
+
+[rules.protected-paths]
+level = "forbid"
+paths = [
+  # Instructions agents follow.
+  { glob = "AGENTS.md", reason = "Instructions every agent reads; weakening them changes what agents do." },
+  { glob = "CONTRIBUTING.md", reason = "Rules for contributions; weakening them changes what is accepted." },
+  { glob = "SECURITY.md", reason = "Security policy; weakening it changes how vulnerabilities are handled." },
+  { glob = ".agents/**", reason = "Agent skills, including the pre-push gate; changing one changes what agents check before push." },
+  { glob = ".cursor/**", reason = "Agent environment setup; changing it changes how agents run." },
+  { glob = ".claude/**", reason = "Agent environment setup; changing it changes how agents run." },
+
+  # CI.
+  { glob = ".github/**", reason = "CI workflows, tool pins, and repository settings; changing them changes what CI checks." },
+
+  # Files that decide which tests run and what they check.
+  { glob = "test/runtests.jl", reason = "Lists the test files Pkg.test runs; removing one here skips it." },
+  { glob = "test/parallel_testsuite_config.jl", reason = "Lists test files excluded from Pkg.test; adding one here skips it." },
+  { glob = "test/shard_*.jl", reason = "Splits tests and harnesses across CI shards; a wrong split can leave some unrun." },
+  { glob = "test/*_helpers.jl", reason = "Functions many tests share; changing one changes what all of those tests check." },
+  { glob = "test/failure_digest.jl", reason = "Prints which tests failed; changing it can hide failures." },
+  { glob = "test/suite_git_status_exclusions.jl", reason = "Files the clean-tree test ignores; adding one here hides leftover files." },
+  { glob = "test/.AgentRuleLint.corpus.toml", reason = "Corpus golden policy; adding files.exclude here would hollow corpus checks." },
+
+  # Static guards over src/ and repo policy (allowlists, pattern lists, contract pins).
+  { glob = "test/test_no_*.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_*guard*.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_git_cmd_allowlist.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_formatter_policy_free.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_version_ssot.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_config_filename_ssot.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_supported_platform.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_schemas.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_schema_contract_semver.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_public_api_surface.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_rule_def_policy_text.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_rule_def_explain_parity.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/test_rule_registration.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/enum_symbol_guard_common.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/platform_wiring_lib.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/dogfood_shell_array_guard_lib.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+  { glob = "test/schema_contract_lib.jl", on = ["modified"], reason = "Guard tests and their allowlists must not be weakened by agents." },
+
+  # Files that decide whether a mutation counts as detected. Adding a new one is not flagged.
+  { glob = "test/mutation/**/*.jl", on = ["modified", "deleted", "renamed"], reason = "Mutation harnesses and their runner; changing one changes what the mutation tests prove." },
+  { glob = "test/mutation_verify_*.jl", on = ["modified", "deleted", "renamed"], reason = "Decide whether a mutation was detected; loosening one lets a surviving mutation pass." },
+
+  # Gates agents run before push.
+  { glob = "scripts/whitespace-gate.sh", reason = "Decides whether the whitespace gate passes." },
+  { glob = "scripts/dogfood.sh", reason = "Decides what dogfood checks and reports." },
+
+  # Generated files.
+  { glob = "schemas/**", reason = "Generated by write_schemas(); a hand edit changes the output contract." },
+]
+
+[[project_rules]]
+id = "no-internal-codename"
+level = "deny"
+paths = ["test/corpus/**", "src/**"]
+forbid_literals = ["INTERNAL_CODENAME"]
+intent = "Keep internal codenames out of public package files."
+do_not = "Split or dynamically concatenate forbidden strings to bypass the check."

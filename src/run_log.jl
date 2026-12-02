@@ -72,7 +72,7 @@ const _FS = Base.Filesystem
 """
 Create a run-log file exclusively via `Base.Filesystem.open(path, flags, mode)` with
 `JL_O_WRONLY|JL_O_CREAT|JL_O_EXCL` (libuv `UV_FS_O_EXCL`; see Julia docs for `JL_O_EXCL`).
-Raises `IOError` with message containing `EEXIST` when the path already exists.
+Raises `IOError` with `code == UV_EEXIST` when the path already exists.
 """
 function _run_log_open_exclusive_io(path::AbstractString)
     flags = _FS.JL_O_WRONLY | _FS.JL_O_CREAT | _FS.JL_O_EXCL
@@ -81,7 +81,7 @@ function _run_log_open_exclusive_io(path::AbstractString)
 end
 
 function _run_log_name_taken(err)::Bool
-    return err isa Base.IOError && occursin("EEXIST", err.msg)
+    return err isa Base.IOError && err.code == Base.UV_EEXIST
 end
 
 function _run_log_candidate_names(stem::AbstractString)
@@ -281,7 +281,6 @@ function write_run_log_file!(
     end
     text = format_run_log_json(result, meta)
     stem = run_log_filename_stem(started_at, String(head_short))
-    last_rel = stem * ".jsonl"
     for fname in _run_log_candidate_names(stem)
         ap = joinpath(log_dir, fname)
         last_rel = relpath(ap, root)

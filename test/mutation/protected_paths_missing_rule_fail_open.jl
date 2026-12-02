@@ -35,6 +35,7 @@ run_source_mutation(;
             base.project_toml_policy,
             base.protected_path_globs,
             base.run_log,
+            base.files_exclude_regexes,
         )
         try
             AgentRuleLint.enforce_protected_paths(_ROOT, \"HEAD^1\", policy)

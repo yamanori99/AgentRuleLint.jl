@@ -99,6 +99,11 @@ function _classify_lint_paths(
 end
 
 """Would-be-committed paths for plain `check` (git required)."""
+function filter_files_excluded_paths(paths::Vector{String}, exclude_regexes::Vector{Regex})
+    isempty(exclude_regexes) && return paths
+    return String[p for p in paths if !path_matches_glob(p, exclude_regexes)]
+end
+
 function git_plain_lint_file_set(root::AbstractString, project_regexes::Vector{Regex})
     _git_feature_not_repository(root, CHECK_FILE_SET_FEATURE)
     root = _git_root(root)

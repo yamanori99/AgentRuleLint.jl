@@ -102,6 +102,57 @@ end
         @test validate(Schema(full), bad) !== nothing
     end
 
+    @testset "run log JSONL auto-excluded from default scan" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), _config_with_run_log("runlog"))
+            write(joinpath(dir, "sample.jl"), "x = \"RUNLOG_FORBIDDEN\"\n")
+            git_commit_all!(dir, "base")
+            cd(dir) do
+                @test AgentRuleLint.cli_main(["check"]) == 1
+                policy = AgentRuleLint.load_policy(dir)
+                @test AgentRuleLint.path_matches_glob(
+                    "runlog/20260101T000000Z-deadbeef.jsonl",
+                    policy.files_exclude_regexes,
+                )
+                @test !AgentRuleLint.path_matches_glob("runlog/notes.txt", policy.files_exclude_regexes)
+                res = AgentRuleLint.check(dir)
+                log_hits = filter(v -> startswith(AgentRuleLint.normalize_path(v.path), "runlog/"), res.violations)
+                @test isempty(log_hits)
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "files.exclude cannot use run log directory as a hiding place" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            ver = agentrulelint_version_pin()
+            write(
+                joinpath(dir, ".AgentRuleLint.jl.toml"),
+                """
+                agentrulelint_version = \"$ver\"
+
+                [run_log]
+                path = \"runlog\"
+
+                [files]
+                exclude = [\"runlog/**\"]
+                """,
+            )
+            write(joinpath(dir, "a.jl"), "1\n")
+            git_commit_all!(dir, "cfg")
+            cd(dir) do
+                @test AgentRuleLint.cli_main(["check"]) == 2
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "unknown run_log key is config error" begin
         dir = abspath(mktempdir())
         try
