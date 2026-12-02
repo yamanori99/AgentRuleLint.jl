@@ -410,7 +410,7 @@
             "STUB_EXIT" => nothing,
             "STUB_REVIEW_SCENARIO" => nothing,
             "DOGFOOD_APPROVAL_BY_REVIEW" => nothing,
-            "DOGFOOD_JULIA" => nothing,
+            "DOGFOOD_JULIA" => shell_fake_julia_dogfood_env(fake_julia_dir),
             "DOGFOOD_ROOT" => nothing,
         ]
         for (k, v) in extra_env
@@ -607,6 +607,7 @@
                 repo,
                 [
                     "PATH" => shell_dogfood_path_prefix(bindir),
+                    "DOGFOOD_JULIA" => shell_fake_julia_dogfood_env(bindir),
                     "DOGFOOD_STUB_EXPECT_DIFF" => _merge_base(repo),
                     "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => nothing,
                     "HOME" => nothing,
@@ -639,6 +640,7 @@
                 repo,
                 [
                     "PATH" => shell_dogfood_path_prefix(bindir),
+                    "DOGFOOD_JULIA" => shell_fake_julia_dogfood_env(bindir),
                     "DOGFOOD_STUB_EXPECT_DIFF" => nothing,
                     "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,
                     "HOME" => nothing,
@@ -874,6 +876,7 @@
                 repo,
                 [
                     "PATH" => shell_dogfood_path_prefix(bindir),
+                    "DOGFOOD_JULIA" => shell_fake_julia_dogfood_env(bindir),
                     "HOME" => nothing,
                     "GIT_CONFIG_GLOBAL" => nothing,
                     "GIT_CONFIG_NOSYSTEM" => nothing,
@@ -1415,6 +1418,7 @@
                 repo,
                 [
                     "PATH" => shell_dogfood_path_prefix(bindir),
+                    "DOGFOOD_JULIA" => shell_fake_julia_dogfood_env(bindir),
                     "DOGFOOD_STUB_ASSERT_LOG" => assert_log,
                     "DOGFOOD_STUB_EXPECT_DIFF" => mb,
                     "DOGFOOD_STUB_EXPECT_CONFIG_FROM" => _BASE_REF,

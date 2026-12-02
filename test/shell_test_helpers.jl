@@ -115,6 +115,7 @@ function shell_write_bash_stub_executable(
     if Sys.iswindows()
         script = joinpath(bindir, "$(name)-stub.sh")
         write(script, content)
+        chmod(script, 0o755)
         bash = shell_bash_executable()
         cmd_path = joinpath(bindir, "$(name).cmd")
         open(cmd_path, "w") do io
@@ -175,7 +176,7 @@ function shell_file_sha256(path::AbstractString)::String
     if Sys.iswindows()
         bash = shell_bash_executable()
         sp = shell_bash_path_for_argv(path)
-        out = read(Cmd([bash, "-c", "shasum -a 256 $(shell_quote_sh(sp))"]), String)
+        out = read(Cmd([bash, "-lc", "shasum -a 256 $(shell_quote_sh(sp))"]), String)
     else
         out = read(`shasum -a 256 $path`, String)
     end
@@ -207,4 +208,19 @@ end
 function shell_fake_julia_stub_path(bindir::AbstractString)::String
     bindir = abspath(String(bindir))
     return Sys.iswindows() ? joinpath(bindir, "julia-stub.sh") : joinpath(bindir, "julia")
+end
+
+"""
+    shell_fake_julia_dogfood_env(bindir) -> String
+
+`DOGFOOD_JULIA` value for tests: on Windows, `bash` + stub path (avoids losing to `julia.exe` on PATH).
+"""
+function shell_fake_julia_dogfood_env(bindir::AbstractString)::String
+    bindir = abspath(String(bindir))
+    stub = shell_fake_julia_stub_path(bindir)
+    if Sys.iswindows()
+        bash = shell_bash_executable()
+        return string(shell_bash_path_for_argv(bash), ' ', shell_bash_path_for_argv(stub))
+    end
+    return stub
 end
