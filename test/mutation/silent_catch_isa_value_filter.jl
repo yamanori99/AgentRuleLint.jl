@@ -9,7 +9,7 @@ run_source_mutation(;
         cmd = _julia_project_cmd(
             root,
             "test/test_silent_catch_mutation_detector.jl",
-            "silent_catch_fp_try_value_isa_infix.jl",
+            "silent_catch_fp_asserted_isa_try_value_assign.jl",
         )
         return !detector_disabled(cmd; dir = root)
     end,
