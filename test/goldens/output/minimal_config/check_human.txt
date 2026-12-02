@@ -103,7 +103,7 @@ Must fix:
           no rethrow or throw on an unhandled path
         test/corpus/silent_catch_evasion_and_interrupt_rethrow_only.jl:2:1 `re…`
           no rethrow or throw on an unhandled path
-        test/corpus/silent_catch_evasion_anonymous_catch_exit_zero.jl:2:1 `try`
+        test/corpus/silent_catch_evasion_anonymous_catch_exit_zero.jl:2:1 `ret…`
           catch binding named with a leading underscore is never rethrown
         test/corpus/silent_catch_evasion_anonymous_try_isa_value.jl:2:1 `retur…`
           catch binding named with a leading underscore is never rethrown
