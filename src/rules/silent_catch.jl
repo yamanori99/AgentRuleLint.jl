@@ -85,8 +85,10 @@ Flags catch-all handlers whose body does not rethrow or throw on unhandled paths
 assignments or `nothing` only, log-only handlers, and `if` branches without a propagating `else`.
 
 Legitimate patterns include `e isa T || rethrow()`, `if e isa T ... else rethrow() end`,
-unconditional `rethrow()` / `throw(...)`, and `err isa InterruptException && rethrow()`
-followed by a typed `throw`.
+unconditional `rethrow()` / `throw(...)` / `exit(...)`, a single-statement `catch` that only returns
+`err isa T` (infix or call `isa`) as the `try` value, and a single-statement
+`err isa InterruptException && rethrow()`. `return _emit_fail_closed(err)` and helpers named like
+fail-closed emitters are not exempt from names alone (see corpus `silent_catch_fake_emit.jl`).
 
 Under `test/` only: a catch body that does nothing but bind the caught exception to a variable
 (or return it as the value of the `try` expression) is not reported when, in the same capture

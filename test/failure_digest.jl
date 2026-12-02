@@ -140,6 +140,7 @@ function emit_failure_digest(
         root::AbstractString = ROOT,
         path::AbstractString = FAILURE_DIGEST_PATH,
     )
+    # agentrulelint-expect: silent-catch reason="best-effort failure digest when format or write fails; Interrupt passes through"
     try
         text = format_failure_digest(ts; root = root)
         print(text)
@@ -151,13 +152,17 @@ function emit_failure_digest(
         try
             write(path, text)
         catch write_err
-            write_err isa InterruptException && rethrow()
-            println(
+            if write_err isa InterruptException
+                rethrow()
+            else
+                println(
                 "failure digest: could not write ",
                 path,
                 ": ",
                 _digest_exception_first_line(write_err),
             )
+                throw(write_err)
+            end
         end
     end
     return nothing

@@ -595,10 +595,8 @@ function cli_main(args::AbstractVector{<:AbstractString})::Int
             throw(ArgumentError("unknown command: $cmd"))
         end
     catch err
-        if err isa InterruptException
-            rethrow()
-        end
-        return _emit_fail_closed(err)
+        err isa InterruptException && rethrow()
+        exit(_emit_fail_closed(err))
     end
 end
 
@@ -611,6 +609,7 @@ end
         _ = self_check_parser("1 + 1\n")
     catch err
         err isa InterruptException && rethrow()
+        rethrow(err)
     end
 end
 

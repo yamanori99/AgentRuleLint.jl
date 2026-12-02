@@ -95,7 +95,11 @@ end
                 end
                 :no_error
             catch err
-                err == suite_err ? :rethrown : :wrong_error
+                if err == suite_err
+                    :rethrown
+                else
+                    rethrow()
+                end
             end
             @test outcome == :rethrown
         finally
