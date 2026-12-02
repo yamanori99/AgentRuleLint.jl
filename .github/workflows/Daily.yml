@@ -100,8 +100,6 @@ jobs:
           WANT_MSG: "unsupported platform: Windows (AgentRuleLint 0.1.0 supports macOS and Linux only; see https://github.com/yamanori99/AgentRuleLint.jl/issues/99)"
         run: |
           set -euo pipefail
-          depot="$(julia --startup-file=no -e 'print(DEPOT_PATH[1])')"
-          export PATH="${depot}/bin:${PATH}"
           command -v agentrulelint >/dev/null || {
             echo "daily windows guard: agentrulelint not on PATH after Pkg.build()" >&2
             exit 1

@@ -134,7 +134,7 @@ actions_lint_install_go() {
 }
 
 actions_lint_pip_user_bin() {
-  python3 -c 'import os, site; print(os.path.join(site.USER_BASE, "bin"))' 2>/dev/null || true
+  python3 -c 'import os, site; print(os.path.join(site.USER_BASE, "bin"))'
 }
 
 actions_lint_prepend_pip_user_bin() {

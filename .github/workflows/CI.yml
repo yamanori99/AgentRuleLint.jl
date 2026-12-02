@@ -685,6 +685,82 @@ jobs:
             exit 1
           fi
 
+  # Temporary: mirror Daily Windows guard steps for #296; remove before final review.
+  daily_windows_guard_smoke:
+    name: Daily Windows guard smoke (temporary #296) - Julia 1.13 - windows-latest - x64
+    if: github.event_name == 'pull_request' && github.head_ref == 'fix/issue-296-daily-ci-green'
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: "1.13"
+
+      - uses: ./.github/actions/julia-depot-cache # zizmor: ignore[self-repository]
+        with:
+          cache-scratchspaces: false
+
+      - name: Instantiate main project
+        shell: bash
+        run: julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+
+      - name: Install agentrulelint app (Windows)
+        shell: bash
+        run: |
+          set -euo pipefail
+          depot="$(julia --startup-file=no -e 'print(DEPOT_PATH[1])')"
+          julia --startup-file=no --project=. -e 'using Pkg; Pkg.build()'
+          echo "${depot}/bin" >> "${GITHUB_PATH}"
+
+      - name: Assert Windows unsupported-platform guard
+        shell: bash
+        env:
+          WANT_MSG: "unsupported platform: Windows (AgentRuleLint 0.1.0 supports macOS and Linux only; see https://github.com/yamanori99/AgentRuleLint.jl/issues/99)"
+        run: |
+          set -euo pipefail
+          command -v agentrulelint >/dev/null || {
+            echo "daily windows guard: agentrulelint not on PATH after Pkg.build()" >&2
+            exit 1
+          }
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "${tmpdir}"' EXIT
+          git -C "${tmpdir}" init -q
+          git -C "${tmpdir}" -c user.name=ci -c user.email=ci@localhost commit --allow-empty -m "ci smoke" >/dev/null 2>&1 \
+            || git -C "${tmpdir}" -c user.name=ci -c user.email=ci@localhost commit --allow-empty -m "ci smoke"
+          out="$(mktemp)"
+          trap 'rm -rf "${tmpdir}"; rm -f "${out}"' EXIT
+          set +e
+          ( cd "${tmpdir}" && agentrulelint check ) >"${out}" 2>&1
+          code=$?
+          set -e
+          if [[ "${code}" -ne 2 ]]; then
+            echo "daily windows guard: expected exit 2, got ${code}" >&2
+            cat "${out}" >&2
+            exit 1
+          fi
+          if ! grep -Fq "unsupported platform: Windows" "${out}"; then
+            echo "daily windows guard: output must name Windows as unsupported" >&2
+            cat "${out}" >&2
+            exit 1
+          fi
+          if ! grep -Fq "issues/99" "${out}"; then
+            echo "daily windows guard: output must link issue #99" >&2
+            cat "${out}" >&2
+            exit 1
+          fi
+          if ! grep -Fq "${WANT_MSG}" "${out}"; then
+            echo "daily windows guard: output must match the canonical unsupported-platform message" >&2
+            cat "${out}" >&2
+            exit 1
+          fi
+          echo "daily windows guard: exit=${code} (unsupported-platform guard OK)"
+
   # Red when someone must decide: needs-approval findings exist in the Julia 1.13
   # Guardrails run, or that run did not finish so the answer is unknown.
   # Never check out or run repository code here.
