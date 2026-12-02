@@ -35,9 +35,11 @@ AgentRuleLint.git_run_scope() do
         )
         prepare_plain_check_root!(dir)
         res = AgentRuleLint.check(dir)
-        bad = res.exit_code == 0 &&
-            !any(d -> d.disposition == AgentRuleLint.FindingDisposition.MUST_FIX, res.violations)
-        exit(bad ? 42 : 0)
+        accepted = count(
+            d -> d.disposition == AgentRuleLint.FindingDisposition.ACCEPTED_BY_CEILING,
+            res.violations,
+        )
+        exit(accepted > 1 ? 42 : 0)
     finally
         rm(dir, recursive = true, force = true)
     end
