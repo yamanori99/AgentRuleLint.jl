@@ -47,17 +47,16 @@ end
         @test globs == _DOGFOOD_EXCLUDE_PIN
     end
 
-    @testset "dogfood.sh passes --dogfood-excludes on every check" begin
+    @testset "dogfood.sh wires dogfood excludes on every check" begin
         script = read(joinpath(ROOT, "scripts", "dogfood.sh"), String)
-        check_calls = [m.match for m in eachmatch(r"-m AgentRuleLint check \\\n?", script)]
-        @test !isempty(check_calls)
-        n_flag = count("--dogfood-excludes", script)
-        @test n_flag >= 3
+        @test occursin("resolve_dogfood_exclude_args", script)
+        @test occursin("DOGFOOD_EXCLUDE_ARGS", script)
+        @test occursin("grep -q -- '--dogfood-excludes'", script)
         for block in eachmatch(
-                r"-m AgentRuleLint check[\s\S]*?(?:\n\s+--format|\n\s+\$\{CHECK_APPROVAL)",
-                script,
-            )
-            @test occursin("--dogfood-excludes", block.match)
+            r"-m AgentRuleLint check[\s\S]*?(?:\n\s+--format|\n\s+\$\{CHECK_APPROVAL)",
+            script,
+        )
+            @test occursin("DOGFOOD_EXCLUDE_ARGS", block.match)
         end
     end
 
