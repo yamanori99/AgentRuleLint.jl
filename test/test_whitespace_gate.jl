@@ -173,7 +173,7 @@
             end
         end
 
-        @testset "push with empty GITHUB_BEFORE documents new-branch skip" begin
+        @testset "push with empty GITHUB_BEFORE uses empty-tree diff" begin
             repo = _gate_repo()
             try
                 _write_tracked!(repo, "ok.txt", b"x\n")
@@ -188,7 +188,109 @@
                 )
                 @test proc.exitcode == 0
                 @test occursin("empty GITHUB_BEFORE (new branch)", out)
-                @test occursin("git diff --check range: <none>", out)
+                @test occursin(
+                    "git diff --check range: 4b825dc642cb6eb9a060e54bf8d69288fbee4904..$(head)",
+                    out,
+                )
+            finally
+                rm(repo; force = true, recursive = true)
+            end
+        end
+    end
+
+    @testset "conflict marker detection" begin
+        function _commit_merge_with_markers!(repo::AbstractString)
+            _write_tracked!(repo, "news.txt", b"base\n")
+            base = strip(git_read(repo, "rev-parse", "HEAD"))
+            run_git_cmd(repo, "checkout", "-q", "-b", "feat"; cwd = repo)
+            _write_tracked!(repo, "news.txt", b"feat\n")
+            run_git_cmd(repo, "checkout", "-q", "main"; cwd = repo)
+            _write_tracked!(repo, "news.txt", b"main\n")
+            run_git_cmd(repo, "checkout", "-q", "feat"; cwd = repo)
+            path = joinpath(repo, "news.txt")
+            open(path, "w") do io
+                write(io, "<<<<<<< HEAD\nfeat\n=======\nmain\n>>>>>>> main\n")
+            end
+            run_git_cmd(repo, "add", "news.txt"; cwd = repo)
+            run_git_cmd(
+                repo,
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-q",
+                "-m",
+                "merge markers";
+                cwd = repo,
+            )
+            return base
+        end
+
+        @testset "normal commit with markers fails" begin
+            repo = _gate_repo()
+            try
+                _write_tracked!(repo, "ok.txt", b"ok\n")
+                path = joinpath(repo, "bad.txt")
+                open(path, "w") do io
+                    write(io, "<<<<<<< HEAD\nleft\n=======\nright\n>>>>>>> other\n")
+                end
+                run_git_cmd(repo, "add", "bad.txt"; cwd = repo)
+                run_git_cmd(
+                    repo,
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "-q",
+                    "-m",
+                    "markers";
+                    cwd = repo,
+                )
+                base = strip(git_read(repo, "rev-parse", "HEAD~1"))
+                proc, out, err = _run_gate_io(repo; diff_range = "$(base)..HEAD")
+                @test proc.exitcode != 0
+                @test occursin("conflict marker", out) || occursin("conflict marker", err)
+            finally
+                rm(repo; force = true, recursive = true)
+            end
+        end
+
+        @testset "markers through a branch update fail" begin
+            repo = _gate_repo()
+            try
+                base = _commit_merge_with_markers!(repo)
+                head = strip(git_read(repo, "rev-parse", "HEAD"))
+                proc, out, err = _run_gate_io(
+                    repo;
+                    extra_env = [
+                        "GITHUB_EVENT_NAME" => "push",
+                        "GITHUB_BEFORE" => base,
+                        "GITHUB_SHA" => head,
+                    ],
+                )
+                combined = out * err
+                @test proc.exitcode != 0
+                @test occursin("conflict marker", combined)
+            finally
+                rm(repo; force = true, recursive = true)
+            end
+        end
+
+        @testset "empty GITHUB_BEFORE with markers fails" begin
+            repo = _gate_repo()
+            try
+                _commit_merge_with_markers!(repo)
+                head = strip(git_read(repo, "rev-parse", "HEAD"))
+                proc, out, err = _run_gate_io(
+                    repo;
+                    extra_env = [
+                        "GITHUB_EVENT_NAME" => "push",
+                        "GITHUB_BEFORE" => _EMPTY_GITHUB_BEFORE,
+                        "GITHUB_SHA" => head,
+                    ],
+                )
+                combined = out * err
+                @test proc.exitcode != 0
+                @test occursin("empty GITHUB_BEFORE (new branch)", out)
+                @test occursin("conflict marker", combined)
             finally
                 rm(repo; force = true, recursive = true)
             end
