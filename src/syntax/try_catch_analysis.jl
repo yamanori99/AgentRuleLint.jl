@@ -727,17 +727,16 @@ end
 
 function _binding_node_names(node::GreenNode, pos::Int, src::AbstractString)
     out = String[]
-    k = string(kind(node))
-    if k == "generator"
+    if kind(node) == KGenerator
         for (c, cp) in _child_positions(node, pos)[1]
             syntax_is_trivia(c) && continue
             kind(c) == KIdentifier && push!(out, _identifier_name(c, src, cp))
         end
-    elseif k == "->"
+    elseif kind(node) == KArrow
         parts = _nontrivia_children(node, pos)
         !isempty(parts) || return out
         _collect_pattern_binding_names(parts[1][1], parts[1][2], src, out)
-    elseif k == "do"
+    elseif kind(node) == KDo
         for (c, cp) in _child_positions(node, pos)[1]
             kind(c) == KTuple || continue
             for (cc, cpp) in _child_positions(c, cp)[1]
@@ -779,30 +778,29 @@ function _expr_has_value_reference_to_var(
         ppos::Int,
         shadowed::Bool,
     )
-    k = string(kind(node))
-    if k == "->" && vname in _binding_node_names(node, pos, src)
+    if kind(node) == KArrow && vname in _binding_node_names(node, pos, src)
         parts = _nontrivia_children(node, pos)
         length(parts) >= 2 || return false
         return _expr_has_value_reference_to_var(parts[2][1], parts[2][2], src, vname, node, pos, true)
-    elseif k == "generator" && _generator_binds_name(node, pos, src, vname)
+    elseif kind(node) == KGenerator && _generator_binds_name(node, pos, src, vname)
         for (c, cp) in _child_positions(node, pos)[1]
             syntax_is_trivia(c) && continue
-            string(kind(c)) == "iteration" || continue
+            kind(c) == KIteration || continue
             for (ic, icp) in _child_positions(c, cp)[1]
                 syntax_is_trivia(ic) && continue
-                string(kind(ic)) == "in" && continue
+                kind(ic) == KIn && continue
                 _expr_has_value_reference_to_var(ic, icp, src, vname, c, cp, true) && return true
             end
         end
         return false
-    elseif k == "comprehension"
+    elseif kind(node) == KComprehension
         for (c, cp) in _child_positions(node, pos)[1]
-            string(kind(c)) == "generator" || continue
+            kind(c) == KGenerator || continue
             if _generator_binds_name(c, cp, src, vname)
                 return false
             end
         end
-    elseif k == "do" && vname in _binding_node_names(node, pos, src)
+    elseif kind(node) == KDo && vname in _binding_node_names(node, pos, src)
         for (c, cp) in _child_positions(node, pos)[1]
             kind(c) == KBlock &&
                 return _expr_has_value_reference_to_var(c, cp, src, vname, node, pos, true)
@@ -962,7 +960,7 @@ function _expr_or_disjunction_trivial(node::GreenNode, pos::Int, src::AbstractSt
 end
 
 function _expr_ternary_trivial(node::GreenNode, pos::Int, src::AbstractString)
-    string(kind(node)) != "?" && return false
+    kind(node) != KQuestion && return false
     parts = _nontrivia_children(node, pos)
     length(parts) == 3 || return false
     (_, _), (then_n, then_p), (else_n, else_p) = parts[1], parts[2], parts[3]
@@ -1125,8 +1123,7 @@ function _and_shortcircuit_may_return(node::GreenNode, pos::Int, src::AbstractSt
 end
 
 function _stmt_breaks_capture_assert_scan(stmt::GreenNode, sp::Int, src::AbstractString)
-    sk = string(kind(stmt))
-    (sk == "continue" || sk == "break") && return true
+    kind(stmt) in (KContinue, KBreak) && return true
     kind(stmt) == KReturn && return true
     if kind(stmt) == KBlock
         stmts = _block_statements(stmt, sp)
@@ -1144,7 +1141,7 @@ function _stmt_breaks_capture_assert_scan(stmt::GreenNode, sp::Int, src::Abstrac
         leaf in ("throw", "error", "exit") && return true
         return _and_shortcircuit_may_return(stmt, sp, src)
     end
-    if sk in ("()", "parens", "inertparen")
+    if kind(stmt) == KParens
         parts = _nontrivia_children(stmt, sp)
         length(parts) == 1 && return _stmt_breaks_capture_assert_scan(parts[1][1], parts[1][2], src)
     end

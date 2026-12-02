@@ -108,8 +108,9 @@ When the file is missing, returns empty ceilings (no enforcement slack).
 """
 function load_ceilings(root::AbstractString, policy::PolicyBundle)
     path = _ceilings_path(root)
+    reject_worktree_symlink_policy_file!(root, CEILINGS_REL)
     !isfile(path) && return CeilingEntry(Dict(), Dict())
-    raw = load_toml_file(path)
+    raw = load_toml_file(root, path)
     return _load_ceilings_parsed(raw, policy)
 end
 

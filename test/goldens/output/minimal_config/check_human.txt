@@ -312,6 +312,6 @@ Must fix:
           analysis incomplete: constant-fold budget exceeded in
           test/corpus/test_integrity_fold_budget_const.jl (test-integrity)
 
-AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 166 tracked, 0 untracked, 0 skipped (not in worktree))
+AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 172 tracked, 0 untracked, 0 skipped (not in worktree))
 Explain one finding: agentrulelint explain silent-catch
 FAILED (exit 1): fix 143 (analysis-incomplete 2, expect-audit 20, shell-safety/process-pattern 12, silent-catch 62, test-integrity 17, unsafe-boundary 30).
