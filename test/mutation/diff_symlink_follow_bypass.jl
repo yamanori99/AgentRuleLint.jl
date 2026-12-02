@@ -11,6 +11,7 @@ run_source_mutation(;
         script = """
         using AgentRuleLint
         tmp = mktempdir()
+        outside = mktempdir()
         try
             ver = string(AgentRuleLint.AGENTRULELINT_VERSION.major, ".", AgentRuleLint.AGENTRULELINT_VERSION.minor)
             run_git_cmd = AgentRuleLint.run_git_cmd
@@ -30,9 +31,9 @@ run_source_mutation(;
             \"\"\")
             run_git_cmd(tmp, "add", ".AgentRuleLint.jl.toml"; cwd = tmp)
             run_git_cmd(tmp, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base config"; cwd = tmp)
-            write(joinpath(tmp, "target.jl"), "x = \\\"MUT_DIFF_SYMLINK_LIT\\\"\\n")
-            symlink("target.jl", joinpath(tmp, "linked.jl"))
-            run_git_cmd(tmp, "add", "target.jl", "linked.jl"; cwd = tmp)
+            write(joinpath(outside, "out.jl"), "x = \\\"MUT_DIFF_SYMLINK_LIT\\\"\\n")
+            symlink(joinpath(outside, "out.jl"), joinpath(tmp, "linked.jl"))
+            run_git_cmd(tmp, "add", "linked.jl"; cwd = tmp)
             run_git_cmd(tmp, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "add symlink"; cwd = tmp)
             res = AgentRuleLint.check(tmp; diff_base = "HEAD^1")
             n = count(
@@ -42,6 +43,7 @@ run_source_mutation(;
             n > 0 ? exit($_DETECT) : exit(0)
         finally
             rm(tmp, recursive = true, force = true)
+            rm(outside, recursive = true, force = true)
         end
         """
         return mutation_verify_script(root, script; dir = root)
