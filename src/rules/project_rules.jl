@@ -106,7 +106,7 @@ function _run_project_rules_julia!(
         folded_kept = _dedupe_nested_byte_spans(fold_spans)
         for (c, p) in _child_positions(tree, 1)[1]
             syntax_kind(c) == KStringExpr || continue
-            raw = _collect_string_chars(c, source, p)
+            raw = _collect_string_chars(c, source, p, FoldBudget())
             raw === nothing && continue
             occursin(lit, raw) || continue
             pend = p + syntax_span(c) - 1
@@ -129,6 +129,9 @@ function _run_project_rules_julia!(
     if collected.budget_exceeded
         at = max(1, collected.at_byte)
         push_analysis_incomplete!(diags, policy, path, source, at, at, rule_id)
+    elseif collected.literal_decode_failed
+        at = max(1, collected.at_byte)
+        push_analysis_incomplete_literal_decode!(diags, policy, path, source, at, at, rule_id)
     end
     return nothing
 end

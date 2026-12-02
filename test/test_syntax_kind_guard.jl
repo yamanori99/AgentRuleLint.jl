@@ -37,4 +37,31 @@
             end
         end
     end
+
+    # Fingerprinting only: `string(syntax_kind(node))` in definition_compare.jl (not kind policy).
+    _kind_stringify_allowlist = Set([joinpath(SRC, "syntax", "definition_compare.jl")])
+    _string_kind_call = Regex(raw"string\s*\(\s*(?:syntax_kind|kind)\s*\(", "s")
+    _string_kind_alias_compare =
+        Regex(raw"string\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)\s*(?:==|!=|\bin\b)", "s")
+
+    function _kind_stringify_violation(path::AbstractString, text::AbstractString)
+        path in _kind_stringify_allowlist && return nothing
+        if occursin(_string_kind_call, text)
+            return "direct string(kind) / string(syntax_kind)"
+        end
+        # Earlier binding: `sk = string(kind(node))` then `string(sk) == ...`
+        if occursin(r"=\s*string\s*\(\s*(?:syntax_kind|kind)\s*\(", text) &&
+                occursin(_string_kind_alias_compare, text)
+            return "string(kind) alias compared as string"
+        end
+        return nothing
+    end
+
+    @testset "src does not compare kind() via string()" begin
+        for path in walk_jl_files(SRC)
+            text = read(path, String)
+            msg = _kind_stringify_violation(path, text)
+            msg === nothing || error("$msg forbidden: $path")
+        end
+    end
 end

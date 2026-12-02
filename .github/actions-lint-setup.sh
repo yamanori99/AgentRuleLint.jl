@@ -133,6 +133,18 @@ actions_lint_install_go() {
   export PATH="${go_root}/bin:${PATH}"
 }
 
+actions_lint_pip_user_bin() {
+  python3 -c 'import os, site; print(os.path.join(site.USER_BASE, "bin"))'
+}
+
+actions_lint_prepend_pip_user_bin() {
+  local pip_bin
+  pip_bin="$(actions_lint_pip_user_bin)"
+  if [[ -n "${pip_bin}" && -d "${pip_bin}" ]]; then
+    export PATH="${pip_bin}:${PATH}"
+  fi
+}
+
 actions_lint_install_pip_prereqs() {
   if python3 -m pip --version >/dev/null 2>&1; then
     return 0
@@ -203,9 +215,11 @@ actions_lint_install_tools() {
   actions_lint_install_pip_prereqs
   if ! actions_lint_tool_version_ok zizmor "${ZIZMOR_VERSION}"; then
     python3 -m pip install --user --break-system-packages "zizmor==${ZIZMOR_VERSION}"
+    actions_lint_prepend_pip_user_bin
   fi
 
   export PATH="${bin_dir}:${HOME}/.local/bin:${PATH}"
+  actions_lint_prepend_pip_user_bin
   actions_lint_tool_version_ok actionlint "${ACTIONLINT_VERSION}" \
     || actions_lint_die "actionlint not at ${ACTIONLINT_VERSION}"
   actions_lint_tool_version_ok pinact "${PINACT_VERSION}" \

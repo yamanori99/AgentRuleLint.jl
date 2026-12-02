@@ -21,7 +21,13 @@ function load_jsonl(path::AbstractString)::Vector{Dict{String, Any}}
     open(path, "r") do io
         for (i, line) in enumerate(eachline(io))
             isempty(strip(line)) && continue
-            push!(recs, JSON.parse(line))
+            try
+                push!(recs, JSON.parse(line))
+            catch err
+                err isa InterruptException && rethrow()
+                err isa JSON.Error || rethrow()
+                throw(ArgumentError("$path: line $i: invalid JSON: $(sprint(showerror, err))"))
+            end
         end
     end
     isempty(recs) && die("$(path): empty")
@@ -117,8 +123,8 @@ function main(base_path::AbstractString, head_path::AbstractString)
     head_active = active(head_recs)
     a = Dict(finding_key(r) => r for r in base_active)
     b = Dict(finding_key(r) => r for r in head_active)
-    only_base = [a[k] for k in keys(a) if !haskey(b, k)]
-    only_head = [b[k] for k in keys(b) if !haskey(a, k)]
+    only_base = Dict{String, Any}[a[k] for k in keys(a) if !haskey(b, k)]
+    only_head = Dict{String, Any}[b[k] for k in keys(b) if !haskey(a, k)]
     same_sets = isempty(only_base) &&
         isempty(only_head) &&
         length(base_active) == length(head_active)
@@ -166,6 +172,12 @@ function main(base_path::AbstractString, head_path::AbstractString)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    length(ARGS) == 2 || die("usage: $(SCRIPT) BASE_JSONL HEAD_JSONL", 2)
-    main(ARGS[1], ARGS[2])
+    try
+        length(ARGS) == 2 || die("usage: $(SCRIPT) BASE_JSONL HEAD_JSONL", 2)
+        main(ARGS[1], ARGS[2])
+    catch err
+        err isa InterruptException && rethrow()
+        err isa ArgumentError || rethrow()
+        die(string(err))
+    end
 end
