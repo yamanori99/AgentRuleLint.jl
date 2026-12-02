@@ -5,6 +5,7 @@
         cmd = setenv(
             `$julia --startup-file=no --project=$ROOT -e 'using Pkg; Pkg.test(test_args=["test_digest_deliberate_fail", "--jobs=1"])'`,
             "JULIA_LOAD_PATH" => "@:@stdlib",
+            "AGENTRULELINT_TEST_SHARD" => "",
         )
         @test !success(run(ignorestatus(cmd)))
         @test isfile(digest_path)

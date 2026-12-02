@@ -564,6 +564,7 @@ end
 
 function cli_main(args::AbstractVector{<:AbstractString})::Int
     argvec = String[string(a) for a in args]
+    # agentrulelint-expect: silent-catch reason="CLI maps caught errors to fail-closed exit codes after Interrupt pass-through"
     try
         if length(argvec) >= 1 && argvec[1] in ("--version", "-V")
             println(string(AGENTRULELINT_VERSION))
@@ -601,11 +602,8 @@ function cli_main(args::AbstractVector{<:AbstractString})::Int
     catch err
         if err isa InterruptException
             rethrow()
-        elseif err isa InternalError || err isa ArgumentError || is_fail_closed(err)
-            return _emit_fail_closed(err)
-        else
-            rethrow()
         end
+        return _emit_fail_closed(err)
     end
 end
 
@@ -613,18 +611,18 @@ function (@main)(args::Vector{String})::Cint
     return Cint(cli_main(args))
 end
 
-@setup_workload begin
+function _setup_workload_parser_self_check()
+    # agentrulelint-expect: silent-catch reason="precompile workload: parser self-check failures must not block package load"
     try
         _ = self_check_parser("1 + 1\n")
     catch err
-        if err isa InterruptException
-            rethrow()
-        elseif err isa SourceError
-            nothing
-        else
-            rethrow()
-        end
+        err isa InterruptException && rethrow()
     end
+    return nothing
+end
+
+@setup_workload begin
+    _setup_workload_parser_self_check()
 end
 
 end # module AgentRuleLint
