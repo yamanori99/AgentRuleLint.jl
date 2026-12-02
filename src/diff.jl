@@ -72,9 +72,24 @@ function _newline_delimited_line_count(payload::AbstractString)
     return endswith(s, '\n') ? n : n + 1
 end
 
+"""True when `relpath` is a symlink in the worktree (target is not followed)."""
+function worktree_path_is_symlink(root::AbstractString, relpath::AbstractString)
+    return islink(joinpath(root, relpath))
+end
+
+"""Symlink body as stored in git (the link text; no target dereference)."""
+function read_worktree_symlink_text(ap::AbstractString)
+    payload = String(readlink(ap))
+    return endswith(payload, '\n') ? payload : payload * '\n'
+end
+
 """Changed lines for a destination path present on disk (status `A` / `R` / `C`)."""
 function _whole_destination_changed_lines(root::AbstractString, path::AbstractString)
     ap = joinpath(root, path)
+    if islink(ap)
+        n = _newline_delimited_line_count(read_worktree_symlink_text(ap))
+        return Set{Int}(1:max(n, 1))
+    end
     if isfile(ap)
         n = _newline_delimited_line_count(read(ap, String))
         return Set{Int}(1:max(n, 1))
@@ -680,7 +695,11 @@ function build_diff_scope(root::AbstractString, base::AbstractString)
             continue
         end
         old_path = get(old_path_for, path, "")
-        lines = if st == 'A'
+        ap = joinpath(root, path)
+        use_symlink_scope = islink(ap)
+        lines = if use_symlink_scope
+            _whole_destination_changed_lines(root, path)
+        elseif st == 'A'
             _whole_destination_changed_lines(root, path)
         elseif st in ('R', 'C')
             git_diff_changed_lines(

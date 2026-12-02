@@ -5,6 +5,7 @@ run_source_mutation(;
     rel_path = "src/runner.jl",
     needle = """    used_by_path = Dict{String, Set{Int}}()
         for (fc, rel) in zip(contexts, rel_files)
+            file_context_symlink_text_only(fc) && continue
             path_diags = Violation[]
             idxs = Int[]
             for (di, d) in enumerate(all_diags)
@@ -30,12 +31,14 @@ run_source_mutation(;
         end
 
         for fc in contexts
-            used = used_by_path[fc.parsed.path]
+            file_context_symlink_text_only(fc) && continue
+            used = get(used_by_path, fc.parsed.path, Set{Int}())
             append!(all_diags, unused_expect_diagnostics(fc.expects, used, fc, policy, all_diags))
         end
     """,
     replacement = """    used_total = Set{Int}()
         for (fc, rel) in zip(contexts, rel_files)
+            file_context_symlink_text_only(fc) && continue
             path_diags = Violation[]
             idxs = Int[]
             for (di, d) in enumerate(all_diags)
@@ -61,6 +64,7 @@ run_source_mutation(;
         end
 
         for fc in contexts
+            file_context_symlink_text_only(fc) && continue
             append!(all_diags, unused_expect_diagnostics(fc.expects, used_total, fc, policy, all_diags))
         end
     """,

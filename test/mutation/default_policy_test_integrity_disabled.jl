@@ -7,6 +7,7 @@ run_source_mutation(;
     const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
         \"analysis-incomplete\",
         \"ceiling-ratchet\",
+        \"diff-symlink\",
         \"protected-paths\",
         \"expect-audit\",
         \"silent-catch\",
@@ -18,6 +19,7 @@ run_source_mutation(;
     const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
         \"analysis-incomplete\",
         \"ceiling-ratchet\",
+        \"diff-symlink\",
         \"protected-paths\",
         \"expect-audit\",
         \"silent-catch\",

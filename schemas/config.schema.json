@@ -16,6 +16,19 @@
       ],
       "type": "string"
     },
+    "files": {
+      "additionalProperties": false,
+      "properties": {
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
     "presets": {
       "items": {
         "enum": [
@@ -92,6 +105,22 @@
           "type": "object"
         },
         "ceiling-ratchet": {
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "diff-symlink": {
           "additionalProperties": false,
           "properties": {
             "level": {

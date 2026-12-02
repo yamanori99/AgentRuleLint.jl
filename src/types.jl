@@ -353,6 +353,7 @@ struct PolicyBundle
     config_source::ConfigSource
     project_toml_policy::String
     protected_path_globs::Vector{ProtectedGlobEntry}
+    files_exclude_regexes::Vector{Regex}
 end
 
 struct ExpectLine
@@ -376,6 +377,12 @@ struct FileContext
     expect_errors::Vector{Violation}
     parse_syntax_version::VersionNumber
     parse_error::Union{Nothing, SourceError}
+    symlink_text_only::Bool
+end
+
+"""`--diff` worktree symlink: `parsed` holds link text only; content rules must not run."""
+function file_context_symlink_text_only(fc::FileContext)
+    return fc.symlink_text_only
 end
 
 struct RuleRunContext
