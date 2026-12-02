@@ -13,32 +13,12 @@ run_source_mutation(;
         tmp = mktempdir()
         outside = mktempdir()
         try
-            ver = string(AgentRuleLint.AGENTRULELINT_VERSION.major, ".", AgentRuleLint.AGENTRULELINT_VERSION.minor)
-            run_git_cmd = AgentRuleLint.run_git_cmd
-            run_git_cmd(tmp, "init", "-q", "-b", "main"; cwd = tmp)
-            run_git_cmd(tmp, "config", "user.email", "mut@test"; cwd = tmp)
-            run_git_cmd(tmp, "config", "user.name", "mut"; cwd = tmp)
-            write(joinpath(tmp, ".AgentRuleLint.jl.toml"), \"\"\"
-            agentrulelint_version = \\\"\$(ver)\\\"
-
-            [[project_rules]]
-            id = \\\"mut-lit\\\"
-            level = \\\"deny\\\"
-            paths = [\\\"**\\\"]
-            forbid_literals = [\\\"MUT_PLAIN_SYMLINK_LIT\\\"]
-            intent = \\\"\\\"
-            do_not = \\\"\\\"
-            \"\"\")
-            write(joinpath(outside, "out.jl"), "x = \\\"MUT_PLAIN_SYMLINK_LIT\\\"\\n")
+            write(joinpath(outside, "out.jl"), "MUT_SYMLINK_READ_GUARD_BODY\\n")
             symlink(joinpath(outside, "out.jl"), joinpath(tmp, "linked.jl"))
-            run_git_cmd(tmp, "add", ".AgentRuleLint.jl.toml", "linked.jl"; cwd = tmp)
-            run_git_cmd(tmp, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"; cwd = tmp)
-            res = AgentRuleLint.check(tmp)
-            n = count(
-                d -> d.rule_id == "project/mut-lit" && d.path == "linked.jl" && !d.suppressed,
-                res.violations,
-            )
-            n > 0 ? exit($_DETECT) : exit(0)
+            body = AgentRuleLint.read_worktree_lint_string(tmp, "linked.jl")
+            occursin("MUT_SYMLINK_READ_GUARD_BODY", body) ? exit($_DETECT) : exit(0)
+        catch err
+            err isa AgentRuleLint.SourceError ? exit(0) : rethrow()
         finally
             rm(tmp, recursive = true, force = true)
             rm(outside, recursive = true, force = true)
