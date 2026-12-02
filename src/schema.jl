@@ -25,6 +25,38 @@ const CONFIG_SCHEMA_LOADER_ONLY_RULES = (
 
 schema_overrides(::Type) = Dict{Symbol, Dict{String, Any}}()
 
+const RUN_LOG_HEADER_OPTIONAL_PROPERTIES = Dict{String, Any}(
+    "invocation_argv" => Dict{String, Any}(
+        "type" => "array",
+        "items" => Dict{String, Any}("type" => "string"),
+        "description" => "CLI argv after the program name (repo-relative paths only); run log only.",
+    ),
+    "diff_base_ref" => Dict{String, Any}(
+        "type" => ["string", "null"],
+        "description" => "Resolved diff base ref when --diff is used; run log only.",
+    ),
+    "diff_base_sha" => Dict{String, Any}(
+        "type" => ["string", "null"],
+        "description" => "Commit SHA for diff_base_ref; run log only.",
+    ),
+    "head_sha" => Dict{String, Any}(
+        "type" => "string",
+        "description" => "HEAD commit SHA at run start; run log only.",
+    ),
+    "started_at" => Dict{String, Any}(
+        "type" => "string",
+        "description" => "Run start time (UTC RFC 3339); run log only.",
+    ),
+    "worktree_dirty" => Dict{String, Any}(
+        "type" => "boolean",
+        "description" => "Whether the working tree had unstaged or uncommitted changes; run log only.",
+    ),
+    "error_class" => Dict{String, Any}(
+        "type" => ["string", "null"],
+        "description" => "Exception class name when the check did not complete normally; run log only.",
+    ),
+)
+
 function schema_overrides(::Type{HeaderRecord})
     return Dict(
         :type => Dict{String, Any}("const" => "header"),
@@ -131,6 +163,10 @@ end
 function output_schema()
     ver = string(AGENTRULELINT_VERSION)
     header = _record_object_schema(HeaderRecord)
+    header_props = header["properties"]
+    for (k, v) in RUN_LOG_HEADER_OPTIONAL_PROPERTIES
+        header_props[k] = v
+    end
     diagnostic = _record_object_schema(DiagnosticRecord)
     summary = _record_object_schema(SummaryRecord)
     return Dict{String, Any}(
@@ -305,6 +341,7 @@ function config_schema()
         entry.required && push!(required, entry.key)
     end
     top_props["rules"] = _rules_section_schema()
+    top_props["run_log"] = _config_table_object_schema(RUN_LOG_CONFIG_TABLE)
     sort!(required)
     return Dict{String, Any}(
         "\$schema" => JSON_SCHEMA_DRAFT,

@@ -594,11 +594,28 @@ function _load_project_rules(raw::Vector)
     return out
 end
 
+function _load_run_log_config(raw::Dict)
+    !haskey(raw, "run_log") && return nothing
+    tbl = raw["run_log"]
+    tbl isa Dict || throw(ConfigError("run_log must be a table"))
+    _reject_unknown_keys!(tbl, RUN_LOG_CONFIG_TABLE, "run_log")
+    path_raw = _require_string(tbl, "path", "run_log")
+    path = normalize_path(path_raw)
+    if isabspath(path_raw) || occursin('\\', String(path_raw)) ||
+        startswith(path, "/") || startswith(path, "../") || path == ".."
+        throw(ConfigError("run_log.path must be a repo-relative directory (got $(repr(path_raw)))"))
+    end
+    return RunLogConfig(path)
+end
+
 function _reject_unknown_top_level!(raw::Dict)
     top_keys = config_key_names(TOP_LEVEL_CONFIG_TABLE)
     for (k, v) in raw
         sk = String(k)
         if sk in top_keys
+            continue
+        elseif sk == "run_log"
+            v isa Dict || throw(ConfigError("run_log must be a table"))
             continue
         elseif sk == "rules"
             v isa Dict || throw(ConfigError("rules must be a table"))
@@ -647,6 +664,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     moved_def = _load_moved_definition_config(presets, rules)
     ptp, pglobs = _protected_paths_config(raw, rules)
     pglobs = merge_agent_instructions_preset_globs(pglobs, raw, rules, presets)
+    run_log = _load_run_log_config(raw)
     return PolicyBundle(
         ver,
         exit_sev,
@@ -663,6 +681,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
         config_source,
         ptp,
         pglobs,
+        run_log,
     )
 end
 
@@ -835,6 +854,7 @@ function default_policy(root::AbstractString)
         cs,
         DEFAULT_PROJECT_TOML_POLICY,
         ProtectedGlobEntry[],
+        nothing,
     )
 end
 

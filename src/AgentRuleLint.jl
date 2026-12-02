@@ -43,6 +43,7 @@ include("format/human.jl")
 include("format/report.jl")
 include("format/explain_list.jl")
 include("schema.jl")
+include("run_log.jl")
 
 const _CHECK_BOOL_KWS = (:approval_by_review, :worktree_config)
 
@@ -356,32 +357,63 @@ function _resolve_diff_kw(opts)
     return nothing
 end
 
-function _cli_check(positional::Vector{String}, opts)
+function _cli_check(positional::Vector{String}, opts, full_argv::Vector{String})
     root = pwd()
     paths = isempty(positional) ? String[] : positional
-    opts[:exit_severity] !== nothing && _parse_exit_severity_cli(opts[:exit_severity])
-    validate_policy_source_kwargs(;
-        config_path = opts[:config_path],
-        config_from = opts[:config_from],
-        worktree_config = opts[:worktree_config],
-    )
-    syntax_cli = opts[:syntax_version]
-    syntax_cli !== nothing && parse_syntax_version_cli(syntax_cli)
-    result = check(
-        root;
-        paths = paths,
-        config_path = opts[:config_path],
-        config_from = opts[:config_from],
-        worktree_config = opts[:worktree_config],
-        diff_base = _resolve_diff_kw(opts),
-        allow_paths = opts[:allow_paths],
-        exit_severity = opts[:exit_severity],
-        syntax_version_cli = syntax_cli,
-        approval_by_review = opts[:approval_by_review],
-    )
-    fmt = _resolve_emit_format(result, opts)
-    _emit(result, fmt, opts; root = root)
-    return result.exit_code
+    started_at = run_log_now_utc()
+    diff_base = _resolve_diff_kw(opts)
+    run_log_policy = resolve_run_log_policy(root; config_path = opts[:config_path])
+    try
+        opts[:exit_severity] !== nothing && _parse_exit_severity_cli(opts[:exit_severity])
+        validate_policy_source_kwargs(;
+            config_path = opts[:config_path],
+            config_from = opts[:config_from],
+            worktree_config = opts[:worktree_config],
+        )
+        syntax_cli = opts[:syntax_version]
+        syntax_cli !== nothing && parse_syntax_version_cli(syntax_cli)
+        result = check(
+            root;
+            paths = paths,
+            config_path = opts[:config_path],
+            config_from = opts[:config_from],
+            worktree_config = opts[:worktree_config],
+            diff_base = diff_base,
+            allow_paths = opts[:allow_paths],
+            exit_severity = opts[:exit_severity],
+            syntax_version_cli = syntax_cli,
+            approval_by_review = opts[:approval_by_review],
+        )
+        fmt = _resolve_emit_format(result, opts)
+        _emit(result, fmt, opts; root = root)
+        exit_code = result.exit_code
+        if run_log_policy !== nothing && run_log_enabled(run_log_policy)
+            write_run_log_for_check_result!(
+                root,
+                run_log_policy,
+                result,
+                full_argv,
+                started_at;
+                diff_base = diff_base,
+            )
+        end
+        return exit_code
+    catch err
+        if run_log_policy !== nothing && run_log_enabled(run_log_policy)
+            ec = exit_code_for_error(err)
+            write_run_log_for_early_exit!(
+                root,
+                run_log_policy,
+                ec,
+                err;
+                argv = full_argv,
+                started_at = started_at,
+                diff_base = diff_base,
+                config_source = run_log_policy.config_source,
+            )
+        end
+        rethrow(err)
+    end
 end
 
 function _cli_init(::Vector{String}, ::Dict)
@@ -578,8 +610,13 @@ function cli_main(args::AbstractVector{<:AbstractString})::Int
             return 0
         end
         positional, opts = _parse_cli_args(cmd, rest)
+        check_argv = if isempty(argvec)
+            ["check"]
+        else
+            argvec
+        end
         return if cmd == "check"
-            _cli_check(positional, opts)
+            _cli_check(positional, opts, check_argv)
         elseif cmd == "init"
             !isempty(positional) && throw(ArgumentError("init takes no arguments"))
             _cli_init(positional, opts)

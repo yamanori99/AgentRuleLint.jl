@@ -337,6 +337,12 @@ struct ProtectedGlobEntry
     reason::String
     change_types::Union{Nothing, Set{String}}
 end
+
+"""Directory (repo-relative) for per-run JSONL logs; present only when `[run_log]` is set."""
+struct RunLogConfig
+    directory::String
+end
+
 struct PolicyBundle
     agentrulelint_version::VersionNumber
     exit_severity::Level.T
@@ -353,6 +359,7 @@ struct PolicyBundle
     config_source::ConfigSource
     project_toml_policy::String
     protected_path_globs::Vector{ProtectedGlobEntry}
+    run_log::Union{Nothing, RunLogConfig}
 end
 
 struct ExpectLine

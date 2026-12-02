@@ -50,6 +50,61 @@ function HeaderRecord(result::CheckResult)
     )
 end
 
+"""Per-check metadata collected for run logs (CLI / entry layer)."""
+struct RunLogMetadata
+    invocation_argv::Vector{String}
+    diff_base_ref::Union{Nothing, String}
+    diff_base_sha::Union{Nothing, String}
+    head_sha::String
+    started_at::String
+    worktree_dirty::Bool
+    error_class::Union{Nothing, String}
+end
+
+"""JSONL `header` for config-driven run logs (extra fields; not emitted by `--format=json`)."""
+struct RunLogHeaderRecord
+    config_source::ConfigSourceRecord
+    git_executable::String
+    git_version::String
+    julia_version::String
+    parser::String
+    position_encoding::String
+    syntax_version::String
+    syntax_version_source::SyntaxVersionSource.T
+    type::String
+    version::String
+    invocation_argv::Vector{String}
+    diff_base_ref::Union{Nothing, String}
+    diff_base_sha::Union{Nothing, String}
+    head_sha::String
+    started_at::String
+    worktree_dirty::Bool
+    error_class::Union{Nothing, String}
+end
+
+function RunLogHeaderRecord(result::CheckResult, meta::RunLogMetadata)
+    base = HeaderRecord(result)
+    return RunLogHeaderRecord(
+        base.config_source,
+        base.git_executable,
+        base.git_version,
+        base.julia_version,
+        base.parser,
+        base.position_encoding,
+        base.syntax_version,
+        base.syntax_version_source,
+        base.type,
+        base.version,
+        meta.invocation_argv,
+        meta.diff_base_ref,
+        meta.diff_base_sha,
+        meta.head_sha,
+        meta.started_at,
+        meta.worktree_dirty,
+        meta.error_class,
+    )
+end
+
 """JSONL `summary` object (field order matches sorted JSON key order)."""
 struct SummaryRecord
     complete::Bool

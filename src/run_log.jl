@@ -1,0 +1,327 @@
+"""UTC timestamp in filenames: `YYYYMMDDTHHMMSSZ` (no colons)."""
+const RUN_LOG_FILENAME_TIME_FORMAT = r"^\d{8}T\d{6}Z$"
+
+"""Short git ref prefix in run log filenames (7 hex chars)."""
+const RUN_LOG_HEAD_SHORT_LEN = 7
+
+struct RunLogInstant
+    year::Int
+    month::Int
+    day::Int
+    hour::Int
+    minute::Int
+    second::Int
+end
+
+function _civil_from_days(z::Int)
+    z = z + 719468
+    era = (z >= 0 ? z : z - 146096) ÷ 146097
+    doe = z - era * 146097
+    yoe = (doe - doe ÷ 1460 + doe ÷ 36524 - doe ÷ 146096) ÷ 365
+    y = yoe + era * 400
+    doy = doe - (365 * yoe + yoe ÷ 4 - yoe ÷ 100)
+    mp = (5 * doy + 2) ÷ 153
+    d = doy - (153 * mp + 2) ÷ 5 + 1
+    m = mp + if mp < 10
+        3
+    else
+        -9
+    end
+    y = y + (m <= 2)
+    return y, m, d
+end
+
+function _utc_instant_from_unix(t::Float64)
+    sec = Int64(floor(t))
+    days, rem_sec = divrem(sec, 86400)
+    y, m, d = _civil_from_days(Int(days))
+    h = rem_sec ÷ 3600
+    mi = (rem_sec % 3600) ÷ 60
+    s = rem_sec % 60
+    return y, m, d, Int(h), Int(mi), Int(s)
+end
+
+function run_log_now_utc()
+    y, m, d, h, mi, s = _utc_instant_from_unix(time())
+    return RunLogInstant(y, m, d, h, mi, s)
+end
+
+function _pad2(n::Int)
+    return n < 10 ? "0$n" : string(n)
+end
+
+function run_log_filename_stamp(t::RunLogInstant)
+    return string(t.year, _pad2(t.month), _pad2(t.day), 'T', _pad2(t.hour), _pad2(t.minute), _pad2(t.second), 'Z')
+end
+
+function run_log_started_at_rfc3339(t::RunLogInstant)
+    return "$(t.year)-$(_pad2(t.month))-$(_pad2(t.day))T$(_pad2(t.hour)):$(_pad2(t.minute)):$(_pad2(t.second))Z"
+end
+
+function run_log_filename(t::RunLogInstant, head_short::String)
+    return "$(run_log_filename_stamp(t))-$(head_short).jsonl"
+end
+
+function _run_log_path_token(root::AbstractString, raw::AbstractString)
+    s = String(raw)
+    startswith(s, "-") && return s
+    if occursin('/', s) || occursin('\\', s) || endswith(lowercase(s), ".toml") ||
+        endswith(lowercase(s), ".jl") || isabspath(s)
+        return relativize_invocation_path(root, s)
+    end
+    return s
+end
+
+"""
+    relativize_invocation_path(root, path) -> String
+
+Repo-relative path for run log argv; fails closed on absolute paths outside the repo.
+"""
+function relativize_invocation_path(root::AbstractString, raw::AbstractString)
+    root = abspath(String(root))
+    s = String(raw)
+    if !ispath(s) && !isabspath(s)
+        norm = normalize_path(s)
+        return norm
+    end
+    ap = abspath(s)
+    rel = try
+        relpath(ap, root)
+    catch
+        throw(ConfigError("run log: invocation path is not under repository root: $(repr(raw))"))
+    end
+    if startswith(rel, "..") || occursin('/', "..")
+        throw(ConfigError("run log: invocation path is not under repository root: $(repr(raw))"))
+    end
+    return normalize_path(rel)
+end
+
+function relativize_check_argv(root::AbstractString, argv::Vector{String})
+    out = String[]
+    i = 1
+    while i <= length(argv)
+        a = argv[i]
+        if a in ("--config", "--output") && i + 1 <= length(argv)
+            push!(out, a)
+            push!(out, _run_log_path_token(root, argv[i + 1]))
+            i += 2
+            continue
+        elseif startswith(a, "--config=")
+            val = a[(length("--config=") + 1):end]
+            push!(out, "--config=" * _run_log_path_token(root, val))
+        elseif startswith(a, "--output=")
+            val = a[(length("--output=") + 1):end]
+            push!(out, "--output=" * _run_log_path_token(root, val))
+        elseif startswith(a, "-")
+            push!(out, a)
+        else
+            push!(out, a == "check" ? a : _run_log_path_token(root, a))
+        end
+        i += 1
+    end
+    return out
+end
+
+function run_log_enabled(policy::PolicyBundle)
+    return policy.run_log !== nothing
+end
+
+"""Policy for run-log enablement and path (working-tree config; not `--config-from` policy)."""
+function resolve_run_log_policy(root::AbstractString; config_path = nothing)
+    try
+        return resolve_policy(root; config_path = config_path, config_from = nothing)
+    catch
+        return nothing
+    end
+end
+
+function git_head_short_sha(root::AbstractString)
+    root = abspath(String(root))
+    prefix = "run log requires git: failed to resolve HEAD"
+    short = strip(
+        String(
+            read_git_cmd(
+                root,
+                "rev-parse",
+                "--short=$(RUN_LOG_HEAD_SHORT_LEN)",
+                "--end-of-options",
+                "HEAD";
+                error_prefix = prefix,
+            ),
+        ),
+    )
+    return short
+end
+
+function git_worktree_dirty(root::AbstractString)
+    root = abspath(String(root))
+    prefix = "run log requires git: failed to read working tree status"
+    out = strip(
+        String(read_git_cmd(root, "status", "--porcelain", "--end-of-options"; error_prefix = prefix)),
+    )
+    return !isempty(out)
+end
+
+function resolve_run_log_dir(root::AbstractString, policy::PolicyBundle)
+    cfg = policy.run_log::RunLogConfig
+    dir_rel = cfg.directory
+    return joinpath(abspath(String(root)), dir_rel)
+end
+
+function _error_class_name(err)::Union{Nothing, String}
+    err isa ConfigError && return "ConfigError"
+    err isa GitError && return "GitError"
+    err isa SourceError && return "SourceError"
+    err isa InternalError && return "InternalError"
+    err isa ArgumentError && return "ArgumentError"
+    return nothing
+end
+
+function _minimal_run_log_result(
+        exit_code::Int;
+        complete::Bool,
+        config_source::ConfigSource = ConfigSource(),
+    )
+    git_exec = ""
+    git_ver = ""
+    try
+        rt = git_runtime()
+        git_exec = rt.executable
+        git_ver = rt.version
+    catch
+    end
+    return CheckResult(
+        Violation[],
+        complete,
+        exit_code,
+        config_source,
+        0,
+        0;
+        git_executable = git_exec,
+        git_version = git_ver,
+    )
+end
+
+"""
+    collect_run_log_metadata(root, argv, started_at; diff_base = nothing, error_class = nothing)
+
+Build metadata for a run log header; raises `ConfigError` when argv paths cannot be relativized.
+"""
+function collect_run_log_metadata(
+        root::AbstractString,
+        argv::Vector{String},
+        started_at::RunLogInstant;
+        diff_base = nothing,
+        error_class::Union{Nothing, String} = nothing,
+    )
+    root = abspath(String(root))
+    rel_argv = relativize_check_argv(root, argv)
+    head_sha = git_resolve_commit_sha(root, "HEAD")
+    head_short = git_head_short_sha(root)
+    dirty = git_worktree_dirty(root)
+    diff_ref = diff_base === nothing ? nothing : String(diff_base)
+    diff_sha = if diff_ref === nothing
+        nothing
+    else
+        try
+            git_resolve_commit_sha(root, diff_ref)
+        catch
+            nothing
+        end
+    end
+    return (
+        meta = RunLogMetadata(
+            rel_argv,
+            diff_ref,
+            diff_sha,
+            head_sha,
+            run_log_started_at_rfc3339(started_at),
+            dirty,
+            error_class,
+        ),
+        head_short = head_short,
+    )
+end
+
+function write_run_log_file!(
+        root::AbstractString,
+        policy::PolicyBundle,
+        result::CheckResult,
+        meta::RunLogMetadata,
+        started_at::RunLogInstant,
+        head_short::AbstractString,
+    )
+    run_log_enabled(policy) || return nothing
+    root = abspath(String(root))
+    log_dir = resolve_run_log_dir(root, policy)
+    try
+        mkpath(log_dir)
+    catch err
+        err isa InterruptException && rethrow()
+        rel = policy.run_log === nothing ? log_dir : policy.run_log.directory
+        throw(ConfigError("run log: cannot create directory $rel: $(format_error(err))"))
+    end
+    fname = run_log_filename(started_at, String(head_short))
+    rel_file = relpath(joinpath(log_dir, fname), root)
+    ap = joinpath(log_dir, fname)
+    isfile(ap) &&
+        throw(ConfigError("run log file already exists: $rel_file (refusing to overwrite)"))
+    text = format_run_log_json(result, meta)
+    try
+        write(ap, text)
+    catch err
+        err isa InterruptException && rethrow()
+        throw(ConfigError("run log: failed to write $rel_file: $(format_error(err))"))
+    end
+    return rel_file
+end
+
+function write_run_log_for_check_result!(
+        root::AbstractString,
+        policy::PolicyBundle,
+        result::CheckResult,
+        argv::Vector{String},
+        started_at::RunLogInstant;
+        diff_base = nothing,
+    )
+    run_log_enabled(policy) || return nothing
+    collected = collect_run_log_metadata(root, argv, started_at; diff_base = diff_base)
+    return write_run_log_file!(
+        root,
+        policy,
+        result,
+        collected.meta,
+        started_at,
+        collected.head_short,
+    )
+end
+
+function write_run_log_for_early_exit!(
+        root::AbstractString,
+        policy::PolicyBundle,
+        exit_code::Int,
+        err;
+        argv::Vector{String},
+        started_at::RunLogInstant,
+        diff_base = nothing,
+        config_source::ConfigSource = ConfigSource(),
+    )
+    run_log_enabled(policy) || return nothing
+    error_class = _error_class_name(err)
+    collected = collect_run_log_metadata(
+        root,
+        argv,
+        started_at;
+        diff_base = diff_base,
+        error_class = error_class,
+    )
+    result = _minimal_run_log_result(exit_code; complete = false, config_source = config_source)
+    return write_run_log_file!(
+        root,
+        policy,
+        result,
+        collected.meta,
+        started_at,
+        collected.head_short,
+    )
+end

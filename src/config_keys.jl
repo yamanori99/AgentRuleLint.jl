@@ -48,6 +48,8 @@ const PROJECT_RULE_CONFIG_TABLE = [
     ConfigKeyEntry("do_not", ConfigValueKind.STRING, false),
 ]
 
+const RUN_LOG_CONFIG_TABLE = [ConfigKeyEntry("path", ConfigValueKind.STRING, true)]
+
 const TOP_LEVEL_CONFIG_TABLE = [
     ConfigKeyEntry("agentrulelint_version", ConfigValueKind.VERSION_PIN, true),
     ConfigKeyEntry("exit_severity", ConfigValueKind.EXIT_SEVERITY, false),
