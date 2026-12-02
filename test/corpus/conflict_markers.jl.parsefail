@@ -1,6 +1,0 @@
-# Syntax-error corpus (#349): unresolved merge markers in a .jl file.
-<<<<<<< HEAD
-x = 1
-=======
-y = 2
->>>>>>> branch

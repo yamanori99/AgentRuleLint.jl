@@ -44,13 +44,6 @@ is_excluded() {
   return 1
 }
 
-is_conflict_marker_audit_excluded() {
-  local f="$1"
-  is_excluded "$f" && return 0
-  [[ "${f}" == *.parsefail ]] && return 0
-  return 1
-}
-
 is_binary_tracked() {
   local f="$1"
   local ns
@@ -181,7 +174,7 @@ line_has_conflict_marker() {
 audit_conflict_markers_in_tree() {
   local f path line_no
   while IFS= read -r -d '' f; do
-    is_conflict_marker_audit_excluded "$f" && continue
+    is_excluded "$f" && continue
     is_text_tracked "$f" || continue
     path="${root}/${f}"
     [[ -f "$path" ]] || continue
