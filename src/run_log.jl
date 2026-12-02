@@ -63,17 +63,42 @@ const RUN_LOG_OUTSIDE_REPO_ARGV_PREFIX = "<outside>/"
 
 const RUN_LOG_MAX_FILENAME_COLLISIONS = 1000
 
+"""errno value when `open(2)` with `O_EXCL` finds an existing path (Linux and macOS)."""
+const RUN_LOG_ERRNO_EEXIST = 17
+
 function run_log_filename_stem(t::RunLogInstant, head_short::String)
     return "$(run_log_filename_stamp(t))-$(head_short)"
 end
 
-function allocate_run_log_filename(log_dir::AbstractString, t::RunLogInstant, head_short::String)
-    stem = run_log_filename_stem(t, head_short)
-    for n in 0:RUN_LOG_MAX_FILENAME_COLLISIONS
-        fname = n == 0 ? "$stem.jsonl" : "$stem-$n.jsonl"
-        isfile(joinpath(log_dir, fname)) || return fname
+function _run_log_exclusive_open_flags()
+    if Sys.isapple()
+        return 0x0001 | 0x0200 | 0x0800
     end
-    throw(ConfigError("run log: too many files named like $stem (refusing to overwrite)"))
+    return 0x0001 | 0x0040 | 0x0080
+end
+
+"""
+Create a run-log file exclusively via POSIX `open(2)` (`O_WRONLY|O_CREAT|O_EXCL`, see `man 2 open`),
+returning a Julia `IO` from `fdio`. Fails with `SystemError` and `errno == RUN_LOG_ERRNO_EEXIST` when
+the path already exists (no overwrite).
+"""
+function _run_log_open_exclusive_io(path::AbstractString)
+    flags = _run_log_exclusive_open_flags()
+    fd = ccall(:open, Cint, (Cstring, Cint, Cuint), String(path), flags, 0o644)
+    fd == -1 && throw(SystemError("open run log exclusive", Libc.errno()))
+    return fdio(fd)
+end
+
+function _run_log_errno_taken(err)::Bool
+    return err isa SystemError && err.errnum == RUN_LOG_ERRNO_EEXIST
+end
+
+function _run_log_candidate_names(stem::AbstractString)
+    out = String[]
+    for n in 0:RUN_LOG_MAX_FILENAME_COLLISIONS
+        push!(out, n == 0 ? "$stem.jsonl" : "$stem-$n.jsonl")
+    end
+    return out
 end
 
 function _path_under_repo(root::AbstractString, ap::AbstractString)
@@ -263,17 +288,27 @@ function write_run_log_file!(
         rel = policy.run_log === nothing ? log_dir : policy.run_log.directory
         throw(ConfigError("run log: cannot create directory $rel: $(format_error(err))"))
     end
-    fname = allocate_run_log_filename(log_dir, started_at, String(head_short))
-    rel_file = relpath(joinpath(log_dir, fname), root)
-    ap = joinpath(log_dir, fname)
     text = format_run_log_json(result, meta)
-    try
-        write(ap, text)
-    catch err
-        err isa InterruptException && rethrow()
-        throw(ConfigError("run log: failed to write $rel_file: $(format_error(err))"))
+    stem = run_log_filename_stem(started_at, String(head_short))
+    last_rel = stem * ".jsonl"
+    for fname in _run_log_candidate_names(stem)
+        ap = joinpath(log_dir, fname)
+        last_rel = relpath(ap, root)
+        try
+            io = _run_log_open_exclusive_io(ap)
+            try
+                write(io, text)
+            finally
+                close(io)
+            end
+            return last_rel
+        catch err
+            err isa InterruptException && rethrow()
+            _run_log_errno_taken(err) && continue
+            throw(ConfigError("run log: failed to write $last_rel: $(format_error(err))"))
+        end
     end
-    return rel_file
+    throw(ConfigError("run log: too many files named like $stem (refusing to overwrite)"))
 end
 
 function write_run_log_for_check_result!(
@@ -335,7 +370,7 @@ function rethrow_preserving_with_run_log_failure(primary, log_err)
     elseif primary isa SourceError
         throw(SourceError(primary.msg * "; " * suffix))
     elseif primary isa ArgumentError
-        throw(ArgumentError(string(primary) * "; " * suffix))
+        throw(ArgumentError(primary.msg * "; " * suffix))
     elseif primary isa InternalError
         throw(InternalError(primary.msg * "; " * suffix, primary.bt))
     else

@@ -272,6 +272,41 @@ end
         end
     end
 
+    @testset "exclusive create does not overwrite existing log" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            ver = agentrulelint_version_pin()
+            write(
+                joinpath(dir, ".AgentRuleLint.jl.toml"),
+                """
+                agentrulelint_version = \"$ver\"
+
+                [run_log]
+                path = \"runlog\"
+                """,
+            )
+            write(joinpath(dir, "a.jl"), "1\n")
+            git_commit_all!(dir, "base")
+            cd(dir) do
+                @test AgentRuleLint.cli_main(["check"]) == 0
+                first_batch = _run_log_jsonl_files(dir)
+                @test length(first_batch) == 1
+                sentinel_path = joinpath(dir, "runlog", first_batch[1])
+                write(sentinel_path, "SENTINEL\n")
+                @test AgentRuleLint.cli_main(["check"]) == 0
+                second_batch = _run_log_jsonl_files(dir)
+                @test length(second_batch) == 2
+                @test read(sentinel_path, String) == "SENTINEL\n"
+                new_name = only(setdiff(second_batch, first_batch))
+                new_text = read(joinpath(dir, "runlog", new_name), String)
+                @test occursin("\"type\":\"header\"", new_text)
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
     @testset "early exit preserves primary error when log write fails" begin
         dir = abspath(mktempdir())
         try
@@ -287,6 +322,27 @@ end
                 @test code == 2
                 @test occursin("NOT_A_REF", err) || occursin("diff base ref", err)
                 @test occursin("run log write failed:", err)
+            end
+        finally
+            rm(dir, recursive = true, force = true)
+        end
+    end
+
+    @testset "early exit preserves primary when log fails with GitError" begin
+        dir = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), _config_with_run_log("runlog"))
+            write(joinpath(dir, "a.jl"), "1\n")
+            cd(dir) do
+                code, err = _capture_cli_stderr() do
+                    AgentRuleLint.cli_main(["check", "--exit-severity", "bogus"])
+                end
+                @test code == 2
+                @test occursin("exit-severity", err)
+                @test occursin("run log write failed:", err)
+                @test !occursin("ArgumentError(\"", err)
+                @test occursin("GitError", err)
             end
         finally
             rm(dir, recursive = true, force = true)
