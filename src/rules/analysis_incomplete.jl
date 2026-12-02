@@ -2,10 +2,15 @@
 # (e.g. constant-fold step budget). Integrity forbid; never expect-suppressible.
 
 const ANALYSIS_INCOMPLETE_MSG_PREFIX = "analysis incomplete: constant-fold budget exceeded"
+const ANALYSIS_INCOMPLETE_LITERAL_DECODE_PREFIX = "analysis incomplete: literal could not be decoded"
 const ANALYSIS_INCOMPLETE_UNPARSED_PREFIX = "analysis incomplete:"
 
 function analysis_incomplete_message(path::AbstractString, analyzer::AbstractString)
     return "$ANALYSIS_INCOMPLETE_MSG_PREFIX in $path ($analyzer)"
+end
+
+function analysis_incomplete_literal_decode_message(path::AbstractString, analyzer::AbstractString)
+    return "$ANALYSIS_INCOMPLETE_LITERAL_DECODE_PREFIX in $path ($analyzer)"
 end
 
 function analysis_incomplete_unparsed_message(path::AbstractString, analyzer::AbstractString)
@@ -80,6 +85,26 @@ function push_analysis_incomplete!(
         byte_start,
         byte_end,
         analysis_incomplete_message(path, analyzer),
+    )
+end
+
+function push_analysis_incomplete_literal_decode!(
+        diags::Vector{Violation},
+        policy::PolicyBundle,
+        path::String,
+        source::AbstractString,
+        byte_start::Int,
+        byte_end::Int,
+        analyzer::AbstractString,
+    )
+    return _push_analysis_incomplete_violation!(
+        diags,
+        policy,
+        path,
+        source,
+        byte_start,
+        byte_end,
+        analysis_incomplete_literal_decode_message(path, analyzer),
     )
 end
 

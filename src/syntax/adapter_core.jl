@@ -1,6 +1,8 @@
 # Single boundary for JuliaSyntax tree access from rules (and shared kind constants for syntax/).
 
-using JuliaSyntax: GreenNode, children, head, is_infix_op_call, is_leaf, kind, span, summary
+using JuliaSyntax:
+    ErrorVal, GreenNode, children, head, is_infix_op_call, is_leaf, kind, parse_julia_literal,
+    span, summary
 
 const SyntaxTree = GreenNode
 
@@ -51,6 +53,33 @@ const KWhile = JuliaSyntax.K"while"
 const KLocal = JuliaSyntax.K"local"
 const KLet = JuliaSyntax.K"let"
 const KColonColon = JuliaSyntax.K"::"
+const KCloseParen = JuliaSyntax.K")"
+const KColon = JuliaSyntax.K":"
+const KDollar = JuliaSyntax.K"$"
+const KSubType = JuliaSyntax.K"<:"
+const KHexInt = JuliaSyntax.K"HexInt"
+const KSingleQuote = JuliaSyntax.K"'"
+const KDoubleQuote = JuliaSyntax.K"\""
+const KGenerator = JuliaSyntax.K"generator"
+const KIteration = JuliaSyntax.K"iteration"
+const KIn = JuliaSyntax.K"in"
+const KArrow = JuliaSyntax.K"->"
+const KDo = JuliaSyntax.K"do"
+const KComprehension = JuliaSyntax.K"comprehension"
+const KContinue = JuliaSyntax.K"continue"
+const KBreak = JuliaSyntax.K"break"
+const KQuestion = JuliaSyntax.K"?"
+const KOpenBracket = JuliaSyntax.K"["
+const KCloseBracket = JuliaSyntax.K"]"
+
+const _CALL_ARG_DELIM_KINDS = (KOpenParen, KCloseParen, KComma)
+const _VECT_DELIM_KINDS = (KOpenBracket, KCloseBracket, KComma)
+
+syntax_skip_call_arg_delim(node) = kind(node) in _CALL_ARG_DELIM_KINDS
+
+syntax_skip_vect_delim(node) = kind(node) in _VECT_DELIM_KINDS || syntax_skip_call_arg_delim(node)
+
+syntax_is_string_char_literal_delim(node) = kind(node) in (KSingleQuote, KDoubleQuote)
 
 const _CALL_KINDS = (KCall, KMacrocall, KMacro)
 const _STMT_TRIVIA_KINDS = (KNewlineWs, KSemicolon)
@@ -65,5 +94,5 @@ syntax_is_leaf(node) = is_leaf(node)
 syntax_node_summary(node) = summary(node)
 
 function syntax_interpolation_child(node)::Bool
-    return string(kind(node)) == "\$"
+    return kind(node) == KDollar
 end

@@ -62,8 +62,7 @@ function _shell_call_parts(node::GreenNode, src::AbstractString, pos::Int)
                 return ("", GreenNode[], Int[])
             end
         else
-            sk = string(kind(c))
-            sk in ("()", "inertparen", ",") && continue
+            syntax_skip_call_arg_delim(c) && continue
             push!(args, c)
             push!(argpos, p)
         end
