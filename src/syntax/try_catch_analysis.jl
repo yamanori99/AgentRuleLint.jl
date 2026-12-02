@@ -116,27 +116,6 @@ function _catch_var_type_test(lhs::GreenNode, lpos::Int, src::AbstractString, ca
     return false
 end
 
-function _and_catchvar_isa_rethrow(node::GreenNode, pos::Int, src::AbstractString, catch_var::Union{Nothing, Symbol})
-    if kind(node) == KAnd
-        parts = _nontrivia_children(node, pos)
-        length(parts) >= 2 || return false
-        lhs, lp = parts[1]
-        rhs, rp = parts[end]
-        _catch_var_type_test(lhs, lp, src, catch_var) || return false
-        return kind(rhs) == KCall && _callee_leaf_name(rhs, src, rp) == "rethrow"
-    end
-    infix = _infix_call_operands(node, pos)
-    if infix !== nothing
-        opname = _node_text_trim(infix[2][1], src, infix[2][2])
-        opname == "&&" || return false
-        lhs = infix[1]
-        rhs = infix[3]
-        _catch_var_type_test(lhs[1], lhs[2], src, catch_var) || return false
-        return kind(rhs[1]) == KCall && _callee_leaf_name(rhs[1], src, rhs[2]) == "rethrow"
-    end
-    return false
-end
-
 function _expr_is_catchvar_isa_value(node::GreenNode, pos::Int, src::AbstractString, catch_var::Union{Nothing, Symbol})
     infix = _infix_call_operands(node, pos)
     if infix !== nothing
@@ -148,16 +127,6 @@ function _expr_is_catchvar_isa_value(node::GreenNode, pos::Int, src::AbstractStr
     cn = _callee_name(node, src, pos)
     cn == "isa" || return false
     return _call_first_identifier_arg(node, pos, src) == String(catch_var)
-end
-
-function _single_stmt_catch_not_swallowing(
-        stmt::GreenNode,
-        sp::Int,
-        src::AbstractString,
-        catch_var::Union{Nothing, Symbol},
-    )
-    _and_catchvar_isa_rethrow(stmt, sp, src, catch_var) && return true
-    return _expr_is_catchvar_isa_value(stmt, sp, src, catch_var)
 end
 
 function _or_chain_catchvar_isa_rethrow(node::GreenNode, pos::Int, src::AbstractString, catch_var::Union{Nothing, Symbol})
@@ -199,9 +168,36 @@ function _is_rethrow_or_throw(node::GreenNode, src::AbstractString, pos::Int)
     return leaf == "rethrow" || leaf == "throw"
 end
 
+function _exit_call_first_arg(node::GreenNode, pos::Int, src::AbstractString)
+    kind(node) != KCall && return nothing, 0
+    _callee_leaf_name(node, src, pos) == "exit" || return nothing, 0
+    saw_paren = false
+    for (c, p) in _child_positions(node, pos)[1]
+        if kind(c) == KOpenParen
+            saw_paren = true
+            continue
+        end
+        !saw_paren && continue
+        kind(c) == KComma && continue
+        string(kind(c)) == ")" && break
+        syntax_is_trivia(c) && continue
+        return c, p
+    end
+    return nothing, 0
+end
+
+function _expr_is_exit_nonzero_literal(node::GreenNode, pos::Int, src::AbstractString)
+    arg, ap = _exit_call_first_arg(node, pos, src)
+    arg === nothing && return false
+    kind(arg) == KInteger || return false
+    n = tryparse(Int, _node_text_trim(arg, src, ap))
+    n === nothing && return false
+    return n != 0
+end
+
 function _propagating_call(node::GreenNode, src::AbstractString, pos::Int)
-    leaf = _callee_leaf_name(node, src, pos)
-    return leaf in ("rethrow", "throw", "exit")
+    _expr_is_exit_nonzero_literal(node, pos, src) && return true
+    return _is_rethrow_or_throw(node, src, pos)
 end
 
 function _macrocall_has_exception_kw(node::GreenNode, pos::Int, src::AbstractString)
@@ -327,10 +323,6 @@ function _catch_body_swallows(
     )
     stmts = _block_statements(body, pos)
     isempty(stmts) && return true
-    if length(stmts) == 1
-        st, sp = only(stmts)
-        _single_stmt_catch_not_swallowing(st, sp, src, catch_var) && return false
-    end
     any_non_handling = false
     reachable = true
     for (i, (stmt, sp)) in enumerate(stmts)
@@ -429,6 +421,18 @@ function _catch_returns_catchvar_only(
     return _identifier_name(stmt, src, sp) == String(catch_var)
 end
 
+function _catch_returns_isa_value_only(
+        body::GreenNode,
+        body_pos::Int,
+        src::AbstractString,
+        catch_var::Union{Nothing, Symbol},
+    )
+    stmts = _block_statements(body, body_pos)
+    length(stmts) == 1 || return false
+    stmt, sp = only(stmts)
+    return _expr_is_catchvar_isa_value(stmt, sp, src, catch_var)
+end
+
 function _catch_assigns_catchvar_only(
         body::GreenNode,
         body_pos::Int,
@@ -456,7 +460,8 @@ function _catch_body_other_than_capture(
     length(stmts) != 1 && return true
     return !(
         _catch_returns_catchvar_only(body, body_pos, src, catch_var) ||
-            _catch_assigns_catchvar_only(body, body_pos, src, catch_var) !== nothing
+            _catch_assigns_catchvar_only(body, body_pos, src, catch_var) !== nothing ||
+            _catch_returns_isa_value_only(body, body_pos, src, catch_var)
     )
 end
 
@@ -476,6 +481,7 @@ function _storage_var_for_capture_stmt(
         rhs === nothing && return nothing
         kind(rhs) != KTry && return nothing
         _catch_returns_catchvar_only(body, site.catch_body_pos, src, site.catch_var) ||
+            _catch_returns_isa_value_only(body, site.catch_body_pos, src, site.catch_var) ||
             return nothing
         return sym
     elseif kind(stmt) == KTry && sp == site.try_pos
@@ -1197,8 +1203,49 @@ function _later_linear_test_asserts_var(
     return false
 end
 
+function _macrocall_is_test_on_try(
+        node::GreenNode,
+        pos::Int,
+        src::AbstractString,
+        try_pos::Int,
+    )
+    kind(node) != KMacrocall && return false
+    _macrocall_name(node, src, pos) == "test" || return false
+    for (arg, ap) in _macro_test_args(node, pos)
+        _node_covers_byte(arg, ap, try_pos) && return true
+    end
+    return false
+end
+
+function _collect_nodes_covering_byte(node::GreenNode, pos::Int, target::Int, out::Vector{Tuple{GreenNode, Int}})
+    _node_covers_byte(node, pos, target) || return nothing
+    push!(out, (node, pos))
+    for (c, p) in _child_positions(node, pos)[1]
+        _collect_nodes_covering_byte(c, p, target, out)
+    end
+    return nothing
+end
+
+function _try_isa_value_in_direct_test_macro(
+        tree::GreenNode,
+        src::AbstractString,
+        site::TryCatchSite,
+    )
+    body = site.catch_body
+    body === nothing && return false
+    _catch_returns_isa_value_only(body, site.catch_body_pos, src, site.catch_var) || return false
+    covers = Tuple{GreenNode, Int}[]
+    _collect_nodes_covering_byte(tree, 1, site.try_pos, covers)
+    for (n, p) in covers
+        _macrocall_is_test_on_try(n, p, src, site.try_pos) && return true
+    end
+    return false
+end
+
 function captured_exception_test_asserted(tree::GreenNode, src::AbstractString, site::TryCatchSite)
     ctx = _find_try_capture_context(tree, src, site)
-    ctx === nothing && return false
-    return _later_linear_test_asserts_var(ctx.block, ctx.block_pos, src, ctx.stmt_idx, ctx.storage)
+    if ctx !== nothing
+        return _later_linear_test_asserts_var(ctx.block, ctx.block_pos, src, ctx.stmt_idx, ctx.storage)
+    end
+    return _try_isa_value_in_direct_test_macro(tree, src, site)
 end

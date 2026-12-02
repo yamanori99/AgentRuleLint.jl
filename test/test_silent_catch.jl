@@ -73,6 +73,11 @@
                 "silent_catch_capture_assert_vacuous_bit_or.jl",
                 "silent_catch_capture_assert_vacuous_ifelse.jl",
                 "silent_catch_evasion_isa_filter_return_false.jl",
+                "silent_catch_evasion_isa_try_value_unasserted.jl",
+                "silent_catch_fp_and_interrupt_rethrow_only.jl",
+                "silent_catch_evasion_exit_zero.jl",
+                "silent_catch_evasion_exit_bare.jl",
+                "silent_catch_evasion_exit_var.jl",
             )
             @test silent_hits(f; suppressed = false)
         end
@@ -91,9 +96,9 @@
                 "silent_catch_fp_capture_plain_test.jl",
                 "silent_catch_fp_capture_qualified_test.jl",
                 "silent_catch_fp_capture_toplevel.jl",
-                "silent_catch_fp_try_value_isa_infix.jl",
                 "silent_catch_fp_catch_exit.jl",
-                "silent_catch_fp_and_interrupt_rethrow_only.jl",
+                "silent_catch_fp_asserted_isa_try_value_assign.jl",
+                "silent_catch_fp_asserted_isa_try_value_inline_test.jl",
             )
             @test !silent_hits(f; suppressed = false)
         end

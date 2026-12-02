@@ -389,6 +389,7 @@ function _cli_init(::Vector{String}, ::Dict)
     root = pwd()
     reject_legacy_config_file!(root)
     path = joinpath(root, CONFIG_FILENAME)
+    reject_worktree_symlink_policy_file!(root, CONFIG_FILENAME)
     isfile(path) &&
         throw(ConfigError("config already exists: $CONFIG_FILENAME"))
     write(path, render_init_config())
@@ -595,8 +596,10 @@ function cli_main(args::AbstractVector{<:AbstractString})::Int
             throw(ArgumentError("unknown command: $cmd"))
         end
     catch err
-        err isa InterruptException && rethrow()
-        exit(_emit_fail_closed(err))
+        if err isa InterruptException
+            rethrow()
+        end
+        return _emit_fail_closed(err)
     end
 end
 
@@ -609,7 +612,6 @@ end
         _ = self_check_parser("1 + 1\n")
     catch err
         err isa InterruptException && rethrow()
-        rethrow(err)
     end
 end
 
