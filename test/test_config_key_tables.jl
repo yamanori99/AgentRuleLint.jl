@@ -192,6 +192,10 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
                 "[[project_rules]]\nid = 1\npaths = []\nforbid_literals = []\n",
                 "expected string for 'id' in project_rules[1]",
             ),
+            AgentRuleLint.ConfigValueKind.DOGFOOD_TABLE => (
+                "[dogfood]\nexclude_globs = \"test/corpus/**\"\n",
+                "dogfood.exclude_globs must be an array",
+            ),
         ]
         covered = Set{AgentRuleLint.ConfigValueKind.T}()
         for (kind, (fragment, needle)) in _CASES
@@ -223,6 +227,8 @@ include(joinpath(@__DIR__, "test_config_loader_pins.jl"))
                 "exit_severity = \"warn\"\n"
             elseif entry.key == "presets"
                 "presets = [\"shell-safety\"]\n"
+            elseif entry.key == "dogfood"
+                "[dogfood]\nexclude_globs = [\"test/corpus/**\"]\n"
             else
                 ""
             end
