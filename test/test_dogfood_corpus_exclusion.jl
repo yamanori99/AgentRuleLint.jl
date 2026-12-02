@@ -117,7 +117,6 @@ end
     @testset "src and test drivers do not load corpus (static scan)" begin
         viol = _static_corpus_inclusion_scan(ROOT)
         # Limits: text/regex only; dynamic path construction and include outside src/test_*.jl are not scanned.
-        isempty(viol) || error("corpus inclusion scan violations:\n" * join(viol, "\n"))
-        @test true
+        @test isempty(viol) "$(join(viol, "\n"))"
     end
 end

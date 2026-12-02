@@ -296,13 +296,26 @@ if [[ "${APPROVAL_BY_REVIEW}" -eq 1 ]]; then
   CHECK_APPROVAL_ARGS=(--approval-by-review)
 fi
 
+DOGFOOD_EXCLUDE_ARGS=()
+resolve_dogfood_exclude_args() {
+  local help_text
+  if ! help_text="$(JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_PROJECT}" -m AgentRuleLint --help 2>&1)"; then
+    die_setup "AgentRuleLint --help failed for linter project ${LINTER_PROJECT}"
+  fi
+  if grep -q -- '--dogfood-excludes' <<< "${help_text}"; then
+    DOGFOOD_EXCLUDE_ARGS=(--dogfood-excludes)
+  fi
+  return 0
+}
+resolve_dogfood_exclude_args
+
 run_check() {
   local fmt="$1"
   if [[ "${fmt}" == "json" ]]; then
     JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_PROJECT}" -m AgentRuleLint check \
       --diff "${base_sha}" \
       --config-from "${CONFIG_FROM_REF}" \
-      --dogfood-excludes \
+      ${DOGFOOD_EXCLUDE_ARGS[@]+"${DOGFOOD_EXCLUDE_ARGS[@]}"} \
       ${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"} \
       --format json \
       --output "${OUTPUT_DIR}/dogfood.jsonl" 2> "${OUTPUT_DIR}/json.stderr"
@@ -312,7 +325,7 @@ run_check() {
     JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_PROJECT}" -m AgentRuleLint check \
       --diff "${base_sha}" \
       --config-from "${CONFIG_FROM_REF}" \
-      --dogfood-excludes \
+      ${DOGFOOD_EXCLUDE_ARGS[@]+"${DOGFOOD_EXCLUDE_ARGS[@]}"} \
       ${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"} \
       --format human > "${OUTPUT_DIR}/human.log" 2>&1
     return $?
@@ -320,7 +333,7 @@ run_check() {
   JULIA_LOAD_PATH="@:@stdlib" "${DOGFOOD_JULIA_CMD[@]}" --startup-file=no --project="${LINTER_PROJECT}" -m AgentRuleLint check \
     --diff "${base_sha}" \
     --config-from "${CONFIG_FROM_REF}" \
-    --dogfood-excludes \
+    ${DOGFOOD_EXCLUDE_ARGS[@]+"${DOGFOOD_EXCLUDE_ARGS[@]}"} \
     ${CHECK_APPROVAL_ARGS[@]+"${CHECK_APPROVAL_ARGS[@]}"} \
     --format "${fmt}" > "${OUTPUT_DIR}/${fmt}.log" 2>&1
   return $?
