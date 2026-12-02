@@ -307,6 +307,7 @@ function config_schema()
         entry.required && push!(required, entry.key)
     end
     top_props["rules"] = _rules_section_schema()
+    top_props["run_log"] = _config_table_object_schema(RUN_LOG_CONFIG_TABLE)
     sort!(required)
     return Dict{String, Any}(
         "\$schema" => JSON_SCHEMA_DRAFT,

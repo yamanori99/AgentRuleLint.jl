@@ -667,6 +667,64 @@ function _load_project_rules(raw::Vector)
     return out
 end
 
+function _load_run_log_config(raw::Dict)
+    !haskey(raw, "run_log") && return nothing
+    tbl = raw["run_log"]
+    tbl isa Dict || throw(ConfigError("run_log must be a table"))
+    _reject_unknown_keys!(tbl, RUN_LOG_CONFIG_TABLE, "run_log")
+    path_raw = _require_string(tbl, "path", "run_log")
+    path = normalize_path(path_raw)
+    if isabspath(path_raw) || occursin('\\', String(path_raw)) ||
+            startswith(path, "/") || startswith(path, "../") || path == ".."
+        throw(ConfigError("run_log.path must be a repo-relative directory (got $(repr(path_raw)))"))
+    end
+    return RunLogConfig(path)
+end
+
+function _run_log_files_exclude_glob(log_dir::AbstractString)
+    return "$(normalize_path(log_dir))/*.jsonl"
+end
+
+"""Reject `files.exclude` patterns that hide non-JSONL files under the run-log directory."""
+function _reject_run_log_directory_in_files_exclude!(log_dir::AbstractString, raw::Dict)
+    box = get(raw, "files", nothing)
+    box === nothing && return nothing
+    globs = haskey(box, "exclude") ? _parse_string_array(box["exclude"], "files.exclude") : String[]
+    d = normalize_path(log_dir)
+    auto = _run_log_files_exclude_glob(d)
+    auto_rx = compile_path_glob(auto, "run_log")
+    for (j, g) in enumerate(globs)
+        rx = compile_path_glob(g, "files.exclude[$j]")
+        for probe in ("$d/probe.txt", "$d/probe.jl", "$d/nested/probe.txt")
+            occursin(rx, probe) ||
+                continue
+            throw(
+                ConfigError(
+                    "files.exclude[$j] overlaps run log directory $(repr(d)) (only $(repr(auto)) is excluded automatically)",
+                ),
+            )
+        end
+        if occursin(rx, "$d/probe.jsonl") && string(rx) != string(auto_rx)
+            throw(
+                ConfigError(
+                    "files.exclude[$j] must not list run log JSONL under $(repr(d)) (excluded automatically as $(repr(auto)))",
+                ),
+            )
+        end
+    end
+    return nothing
+end
+
+function _merge_run_log_files_exclude(
+        run_log::Union{Nothing, RunLogConfig},
+        user_regexes::Vector{Regex},
+    )
+    run_log === nothing && return user_regexes
+    auto_rx = compile_path_glob(_run_log_files_exclude_glob(run_log.directory), "run_log")
+    any(r -> string(r) == string(auto_rx), user_regexes) && return user_regexes
+    return vcat(user_regexes, auto_rx)
+end
+
 function _load_files_exclude_regexes(raw::Dict)
     box = get(raw, "files", nothing)
     box === nothing && return Regex[]
@@ -690,6 +748,9 @@ function _reject_unknown_top_level!(raw::Dict)
                 v === nothing && continue
                 v isa Dict || throw(ConfigError("files must be a table"))
             end
+            continue
+        elseif sk == "run_log"
+            v isa Dict || throw(ConfigError("run_log must be a table"))
             continue
         elseif sk == "rules"
             v isa Dict || throw(ConfigError("rules must be a table"))
@@ -738,7 +799,9 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     moved_def = _load_moved_definition_config(presets, rules)
     ptp, pglobs = _protected_paths_config(raw, rules)
     pglobs = merge_agent_instructions_preset_globs(pglobs, raw, rules, presets)
-    files_excludes = _load_files_exclude_regexes(raw)
+    run_log = _load_run_log_config(raw)
+    run_log !== nothing && _reject_run_log_directory_in_files_exclude!(run_log.directory, raw)
+    files_excludes = _merge_run_log_files_exclude(run_log, _load_files_exclude_regexes(raw))
     return PolicyBundle(
         ver,
         exit_sev,
@@ -755,6 +818,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
         config_source,
         ptp,
         pglobs,
+        run_log,
         files_excludes,
     )
 end
@@ -928,6 +992,7 @@ function default_policy(root::AbstractString)
         cs,
         DEFAULT_PROJECT_TOML_POLICY,
         ProtectedGlobEntry[],
+        nothing,
         Regex[],
     )
 end

@@ -48,6 +48,8 @@ const PROJECT_RULE_CONFIG_TABLE = [
     ConfigKeyEntry("do_not", ConfigValueKind.STRING, false),
 ]
 
+const RUN_LOG_CONFIG_TABLE = [ConfigKeyEntry("path", ConfigValueKind.STRING, true)]
+
 const FILES_CONFIG_TABLE = [
     ConfigKeyEntry("exclude", ConfigValueKind.STRING_ARRAY, false),
 ]

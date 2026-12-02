@@ -168,6 +168,7 @@ SCOPE_RULE = "scope-paths"
             base.config_source,
             base.project_toml_policy,
             base.protected_path_globs,
+            base.run_log,
             base.files_exclude_regexes,
         )
         ev = AgentRuleLint.DiffPathEvent('M', "src/x.jl", "")
