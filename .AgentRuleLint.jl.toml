@@ -83,7 +83,7 @@ paths = [
 [[project_rules]]
 id = "no-internal-codename"
 level = "deny"
-paths = ["test/corpus/**", "src/*.jl", "src/syntax/**"]
+paths = ["test/corpus/**", "src/**"]
 forbid_literals = ["INTERNAL_CODENAME"]
 intent = "Keep internal codenames out of public package files."
 do_not = "Split or dynamically concatenate forbidden strings to bypass the check."
