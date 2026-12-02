@@ -5,9 +5,8 @@ const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 run_source_mutation(;
     name = "plain check reads through worktree symlinks again",
     rel_path = "src/diff.jl",
-    needle = raw"    !worktree_abspath_safe_to_read(ap) &&
-        throw(SourceError(\"refusing to read through symlink: $link_path\"))",
-    replacement = "    # symlink read guard removed",
+    needle = "    return !islink(ap)",
+    replacement = "    return true",
     verify = root -> begin
         script = """
         using AgentRuleLint
