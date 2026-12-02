@@ -4,6 +4,19 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Constant folder: char literals, `String([...])` hex bytes, and real JuliaSyntax kinds ([#307](https://github.com/yamanori99/AgentRuleLint.jl/issues/307))
+
+Syntax walks now compare `kind(node)` to `JuliaSyntax.K"..."` constants instead of
+bogus `string(kind)` names such as `"inertparen"` or `"''"`. The constant folder folds
+char literals in `*` / `string(...)`, unwraps nested `parens`, parses underscored
+hex literals, and only folds `String` arguments that are byte vector literals or
+`UInt8[...]` constructors (not indexing `ref`s). Unsupported elements fail closed
+with `nothing` without throwing. Split forbidden literals like `"MAR" * 'K'` are reported.
+
+Comparisons in `try_catch_analysis` that never matched before now use real kinds, so
+`silent-catch` may report differently on user code; this repository's check findings
+did not change.
+
 ### Ceilings exclude forbid-level rules ([#292](https://github.com/yamanori99/AgentRuleLint.jl/issues/292))
 
 **[CI-breaking]** `ratchet --write` no longer writes `[violations]` or `[expects]`
