@@ -140,6 +140,10 @@
                   echo "julia version 1.13.4"
                   exit 0
                 fi
+                if [[ "$*" == *"-m AgentRuleLint --help"* ]] || [[ "$*" == *"-m AgentRuleLint"*" --help"* ]]; then
+                  echo "  --dogfood-excludes            Apply dogfood.exclude_globs from config (scripts/dogfood.sh only)"
+                  exit 0
+                fi
                 if [[ "$*" != *"AgentRuleLint check"* ]]; then
                   echo "fake julia: unexpected args: $*" >&2
                   exit 125
@@ -156,6 +160,7 @@
                     --config-from) cfg_arg="$2"; shift 2 ;;
                     --output) out_arg="$2"; shift 2 ;;
                     --approval-by-review) approval_by_review=1; shift ;;
+                    --dogfood-excludes) shift ;;
                     *) shift ;;
                   esac
                 done
