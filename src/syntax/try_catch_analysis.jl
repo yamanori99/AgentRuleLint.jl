@@ -179,7 +179,7 @@ function _exit_call_first_arg(node::GreenNode, pos::Int, src::AbstractString)
         end
         !saw_paren && continue
         kind(c) == KComma && continue
-        string(kind(c)) == ")" && break
+        kind(c) == KCloseParen && break
         syntax_is_trivia(c) && continue
         return c, p
     end
