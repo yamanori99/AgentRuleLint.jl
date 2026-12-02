@@ -58,8 +58,22 @@ function run_log_started_at_rfc3339(t::RunLogInstant)
     return "$(t.year)-$(_pad2(t.month))-$(_pad2(t.day))T$(_pad2(t.hour)):$(_pad2(t.minute)):$(_pad2(t.second))Z"
 end
 
-function run_log_filename(t::RunLogInstant, head_short::String)
-    return "$(run_log_filename_stamp(t))-$(head_short).jsonl"
+"""Prefix for invocation argv paths that are not under the repository root."""
+const RUN_LOG_OUTSIDE_REPO_ARGV_PREFIX = "<outside>/"
+
+const RUN_LOG_MAX_FILENAME_COLLISIONS = 1000
+
+function run_log_filename_stem(t::RunLogInstant, head_short::String)
+    return "$(run_log_filename_stamp(t))-$(head_short)"
+end
+
+function allocate_run_log_filename(log_dir::AbstractString, t::RunLogInstant, head_short::String)
+    stem = run_log_filename_stem(t, head_short)
+    for n in 0:RUN_LOG_MAX_FILENAME_COLLISIONS
+        fname = n == 0 ? "$stem.jsonl" : "$stem-$n.jsonl"
+        isfile(joinpath(log_dir, fname)) || return fname
+    end
+    throw(ConfigError("run log: too many files named like $stem (refusing to overwrite)"))
 end
 
 function _run_log_path_token(root::AbstractString, raw::AbstractString)
@@ -75,7 +89,8 @@ end
 """
     relativize_invocation_path(root, path) -> String
 
-Repo-relative path for run log argv; fails closed on absolute paths outside the repo.
+Repo-relative path for run log argv; paths outside the repo become
+`RUN_LOG_OUTSIDE_REPO_ARGV_PREFIX` plus the basename only (no home or absolute paths).
 """
 function relativize_invocation_path(root::AbstractString, raw::AbstractString)
     root = abspath(String(root))
@@ -88,10 +103,10 @@ function relativize_invocation_path(root::AbstractString, raw::AbstractString)
     rel = try
         relpath(ap, root)
     catch
-        throw(ConfigError("run log: invocation path is not under repository root: $(repr(raw))"))
+        return RUN_LOG_OUTSIDE_REPO_ARGV_PREFIX * basename(ap)
     end
-    if startswith(rel, "..") || occursin('/', "..")
-        throw(ConfigError("run log: invocation path is not under repository root: $(repr(raw))"))
+    if startswith(rel, "..")
+        return RUN_LOG_OUTSIDE_REPO_ARGV_PREFIX * basename(ap)
     end
     return normalize_path(rel)
 end
@@ -124,11 +139,6 @@ end
 
 function run_log_enabled(policy::PolicyBundle)
     return policy.run_log !== nothing
-end
-
-"""Policy for run-log enablement and path (working-tree config; not `--config-from` policy)."""
-function resolve_run_log_policy(root::AbstractString; config_path = nothing)
-    return resolve_policy(root; config_path = config_path, config_from = nothing)
 end
 
 function git_head_short_sha(root::AbstractString)
@@ -252,11 +262,9 @@ function write_run_log_file!(
         rel = policy.run_log === nothing ? log_dir : policy.run_log.directory
         throw(ConfigError("run log: cannot create directory $rel: $(format_error(err))"))
     end
-    fname = run_log_filename(started_at, String(head_short))
+    fname = allocate_run_log_filename(log_dir, started_at, String(head_short))
     rel_file = relpath(joinpath(log_dir, fname), root)
     ap = joinpath(log_dir, fname)
-    isfile(ap) &&
-        throw(ConfigError("run log file already exists: $rel_file (refusing to overwrite)"))
     text = format_run_log_json(result, meta)
     try
         write(ap, text)
@@ -315,4 +323,21 @@ function write_run_log_for_early_exit!(
         started_at,
         collected.head_short,
     )
+end
+
+function rethrow_preserving_with_run_log_failure(primary, log_err)
+    suffix = "run log write failed: $(format_error(log_err))"
+    if primary isa ConfigError
+        throw(ConfigError(primary.msg * "; " * suffix))
+    elseif primary isa GitError
+        throw(GitError(primary.msg * "; " * suffix))
+    elseif primary isa SourceError
+        throw(SourceError(primary.msg * "; " * suffix))
+    elseif primary isa ArgumentError
+        throw(ArgumentError(string(primary) * "; " * suffix))
+    elseif primary isa InternalError
+        throw(InternalError(primary.msg * "; " * suffix, primary.bt))
+    else
+        rethrow(primary)
+    end
 end

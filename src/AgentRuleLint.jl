@@ -362,7 +362,13 @@ function _cli_check(positional::Vector{String}, opts, full_argv::Vector{String})
     paths = isempty(positional) ? String[] : positional
     started_at = run_log_now_utc()
     diff_base = _resolve_diff_kw(opts)
-    run_log_policy = resolve_run_log_policy(root; config_path = opts[:config_path])
+    run_log_policy, _ = resolve_check_policy(
+        root;
+        config_path = opts[:config_path],
+        config_from = opts[:config_from],
+        diff_base = diff_base,
+        worktree_config = opts[:worktree_config],
+    )
     try
         opts[:exit_severity] !== nothing && _parse_exit_severity_cli(opts[:exit_severity])
         validate_policy_source_kwargs(;
@@ -401,16 +407,21 @@ function _cli_check(positional::Vector{String}, opts, full_argv::Vector{String})
     catch err
         if run_log_enabled(run_log_policy)
             ec = exit_code_for_error(err)
-            write_run_log_for_early_exit!(
-                root,
-                run_log_policy,
-                ec,
-                err;
-                argv = full_argv,
-                started_at = started_at,
-                diff_base = diff_base,
-                config_source = run_log_policy.config_source,
-            )
+            try
+                write_run_log_for_early_exit!(
+                    root,
+                    run_log_policy,
+                    ec,
+                    err;
+                    argv = full_argv,
+                    started_at = started_at,
+                    diff_base = diff_base,
+                    config_source = run_log_policy.config_source,
+                )
+            catch log_err
+                log_err isa InterruptException && rethrow()
+                rethrow_preserving_with_run_log_failure(err, log_err)
+            end
         end
         rethrow(err)
     end
