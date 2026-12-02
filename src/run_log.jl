@@ -66,7 +66,7 @@ function _run_log_path_token(root::AbstractString, raw::AbstractString)
     s = String(raw)
     startswith(s, "-") && return s
     if occursin('/', s) || occursin('\\', s) || endswith(lowercase(s), ".toml") ||
-        endswith(lowercase(s), ".jl") || isabspath(s)
+            endswith(lowercase(s), ".jl") || isabspath(s)
         return relativize_invocation_path(root, s)
     end
     return s

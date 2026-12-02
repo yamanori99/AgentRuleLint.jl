@@ -602,7 +602,7 @@ function _load_run_log_config(raw::Dict)
     path_raw = _require_string(tbl, "path", "run_log")
     path = normalize_path(path_raw)
     if isabspath(path_raw) || occursin('\\', String(path_raw)) ||
-        startswith(path, "/") || startswith(path, "../") || path == ".."
+            startswith(path, "/") || startswith(path, "../") || path == ".."
         throw(ConfigError("run_log.path must be a repo-relative directory (got $(repr(path_raw)))"))
     end
     return RunLogConfig(path)

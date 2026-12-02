@@ -129,7 +129,7 @@ end
                 @test haskey(log_hdr, "head_sha")
                 @test all(!occursin(homedir(), a) for a in log_hdr["invocation_argv"])
                 @test log_objs[end] == json_objs[end]
-                @test log_objs[2:end - 1] == json_objs[2:end - 1]
+                @test log_objs[2:(end - 1)] == json_objs[2:(end - 1)]
                 fname = only(filter(f -> endswith(f, ".jsonl"), readdir(joinpath(dir, "runlog"))))
                 @test occursin(r"^\d{8}T\d{6}Z-[0-9a-f]{7}\.jsonl$", fname)
             end
