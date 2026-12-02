@@ -51,7 +51,7 @@ end
 
 @testset "dogfood corpus exclusion" begin
     @testset "repo config files.exclude pinned" begin
-        raw = AgentRuleLint.load_toml_file(_REPO_CFG)
+        raw = AgentRuleLint.load_toml_file(ROOT, _REPO_CFG)
         box = get(raw, "files", nothing)
         @test box isa Dict
         globs = get(box, "exclude", nothing)
@@ -59,8 +59,8 @@ end
     end
 
     @testset "corpus golden config matches repo except files.exclude" begin
-        repo_raw = AgentRuleLint.load_toml_file(_REPO_CFG)
-        corpus_raw = AgentRuleLint.load_toml_file(_CORPUS_CFG)
+        repo_raw = AgentRuleLint.load_toml_file(ROOT, _REPO_CFG)
+        corpus_raw = AgentRuleLint.load_toml_file(ROOT, _CORPUS_CFG)
         @test _config_without_files_exclude(repo_raw) == corpus_raw
         @test !haskey(corpus_raw, "files")
         policy = AgentRuleLint.resolve_policy(ROOT; config_path = _CORPUS_CFG)
