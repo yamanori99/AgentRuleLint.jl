@@ -420,6 +420,7 @@ function _cli_check(positional::Vector{String}, opts, full_argv::Vector{String})
                 )
             catch log_err
                 log_err isa InterruptException && rethrow()
+                log_err isa ConfigError || rethrow(log_err)
                 rethrow_preserving_with_run_log_failure(err, log_err)
             end
         end

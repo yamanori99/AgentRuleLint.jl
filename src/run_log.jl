@@ -76,6 +76,14 @@ function allocate_run_log_filename(log_dir::AbstractString, t::RunLogInstant, he
     throw(ConfigError("run log: too many files named like $stem (refusing to overwrite)"))
 end
 
+function _path_under_repo(root::AbstractString, ap::AbstractString)
+    r = abspath(String(root))
+    p = abspath(String(ap))
+    length(p) >= length(r) || return false
+    p[1:length(r)] == r || return false
+    return length(p) == length(r) || p[length(r) + 1] in ('/', '\\')
+end
+
 function _run_log_path_token(root::AbstractString, raw::AbstractString)
     s = String(raw)
     startswith(s, "-") && return s
@@ -100,15 +108,8 @@ function relativize_invocation_path(root::AbstractString, raw::AbstractString)
         return norm
     end
     ap = abspath(s)
-    rel = try
-        relpath(ap, root)
-    catch
-        return RUN_LOG_OUTSIDE_REPO_ARGV_PREFIX * basename(ap)
-    end
-    if startswith(rel, "..")
-        return RUN_LOG_OUTSIDE_REPO_ARGV_PREFIX * basename(ap)
-    end
-    return normalize_path(rel)
+    _path_under_repo(root, ap) || return RUN_LOG_OUTSIDE_REPO_ARGV_PREFIX * basename(ap)
+    return normalize_path(relpath(ap, root))
 end
 
 function relativize_check_argv(root::AbstractString, argv::Vector{String})
