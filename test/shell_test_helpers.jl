@@ -219,8 +219,8 @@ function shell_fake_julia_dogfood_env(bindir::AbstractString)::String
     bindir = abspath(String(bindir))
     stub = shell_fake_julia_stub_path(bindir)
     if Sys.iswindows()
-        bash = shell_bash_executable()
-        return string(shell_bash_path_for_argv(bash), ' ', shell_bash_path_for_argv(stub))
+        # dogfood reads DOGFOOD_JULIA with whitespace split; use `bash` on PATH, not a path with spaces.
+        return string("bash ", shell_bash_path_for_argv(stub))
     end
     return stub
 end
