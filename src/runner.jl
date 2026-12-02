@@ -36,15 +36,16 @@ function discover_lint_file_set(
         for p in paths
             p = normalize_path(p)
             ap = isabspath(p) ? p : joinpath(root, p)
-            if isfile(ap)
+            if islink(ap)
                 rel = normalize_path(relpath(ap, root))
-                selected_for_lint(rel, project_regexes) || continue
+                push!(out, rel)
+            elseif worktree_abspath_safe_to_read(ap) && isfile(ap)
+                rel = normalize_path(relpath(ap, root))
                 push!(out, rel)
             elseif isdir(ap)
-                for (dir, _, files) in walkdir(ap)
+                for (dir, _, files) in walkdir(ap; follow_symlinks = false)
                     for f in files
                         rel = normalize_path(relpath(joinpath(dir, f), root))
-                        selected_for_lint(rel, project_regexes) || continue
                         push!(out, rel)
                     end
                 end
@@ -55,7 +56,8 @@ function discover_lint_file_set(
         if !counts_known
             return LintFileSet(rels, nothing, nothing, 0)
         end
-        _, n_tracked, n_untracked = _classify_lint_paths(root, rels, tracked_set, project_regexes)
+        n_tracked = count(p -> p in tracked_set, rels)
+        n_untracked = length(rels) - n_tracked
         return LintFileSet(rels, n_tracked, n_untracked, 0)
     end
     diff_base !== nothing && return git_diff_lint_file_set(root, diff_base, project_regexes)
@@ -64,7 +66,7 @@ end
 
 # All scanned targets must be valid UTF-8 (`isvalid(String, bytes)`); invalid bytes
 # fail closed before any rule runs (not via incidental JuliaSyntax errors on non-.jl).
-function read_parsed_file(root::AbstractString, relpath::AbstractString; follow_symlinks::Bool = true)
+function read_parsed_file(root::AbstractString, relpath::AbstractString; follow_symlinks::Bool = false)
     ap = joinpath(root, relpath)
     if !follow_symlinks && islink(ap)
         raw = read_worktree_symlink_text(ap)
@@ -72,10 +74,7 @@ function read_parsed_file(root::AbstractString, relpath::AbstractString; follow_
         norm = normalize_source(raw)
         return ParsedFile(String(relpath), raw, norm)
     end
-    !isfile(ap) && throw(SourceError("file not found: $relpath"))
-    bytes = read(ap)
-    isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
-    raw = String(bytes)
+    raw = read_worktree_lint_string(root, relpath)
     norm = normalize_source(raw)
     return ParsedFile(String(relpath), raw, norm)
 end
@@ -137,14 +136,16 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     diff_scope = diff_base === nothing ? nothing : build_diff_scope(root, diff_base)
     project_regexes = project_rule_path_regexes(policy)
     lint_set = discover_lint_file_set(root; paths = paths_kw, diff_base = diff_base, project_regexes = project_regexes)
-    rel_files = lint_set.paths
+    lint_paths_all = lint_set.paths
+    rel_files = copy(lint_paths_all)
     apply_files_exclude = get(kwargs, :apply_files_exclude, true)
     if isempty(paths_kw) && apply_files_exclude
         rel_files = filter_files_excluded_paths(rel_files, policy.files_exclude_regexes)
     end
+    filter_redundant_worktree_symlinks!(rel_files, root)
     validate_user_lint_paths!(root, user_paths_given, rel_files)
 
-    follow_symlinks = diff_base === nothing
+    follow_symlinks = false
     contexts = FileContext[
         build_file_context(root, rel, parse_syntax; follow_symlinks = follow_symlinks) for rel in rel_files
     ]
@@ -225,6 +226,8 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         append!(all_diags, enforce_diff_symlinks(root, diff_base, policy))
         append!(all_diags, enforce_protected_paths(root, diff_base, policy))
         append!(all_diags, enforce_moved_definitions(root, diff_base, policy, parse_syntax))
+    else
+        append!(all_diags, enforce_plain_worktree_symlinks(root, policy, lint_paths_all))
     end
     if allow_paths !== nothing
         base = something(diff_base)
@@ -285,7 +288,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         d.rule_id == MANIFEST_SYNC_RULE || continue
         d.path in keys(sources) && continue
         ap = joinpath(root, d.path)
-        isfile(ap) || continue
+        worktree_abspath_safe_to_read(ap) && isfile(ap) || continue
         sources[d.path] = normalize_source(read(ap, String))
     end
     attach_rule_fix!(all_diags, policy)

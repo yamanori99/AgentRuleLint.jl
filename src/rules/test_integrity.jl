@@ -1148,8 +1148,8 @@ function _read_suite_test_file(
     end
     ap = joinpath(abspath(root), norm)
     isfile(ap) || return nothing
-    worktree_path_is_symlink(root, norm) && return nothing
-    src = normalize_source(read(ap, String))
+    worktree_path_safe_to_read(root, norm) || return nothing
+    src = normalize_source(read_worktree_lint_string(root, norm))
     tree = _parse_suite_source(src, norm, syntax_version; fail_closed_parse = fail_closed_parse)
     tree === nothing && return nothing
     return (src, tree)
@@ -1375,7 +1375,7 @@ function _push_assertion_ratchet_incomplete!(
         raw =
             worktree_path_is_symlink(root, RUNTESTS_REL) ?
             read_worktree_symlink_text(ap) :
-            read(ap, String)
+            read_worktree_lint_string(root, RUNTESTS_REL)
         head_src = normalize_source(String(raw))
     end
     isempty(head_src) && (head_src = " ")
@@ -1672,7 +1672,7 @@ function _head_runtests_normalized(contexts::Vector{FileContext}, root::Abstract
     raw =
         worktree_path_is_symlink(root, RUNTESTS_REL) ?
         read_worktree_symlink_text(ap) :
-        read(ap, String)
+        read_worktree_lint_string(root, RUNTESTS_REL)
     return normalize_source(String(raw))
 end
 
@@ -1725,7 +1725,7 @@ function _diff_anchor_for_deleted(diff_scope::DiffScope, contexts::Vector{FileCo
         src =
             worktree_path_is_symlink(root, RUNTESTS_REL) ?
             read_worktree_symlink_text(ap) :
-            read(ap, String)
+            read_worktree_lint_string(root, RUNTESTS_REL)
         return (RUNTESTS_REL, normalize_source(String(src)))
     end
     for f in diff_scope.files

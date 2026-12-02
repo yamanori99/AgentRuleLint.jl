@@ -46,9 +46,8 @@ function format_human_loc(d::Violation)
 end
 
 function source_line_at(root::AbstractString, d::Violation)
-    path = joinpath(root, d.path)
-    !isfile(path) && return ""
-    source = normalize_source(read(path, String))
+    source = read_worktree_display_source(root, d.path)
+    isempty(source) && return ""
     lines = split(source, '\n')
     d.anchor_line > length(lines) && return ""
     return String(lines[d.anchor_line])
@@ -295,9 +294,8 @@ function attach_rule_fix!(diags::Vector{Violation}, policy::PolicyBundle)
 end
 
 function snippet_for_violation(root::AbstractString, d::Violation)
-    path = joinpath(root, d.path)
-    !isfile(path) && return ""
-    source = normalize_source(read(path, String))
+    source = read_worktree_display_source(root, d.path)
+    isempty(source) && return ""
     lines = split(source, '\n')
     d.anchor_line > length(lines) && return ""
     line = String(lines[d.anchor_line])

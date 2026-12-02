@@ -327,7 +327,7 @@ end
     end
 
     @testset "symlinks vs main walkdir" begin
-        @testset "tracked symlink to file outside repo is checked" begin
+        @testset "tracked symlink to file outside repo is reported not followed (#339)" begin
             dir = abspath(mktempdir())
             outside = abspath(mktempdir())
             try
@@ -339,14 +339,16 @@ end
                 run_git_cmd(dir, "add", "linked.jl"; cwd = dir)
                 git_commit_all!(dir, "base")
                 res = AgentRuleLint.check(dir)
-                @test _has_literal_hit(res, "linked.jl")
+                @test !_has_literal_hit(res, "linked.jl")
+                rule = AgentRuleLint.DIFF_SYMLINK_RULE
+                @test any(d -> d.rule_id == rule && d.path == "linked.jl" && !d.suppressed, res.violations)
             finally
                 rm(dir, recursive = true, force = true)
                 rm(outside, recursive = true, force = true)
             end
         end
 
-        @testset "dangling tracked symlink fails on read (same as walkdir)" begin
+        @testset "dangling tracked symlink is reported (#339)" begin
             dir = abspath(mktempdir())
             try
                 init_git_repo!(dir)
@@ -354,8 +356,10 @@ end
                 symlink("no-such-target.jl", joinpath(dir, "dangling.jl"))
                 run_git_cmd(dir, "add", "dangling.jl"; cwd = dir)
                 git_commit_all!(dir, "base")
-                # Main walkdir listed the symlink name then `read` failed with SourceError.
-                @test_throws AgentRuleLint.SourceError AgentRuleLint.check(dir)
+                res = AgentRuleLint.check(dir)
+                rule = AgentRuleLint.DIFF_SYMLINK_RULE
+                @test any(d -> d.rule_id == rule && d.path == "dangling.jl" && !d.suppressed, res.violations)
+                @test res.exit_code == 1
             finally
                 rm(dir, recursive = true, force = true)
             end

@@ -5,7 +5,7 @@ const _DETECT = _MUTATION_VERIFY_DETECTED_EXIT
 run_source_mutation(;
     name = "diff mode follows symlink targets again",
     rel_path = "src/runner.jl",
-    needle = "    follow_symlinks = diff_base === nothing",
+    needle = "    follow_symlinks = false",
     replacement = "    follow_symlinks = true",
     verify = root -> begin
         script = """

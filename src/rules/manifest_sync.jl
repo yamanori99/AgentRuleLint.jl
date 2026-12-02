@@ -62,6 +62,8 @@ end
 
 function _read_worktree_text(root::AbstractString, relpath::AbstractString)
     ap = joinpath(root, relpath)
+    !worktree_path_safe_to_read(root, relpath) &&
+        throw(SourceError("refusing to read through symlink: $relpath"))
     !isfile(ap) && throw(SourceError("tracked file missing on disk: $relpath"))
     bytes = read(ap)
     isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))

@@ -23,7 +23,7 @@
       "enabled_by_default": true,
       "id": "diff-symlink",
       "preset": null,
-      "title": "changed symlink in --diff"
+      "title": "worktree symlink (not followed)"
     },
     {
       "classification": "exact",

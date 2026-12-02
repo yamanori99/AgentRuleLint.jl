@@ -83,6 +83,78 @@ function read_worktree_symlink_text(ap::AbstractString)
     return endswith(payload, '\n') ? payload : payload * '\n'
 end
 
+"""True when lint may read file bytes at `link_path` (never through a symlink inode)."""
+function worktree_path_safe_to_read(root::AbstractString, link_path::AbstractString)
+    return !islink(joinpath(abspath(root), String(link_path)))
+end
+
+"""True when lint may read file bytes at absolute path `ap` (never through a symlink inode)."""
+function worktree_abspath_safe_to_read(ap::AbstractString)
+    return !islink(ap)
+end
+
+"""Repo-relative target of a worktree symlink; `nothing` when the target is outside `root`."""
+function worktree_symlink_target_relpath(root::AbstractString, link_path::AbstractString)
+    ap = joinpath(abspath(root), String(link_path))
+    islink(ap) || return nothing
+    link_text = String(readlink(ap))
+    target_ap = abspath(joinpath(dirname(ap), link_text))
+    root_ap = abspath(root)
+    root_prefix = string(root_ap, '/')
+    !(target_ap == root_ap || startswith(target_ap, root_prefix)) && return nothing
+    target_rel = Base.relpath(target_ap, root_ap)
+    startswith(target_rel, "..") && return nothing
+    return normalize_path(target_rel)
+end
+
+"""
+    worktree_symlink_redundant_in_lint_set(root, relpath, path_set)
+
+When a symlink points at another lint path that is a regular file, lint the target only.
+"""
+function worktree_symlink_redundant_in_lint_set(
+        root::AbstractString,
+        link_path::AbstractString,
+        path_set::Set{String},
+    )
+    target = worktree_symlink_target_relpath(root, link_path)
+    target === nothing && return false
+    target in path_set || return false
+    return worktree_path_safe_to_read(root, target)
+end
+
+function filter_redundant_worktree_symlinks!(paths::Vector{String}, root::AbstractString)
+    path_set = Set(paths)
+    filter!(p -> !worktree_symlink_redundant_in_lint_set(root, p, path_set), paths)
+    return paths
+end
+
+"""Read lint file bytes without following symlink targets."""
+function read_worktree_lint_bytes(root::AbstractString, link_path::AbstractString)
+    ap = joinpath(abspath(root), String(link_path))
+    !worktree_abspath_safe_to_read(ap) &&
+        throw(SourceError("refusing to read through symlink: $link_path"))
+    isdir(ap) && throw(SourceError("expected a regular file: $link_path"))
+    !isfile(ap) && throw(SourceError("file not found: $link_path"))
+    bytes = read(ap)
+    isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $link_path"))
+    return bytes
+end
+
+function read_worktree_lint_string(root::AbstractString, link_path::AbstractString)
+    return String(read_worktree_lint_bytes(root, link_path))
+end
+
+"""Source text for display (symlink link text when `link_path` is a symlink)."""
+function read_worktree_display_source(root::AbstractString, link_path::AbstractString)
+    ap = joinpath(abspath(root), String(link_path))
+    if islink(ap)
+        return normalize_source(read_worktree_symlink_text(ap))
+    end
+    isfile(ap) || return ""
+    return normalize_source(String(read(ap)))
+end
+
 """Changed lines for a destination path present on disk (status `A` / `R` / `C`)."""
 function _whole_destination_changed_lines(root::AbstractString, path::AbstractString)
     ap = joinpath(root, path)
@@ -90,7 +162,7 @@ function _whole_destination_changed_lines(root::AbstractString, path::AbstractSt
         n = _newline_delimited_line_count(read_worktree_symlink_text(ap))
         return Set{Int}(1:max(n, 1))
     end
-    if isfile(ap)
+    if worktree_abspath_safe_to_read(ap) && isfile(ap)
         n = _newline_delimited_line_count(read(ap, String))
         return Set{Int}(1:max(n, 1))
     end

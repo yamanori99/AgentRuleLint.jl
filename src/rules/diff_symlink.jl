@@ -1,4 +1,4 @@
-# Built-in `diff-symlink`: `--diff` reports changed worktree symlinks for human review.
+# Built-in `diff-symlink`: report worktree symlinks for human review (plain and `--diff`).
 
 const DIFF_SYMLINK_RULE = "diff-symlink"
 
@@ -25,16 +25,23 @@ function _diff_symlink_span(root::AbstractString, path::AbstractString)
     return span_from_byte_range(text, 1, min(2, ncodeunits(text)))
 end
 
+function _diff_symlink_plain_message()
+    return "tracked symlink (reason: plain check does not follow symlink targets; review or leave for the owner)"
+end
+
 function _diff_symlink_diag(
         root::AbstractString,
         path::String,
-        status::Char,
+        status::Union{Char, Nothing},
         policy::PolicyBundle,
     )
     spec = _diff_symlink_spec(policy)
-    word = _diff_symlink_status_word(status)
+    word = status === nothing ? "tracked" : _diff_symlink_status_word(status)
     span = _diff_symlink_span(root, path)
-    message = "$word symlink (reason: `--diff` does not follow symlink targets; review or leave for the owner)"
+    message =
+        status === nothing ?
+        _diff_symlink_plain_message() :
+        "$word symlink (reason: `--diff` does not follow symlink targets; review or leave for the owner)"
     eff = _effective_rule_level(policy, spec.level)
     return Violation(
         DIFF_SYMLINK_RULE,
@@ -71,15 +78,38 @@ function enforce_diff_symlinks(root::AbstractString, base::AbstractString, polic
     return out
 end
 
+"""
+    enforce_plain_worktree_symlinks(root, policy, paths)
+
+Plain-scoped: report worktree symlinks in the lint file set (never dereference targets).
+"""
+function enforce_plain_worktree_symlinks(
+        root::AbstractString,
+        policy::PolicyBundle,
+        paths::Vector{String},
+    )
+    _diff_symlink_spec(policy)
+    path_set = Set(normalize_path.(paths))
+    out = Violation[]
+    for p in paths
+        p = normalize_path(p)
+        worktree_path_is_symlink(root, p) || continue
+        worktree_symlink_redundant_in_lint_set(root, p, path_set) && continue
+        push!(out, _diff_symlink_diag(root, p, nothing, policy))
+    end
+    return out
+end
+
 const _DIFF_SYMLINK_EXPLAIN_DETAIL = """
-Runs only with `--diff <base>`. Reports each changed, added, or typechanged worktree
-symlink in the diff. Symlink targets are not read or linted.
+Reports worktree symlinks instead of reading symlink targets. Under `--diff <base>`, each
+changed, added, or typechanged symlink in the diff is reported. Plain `check` reports every
+symlink in the lint file set except when the target is another lint path (the target is
+linted on its own).
 
-Findings use disposition `needs-human-approval`. Without `--approval-by-review`, they
-count toward exit like a `deny`-level rule. With `--approval-by-review`, they are listed
-in the review section and do not set a non-zero exit by themselves.
-
-Plain `check` without `--diff` is unchanged (symlinks may still be followed elsewhere).
+Symlink targets are not read or linted. Findings use disposition `needs-human-approval`.
+Without `--approval-by-review`, they count toward exit like a `deny`-level rule. With
+`--approval-by-review`, they are listed in the review section and do not set a non-zero
+exit by themselves.
 """
 
 function diff_symlink_explain_extra()
@@ -90,10 +120,10 @@ const DIFF_SYMLINK_RULE_DEF = RuleDef(
     DIFF_SYMLINK_RULE,
     Origin.AGENTRULELINT,
     Level.DENY,
-    "Surface changed symlinks in --diff for owner review instead of following targets.",
-    "Retarget or add symlinks to slip changes past diff-scoped lint.",
+    "Surface worktree symlinks for owner review instead of following symlink targets.",
+    "Retarget or add symlinks to slip changes past lint or to read outside the repository.",
     "Revert the symlink change, or leave it for the owner to approve with --approval-by-review.",
-    "changed symlink in --diff",
+    "worktree symlink (not followed)",
     RuleClassification.EXACT,
     Dict{Symbol, String}(),
     "diff_symlink.jl",

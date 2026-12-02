@@ -164,7 +164,7 @@
         end
     end
 
-    @testset "plain check still follows symlinks (regression)" begin
+    @testset "plain check reports outside symlink (#339)" begin
         dir = abspath(mktempdir())
         outside = abspath(mktempdir())
         try
@@ -174,7 +174,7 @@
             symlink(joinpath(outside, "out.jl"), joinpath(dir, "linked.jl"))
             git_commit_all!(dir, "base")
             res = AgentRuleLint.check(dir)
-            @test isempty(_symlink_hits(res))
+            @test length(_symlink_hits(res)) == 1
             lit = filter(
                 d ->
                 d.rule_id == "project/diff-literal" &&
@@ -182,7 +182,7 @@
                     !d.suppressed,
                 res.violations,
             )
-            @test length(lit) == 1
+            @test isempty(lit)
         finally
             rm(dir, recursive = true, force = true)
             rm(outside, recursive = true, force = true)
