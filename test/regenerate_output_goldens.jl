@@ -9,6 +9,7 @@ include(joinpath(TEST_DIR, "golden_test_helpers.jl"))
 include(joinpath(TEST_DIR, "git_test_helpers.jl"))
 
 const OUTPUT_GOLDEN_DIR = joinpath(ROOT, "test", "goldens", "output")
+const OUTPUT_GOLDEN_CORPUS_CONFIG = joinpath(ROOT, "test", ".AgentRuleLint.corpus.toml")
 const OUTPUT_GOLDEN_WIDTH = 80
 const OUTPUT_GOLDEN_EXPLAIN_IDS = (
     "analysis-incomplete",
@@ -74,7 +75,7 @@ function _write_explain_goldens(golden_dir::AbstractString, ids; root::AbstractS
 end
 
 function main()
-    _write_check_goldens(OUTPUT_GOLDEN_DIR, ROOT)
+    _write_check_goldens(OUTPUT_GOLDEN_DIR, ROOT; config_path = OUTPUT_GOLDEN_CORPUS_CONFIG)
     _write_explain_goldens(OUTPUT_GOLDEN_DIR, OUTPUT_GOLDEN_EXPLAIN_IDS; root = ROOT)
 
     tmp = _temp_corpus_root()
