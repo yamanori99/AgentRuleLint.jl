@@ -26,7 +26,7 @@ end
 function _validate_jsonl_lines!(text::AbstractString)
     full = JSON.parse(read(_JSONL_SCHEMA_PATH, String); dicttype = Dict{String, Any})
     validator = Schema(Dict("\$defs" => full["\$defs"], "oneOf" => full["items"]["oneOf"]))
-  header_required = Set(full["\$defs"]["header"]["required"])
+    header_required = Set(full["\$defs"]["header"]["required"])
     for (i, line) in enumerate(split(strip(text), '\n'; keepempty = false))
         obj = JSON.parse(line; dicttype = Dict{String, Any})
         if String(obj["type"]) == "header"
