@@ -38,8 +38,7 @@ function _call_positional_args(node::GreenNode, pos::Int)
     out = Tuple{GreenNode, Int}[]
     for (c, cp) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
-        sk = string(kind(c))
-        sk in ("()", "inertparen", ",") && continue
+        syntax_skip_call_arg_delim(c) && continue
         push!(out, (c, cp))
     end
     return out
@@ -53,7 +52,7 @@ function _infix_call_operands(node::GreenNode, pos::Int)
 end
 
 function _expr_isa_any_trivial(node::GreenNode, src::AbstractString, pos::Int)
-    if string(kind(node)) in (":<:", "<:")
+    if kind(node) == KSubType
         parts = _nontrivia_children(node, pos)
         length(parts) == 2 || return false
         return _type_is_any(parts[2][1], src, parts[2][2])
@@ -124,7 +123,7 @@ function _same_expr_triple_identity(opname::AbstractString, node::GreenNode, pos
 end
 
 function _unwrap_parentheses(node::GreenNode, pos::Int)
-    while string(kind(node)) in ("()", "inertparen", "parens")
+    while kind(node) == KParens
         children = _nontrivia_children(node, pos)
         length(children) == 1 || return (node, pos)
         node, pos = children[1]
@@ -190,7 +189,7 @@ function _expr_contains_interpolation(node::GreenNode, pos::Int)
     end
     for (c, cp) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
-        string(kind(c)) == "\$" && return true
+        kind(c) == KDollar && return true
         syntax_interpolation_child(c) && return true
         _expr_contains_interpolation(c, cp) && return true
     end

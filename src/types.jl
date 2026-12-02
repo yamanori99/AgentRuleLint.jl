@@ -394,16 +394,24 @@ end
 
 """Result of a constant-fold collection walk (`budget_exceeded` means analysis was truncated).
 
+`literal_decode_failed` means a literal leaf could not be decoded (fail-closed for forbid-literal folding).
 `at_byte` is the last fold-walk byte offset when the budget was exhausted (1 if not).
 """
 struct FoldCollectResult
     folds::Vector{FoldedStringExpr}
     budget_exceeded::Bool
+    literal_decode_failed::Bool
     at_byte::Int
-end
 
-FoldCollectResult(folds::Vector{FoldedStringExpr}, budget_exceeded::Bool) =
-    FoldCollectResult(folds, budget_exceeded, 1)
+    function FoldCollectResult(
+            folds::Vector{FoldedStringExpr},
+            budget_exceeded::Bool,
+            at_byte::Int;
+            literal_decode_failed::Bool = false,
+        )
+        return new(folds, budget_exceeded, literal_decode_failed, at_byte)
+    end
+end
 
 const KEBAB_ID = r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
 

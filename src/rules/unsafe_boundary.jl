@@ -108,8 +108,7 @@ function _call_expr_parts(node::SyntaxTree, src::AbstractString, pos::Int)
                 return ("", SyntaxTree[], Int[])
             end
         else
-            sk = string(syntax_kind(c))
-            sk in ("()", "inertparen", ",") && continue
+            syntax_skip_call_arg_delim(c) && continue
             push!(args, c)
             push!(argpos, p)
         end
@@ -155,8 +154,7 @@ function _is_static_eval_arg(node::SyntaxTree, src::AbstractString, pos::Int)
         any = false
         for (c, p) in _walk_kids(node, pos)
             syntax_is_trivia(c) && continue
-            sk = string(syntax_kind(c))
-            sk in ("()", ",") && continue
+            syntax_skip_call_arg_delim(c) && continue
             any = true
             _is_static_eval_arg(c, src, p) || return false
         end
