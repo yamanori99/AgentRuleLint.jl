@@ -16,6 +16,19 @@
       ],
       "type": "string"
     },
+    "files": {
+      "additionalProperties": false,
+      "properties": {
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
     "presets": {
       "items": {
         "enum": [

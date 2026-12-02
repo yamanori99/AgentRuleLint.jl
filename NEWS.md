@@ -4,6 +4,13 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Config: `[files] exclude` for default scans ([#344](https://github.com/yamanori99/AgentRuleLint.jl/pull/344))
+
+**[CI-breaking]** Optional top-level `[files] exclude` replaces the removed
+`[dogfood] exclude_globs`. Globs apply only when `check` discovers files (no
+explicit `paths` argument). `check --diff` uses `files.exclude` from the config
+at the diff base ref via `--config-from`.
+
 ### `--diff` reports changed symlinks for review ([#305](https://github.com/yamanori99/AgentRuleLint.jl/issues/305))
 
 **[CI-breaking]** Under `--diff`, symlink paths in the diff are no longer dereferenced.

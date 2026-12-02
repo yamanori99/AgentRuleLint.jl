@@ -667,11 +667,29 @@ function _load_project_rules(raw::Vector)
     return out
 end
 
+function _load_files_exclude_regexes(raw::Dict)
+    box = get(raw, "files", nothing)
+    box === nothing && return Regex[]
+    box isa Dict || throw(ConfigError("files must be a table"))
+    _reject_unknown_keys!(box, FILES_CONFIG_TABLE, "files")
+    haskey(box, "exclude") || return Regex[]
+    globs = _parse_string_array(box["exclude"], "files.exclude")
+    out = Regex[]
+    for (j, g) in enumerate(globs)
+        push!(out, compile_path_glob(g, "files.exclude[$j]"))
+    end
+    return out
+end
+
 function _reject_unknown_top_level!(raw::Dict)
     top_keys = config_key_names(TOP_LEVEL_CONFIG_TABLE)
     for (k, v) in raw
         sk = String(k)
         if sk in top_keys
+            if sk == "files"
+                v === nothing && continue
+                v isa Dict || throw(ConfigError("files must be a table"))
+            end
             continue
         elseif sk == "rules"
             v isa Dict || throw(ConfigError("rules must be a table"))
@@ -720,6 +738,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     moved_def = _load_moved_definition_config(presets, rules)
     ptp, pglobs = _protected_paths_config(raw, rules)
     pglobs = merge_agent_instructions_preset_globs(pglobs, raw, rules, presets)
+    files_excludes = _load_files_exclude_regexes(raw)
     return PolicyBundle(
         ver,
         exit_sev,
@@ -736,6 +755,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
         config_source,
         ptp,
         pglobs,
+        files_excludes,
     )
 end
 
@@ -908,6 +928,7 @@ function default_policy(root::AbstractString)
         cs,
         DEFAULT_PROJECT_TOML_POLICY,
         ProtectedGlobEntry[],
+        Regex[],
     )
 end
 

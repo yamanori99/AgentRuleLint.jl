@@ -18,6 +18,7 @@
 # no_config / minimal_config files they affect.
 
 const OUTPUT_GOLDEN_DIR = joinpath(ROOT, "test", "goldens", "output")
+const OUTPUT_GOLDEN_CORPUS_CONFIG = joinpath(ROOT, "test", ".AgentRuleLint.corpus.toml")
 const OUTPUT_GOLDEN_WIDTH = 80
 # Text normalization helpers live in test/golden_test_helpers.jl (init_code).
 const OUTPUT_GOLDEN_EXPLAIN_IDS = (
@@ -176,7 +177,11 @@ end
         @test occursin(ver, json)
     end
     @testset "repo config: check human/json over test/corpus" begin
-        _assert_check_goldens(OUTPUT_GOLDEN_DIR, ROOT)
+        _assert_check_goldens(
+            OUTPUT_GOLDEN_DIR,
+            ROOT;
+            config_path = OUTPUT_GOLDEN_CORPUS_CONFIG,
+        )
     end
 
     @testset "repo config: explain goldens" begin

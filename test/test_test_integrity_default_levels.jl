@@ -48,6 +48,7 @@ function _ti_policy_bundle(rule_level)
         base.config_source,
         base.project_toml_policy,
         base.protected_path_globs,
+        base.files_exclude_regexes,
     )
 end
 

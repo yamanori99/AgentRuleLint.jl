@@ -138,6 +138,10 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     project_regexes = project_rule_path_regexes(policy)
     lint_set = discover_lint_file_set(root; paths = paths_kw, diff_base = diff_base, project_regexes = project_regexes)
     rel_files = lint_set.paths
+    apply_files_exclude = get(kwargs, :apply_files_exclude, true)
+    if isempty(paths_kw) && apply_files_exclude
+        rel_files = filter_files_excluded_paths(rel_files, policy.files_exclude_regexes)
+    end
     validate_user_lint_paths!(root, user_paths_given, rel_files)
 
     follow_symlinks = diff_base === nothing
