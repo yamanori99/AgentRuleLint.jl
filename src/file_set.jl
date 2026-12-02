@@ -131,7 +131,15 @@ function git_diff_lint_file_set(root::AbstractString, base::AbstractString, proj
     tracked = git_tracked_files(root)
     tracked_set = Set(tracked)
     combined = String[p for (st, p) in _git_diff_entries_plus_untracked(root, base) if st != 'D']
+    in_diff = copy(combined)
     combined, n_skipped = _filter_paths_readable_in_worktree(root, combined)
+    if n_skipped > 0
+        kept = Set(combined)
+        for p in in_diff
+            p in kept && continue
+            throw(SourceError("file not found: $p"))
+        end
+    end
     paths, n_tracked, n_untracked = _classify_lint_paths(root, combined, tracked_set, project_regexes)
     return LintFileSet(paths, n_tracked, n_untracked, n_skipped)
 end
