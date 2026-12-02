@@ -8,10 +8,18 @@
       "pattern": "^[0-9]+\\.[0-9]+$",
       "type": "string"
     },
-    "dogfood": {
+    "exit_severity": {
+      "enum": [
+        "deny",
+        "forbid",
+        "warn"
+      ],
+      "type": "string"
+    },
+    "files": {
       "additionalProperties": false,
       "properties": {
-        "exclude_globs": {
+        "exclude": {
           "items": {
             "type": "string"
           },
@@ -20,14 +28,6 @@
       },
       "required": [],
       "type": "object"
-    },
-    "exit_severity": {
-      "enum": [
-        "deny",
-        "forbid",
-        "warn"
-      ],
-      "type": "string"
     },
     "presets": {
       "items": {
@@ -105,6 +105,22 @@
           "type": "object"
         },
         "ceiling-ratchet": {
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "enum": [
+                "allow",
+                "deny",
+                "forbid",
+                "warn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "diff-symlink": {
           "additionalProperties": false,
           "properties": {
             "level": {

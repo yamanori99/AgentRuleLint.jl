@@ -28,6 +28,12 @@ agentrulelint init
 is reported, so an agent cannot relax the rules on its own. Without a config
 file, the linter uses the same rules that `init` writes.
 
+Optional `[files] exclude = [...]` lists path globs omitted from plain `check`
+and from `check --diff` when you do not pass explicit paths. Those globs apply
+only to the default file set; naming paths on the command line still lints
+them. Under `--diff`, the config at the diff base ref supplies `files.exclude`
+(the working-tree config does not widen it).
+
 ## Run
 
 ```sh

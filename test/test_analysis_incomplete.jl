@@ -5,6 +5,7 @@
         partial = AgentRuleLint.collect_folded_string_exprs(tree, src; max_steps = 15)
         @test !isempty(partial.folds)
         @test partial.budget_exceeded
+        @test !partial.literal_decode_failed
         cmd_src = "Cmd([$(join(fill("\"a\"", 200), ", "))])\n"
         cmd_tree = AgentRuleLint.parse_source(cmd_src; syntax_version = VERSION)
         cmd_partial = AgentRuleLint.collect_cmd_string_literals(cmd_tree, cmd_src; max_steps = 15)

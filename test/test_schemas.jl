@@ -219,9 +219,9 @@ function _build_loader_dict_for_site(root::Dict, site::_ConfigSchemaKeySite)
         _apply_config_schema_site!(raw, site, items)
         return raw
     end
-    if site.path == ["dogfood"]
-        dog = get!(raw, "dogfood", Dict{String, Any}())
-        dog[site.key] = _minimal_schema_example_value(site.prop_schema)
+    if site.path == ["files"]
+        files = get!(raw, "files", Dict{String, Any}())
+        files[site.key] = _minimal_schema_example_value(site.prop_schema)
         return raw
     end
     error("unhandled config schema site path $(site.path) key $(site.key)")

@@ -1,6 +1,6 @@
 const _REPO_CFG = joinpath(ROOT, ".AgentRuleLint.jl.toml")
 const _CORPUS_CFG = joinpath(ROOT, "test", ".AgentRuleLint.corpus.toml")
-const _DOGFOOD_EXCLUDE_PIN = ["test/corpus/**"]
+const _FILES_EXCLUDE_PIN = ["test/corpus/**"]
 
 const _CORPUS_LOAD_PATTERNS = (
     r"\binclude\s*\(\s*[^)]*test/corpus" => "include(...test/corpus...)",
@@ -43,20 +43,28 @@ function _ver_cfg(body::AbstractString)
     return "agentrulelint_version = \"0.1\"\n" * body
 end
 
+function _config_without_files_exclude(raw::Dict)
+    out = Dict(k => v for (k, v) in raw)
+    delete!(out, "files")
+    return out
+end
+
 @testset "dogfood corpus exclusion" begin
-    @testset "repo config dogfood.exclude_globs pinned" begin
+    @testset "repo config files.exclude pinned" begin
         raw = AgentRuleLint.load_toml_file(_REPO_CFG)
-        box = get(raw, "dogfood", nothing)
+        box = get(raw, "files", nothing)
         @test box isa Dict
-        globs = get(box, "exclude_globs", nothing)
-        @test globs == _DOGFOOD_EXCLUDE_PIN
+        globs = get(box, "exclude", nothing)
+        @test globs == _FILES_EXCLUDE_PIN
     end
 
-    @testset "corpus golden config has no dogfood excludes" begin
-        raw = AgentRuleLint.load_toml_file(_CORPUS_CFG)
-        @test !haskey(raw, "dogfood")
+    @testset "corpus golden config matches repo except files.exclude" begin
+        repo_raw = AgentRuleLint.load_toml_file(_REPO_CFG)
+        corpus_raw = AgentRuleLint.load_toml_file(_CORPUS_CFG)
+        @test _config_without_files_exclude(repo_raw) == corpus_raw
+        @test !haskey(corpus_raw, "files")
         policy = AgentRuleLint.resolve_policy(ROOT; config_path = _CORPUS_CFG)
-        @test isempty(policy.dogfood_exclude_regexes)
+        @test isempty(policy.files_exclude_regexes)
     end
 
     @testset "default scan excludes corpus via config; explicit paths keep corpus" begin
@@ -83,7 +91,7 @@ end
         @test !isempty(non_corpus)
     end
 
-    @testset "CLI --config-from on diff ignores HEAD widened exclude_globs" begin
+    @testset "CLI --config-from on diff ignores HEAD widened files.exclude" begin
         dir = abspath(mktempdir())
         try
             init_git_repo!(dir)
@@ -100,8 +108,8 @@ end
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
                 _ver_cfg(
                     """
-                    [dogfood]
-                    exclude_globs = ["test/corpus/**"]
+                    [files]
+                    exclude = ["test/corpus/**"]
 
                     [rules.silent-catch]
                     level = "deny"
@@ -114,8 +122,8 @@ end
                 joinpath(dir, ".AgentRuleLint.jl.toml"),
                 _ver_cfg(
                     """
-                    [dogfood]
-                    exclude_globs = ["test/corpus/**", "src.jl"]
+                    [files]
+                    exclude = ["test/corpus/**", "src.jl"]
 
                     [rules.silent-catch]
                     level = "deny"

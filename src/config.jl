@@ -14,7 +14,9 @@ end
 
 function reject_legacy_config_file!(root::AbstractString)
     root = abspath(String(root))
-    isfile(joinpath(root, LEGACY_CONFIG_FILENAME)) && throw(legacy_config_rename_error())
+    reject_worktree_symlink_policy_file!(root, LEGACY_CONFIG_FILENAME)
+    legacy = joinpath(root, LEGACY_CONFIG_FILENAME)
+    isfile(legacy) && throw(legacy_config_rename_error())
     return nothing
 end
 
@@ -28,6 +30,7 @@ end
 const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
     "analysis-incomplete",
     "ceiling-ratchet",
+    "diff-symlink",
     "protected-paths",
     "expect-audit",
     "silent-catch",
@@ -240,10 +243,77 @@ function load_toml_string(toml_string::String, path_label::String)
     end
 end
 
-function load_toml_file(path::String)
-    isfile(path) || throw(ConfigError("config not found: $path"))
+function _policy_path_under_repo(root::AbstractString, ap::AbstractString)
+    root_prefix = rstrip(root, '/') * "/"
+    return ap == root || startswith(ap, root_prefix)
+end
+
+function _platform_reparse_point_path(p::AbstractString)
+    if Sys.isunix()
+        ap = abspath(String(p))
+        return ap == "/var" || ap == "/tmp" || ap == "/private/var" || ap == "/private/tmp"
+    end
+    return false
+end
+
+function _reject_outside_policy_symlinks!(ap::AbstractString)
+    cur = abspath(String(ap))
+    while true
+        islink(cur) &&
+            !_platform_reparse_point_path(cur) &&
+            throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
+        parent = dirname(cur)
+        parent == cur && break
+        cur = parent
+    end
+    return nothing
+end
+
+function _reject_policy_path_symlink_components!(
+        ap::AbstractString,
+        anchor::AbstractString,
+        parts::AbstractVector{<:AbstractString},
+    )
+    cur = anchor
+    for part in parts
+        cur = joinpath(cur, part)
+        islink(cur) && throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
+    end
+    return nothing
+end
+
+"""
+    reject_worktree_symlink_policy_file!(root, path)
+
+Fail closed when any path component to a config or ceilings file is a symlink (before any read).
+Worktree-relative paths are checked from `root` through each segment; paths outside the
+repository use the same segment walk on `abspath(path)` up to the filesystem root (or drive root
+on Windows). Outside the worktree, ancestors are inspected with `islink` (not followed) up to the
+volume root; known platform reparse points such as `/var` and `/tmp` on macOS are skipped so
+absolute `--config` paths behave as on `main` while user-created symlinks on the path are rejected.
+Git blob reads are unaffected.
+"""
+function reject_worktree_symlink_policy_file!(root::AbstractString, path::AbstractString)
+    root = abspath(String(root))
+    raw = String(path)
+    ap = isabspath(raw) ? abspath(raw) : abspath(joinpath(root, normalize_path(raw)))
+    if _policy_path_under_repo(root, ap)
+        rel = relpath(ap, root)
+        rel == "." && return nothing
+        parts = collect(split(rel, '/'; keepempty = false))
+        _reject_policy_path_symlink_components!(ap, root, parts)
+    else
+        _reject_outside_policy_symlinks!(ap)
+    end
+    return nothing
+end
+
+function load_toml_file(root::AbstractString, path::String)
+    reject_worktree_symlink_policy_file!(root, path)
+    ap = isabspath(path) ? abspath(path) : abspath(joinpath(abspath(root), normalize_path(path)))
+    isfile(ap) || throw(ConfigError("config not found: $path"))
     try
-        return TOML.parsefile(path)
+        return TOML.parsefile(ap)
     catch err
         err isa InterruptException && rethrow()
         throw(SourceError("TOML parse error in $path: $(format_error(err))"))
@@ -513,6 +583,9 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     if get(rules, PROTECTED_PATHS_RULE, nothing) === nothing
         rules[PROTECTED_PATHS_RULE] = rule_def_to_spec(PROTECTED_PATHS_RULE_DEF)
     end
+    if get(rules, DIFF_SYMLINK_RULE, nothing) === nothing
+        rules[DIFF_SYMLINK_RULE] = rule_def_to_spec(DIFF_SYMLINK_RULE_DEF)
+    end
     if get(rules, CEILING_RATCHET_RULE, nothing) === nothing
         rules[CEILING_RATCHET_RULE] = rule_def_to_spec(CEILING_RATCHET_RULE_DEF)
     end
@@ -594,16 +667,16 @@ function _load_project_rules(raw::Vector)
     return out
 end
 
-function _load_dogfood_exclude_regexes(raw::Dict)
-    box = get(raw, "dogfood", nothing)
+function _load_files_exclude_regexes(raw::Dict)
+    box = get(raw, "files", nothing)
     box === nothing && return Regex[]
-    box isa Dict || throw(ConfigError("dogfood must be a table"))
-    _reject_unknown_keys!(box, DOGFOOD_CONFIG_TABLE, "dogfood")
-    haskey(box, "exclude_globs") || return Regex[]
-    globs = _parse_string_array(box["exclude_globs"], "dogfood.exclude_globs")
+    box isa Dict || throw(ConfigError("files must be a table"))
+    _reject_unknown_keys!(box, FILES_CONFIG_TABLE, "files")
+    haskey(box, "exclude") || return Regex[]
+    globs = _parse_string_array(box["exclude"], "files.exclude")
     out = Regex[]
     for (j, g) in enumerate(globs)
-        push!(out, compile_path_glob(g, "dogfood.exclude_globs[$j]"))
+        push!(out, compile_path_glob(g, "files.exclude[$j]"))
     end
     return out
 end
@@ -613,9 +686,9 @@ function _reject_unknown_top_level!(raw::Dict)
     for (k, v) in raw
         sk = String(k)
         if sk in top_keys
-            if sk == "dogfood"
+            if sk == "files"
                 v === nothing && continue
-                v isa Dict || throw(ConfigError("dogfood must be a table"))
+                v isa Dict || throw(ConfigError("files must be a table"))
             end
             continue
         elseif sk == "rules"
@@ -665,7 +738,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
     moved_def = _load_moved_definition_config(presets, rules)
     ptp, pglobs = _protected_paths_config(raw, rules)
     pglobs = merge_agent_instructions_preset_globs(pglobs, raw, rules, presets)
-    dogfood_excludes = _load_dogfood_exclude_regexes(raw)
+    files_excludes = _load_files_exclude_regexes(raw)
     return PolicyBundle(
         ver,
         exit_sev,
@@ -682,7 +755,7 @@ function build_policy(raw::Dict, config_path::String, config_source::ConfigSourc
         config_source,
         ptp,
         pglobs,
-        dogfood_excludes,
+        files_excludes,
     )
 end
 
@@ -693,7 +766,7 @@ end
 function load_policy(root::AbstractString; config_path = nothing)
     root = abspath(String(root))
     cfg = something(config_path, joinpath(root, CONFIG_FILENAME))
-    raw = load_toml_file(cfg)
+    raw = load_toml_file(root, cfg)
     rel = relpath(cfg, root)
     cs = ConfigSource(ConfigSourceKind.PATH, rel, "", "")
     return policy_from_dict(raw, cfg; config_source = cs)
@@ -865,6 +938,7 @@ function resolve_policy(root::AbstractString; config_path = nothing, config_from
     end
     reject_legacy_config_file!(root)
     given, cfg = resolve_user_config_path(root, config_path)
+    reject_worktree_symlink_policy_file!(root, cfg)
     if isfile(cfg)
         return load_policy(root; config_path = cfg)
     end

@@ -89,8 +89,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          julia --startup-file=no --project=. -e 'using Pkg; Pkg.build()'
-          echo "${HOME}/.julia/bin" >> "${GITHUB_PATH}"
+          depot="$(julia --startup-file=no -e 'print(DEPOT_PATH[1])')"
+          julia --startup-file=no --project=. -e 'using Pkg; Pkg.Apps.develop(path=abspath("."))'
+          echo "${depot}/bin" >> "${GITHUB_PATH}"
 
       - name: Assert Windows unsupported-platform guard
         if: runner.os == 'Windows'
@@ -99,11 +100,13 @@ jobs:
           WANT_MSG: "unsupported platform: Windows (AgentRuleLint 0.1.0 supports macOS and Linux only; see https://github.com/yamanori99/AgentRuleLint.jl/issues/99)"
         run: |
           set -euo pipefail
-          export PATH="${HOME}/.julia/bin:${PATH}"
-          command -v agentrulelint >/dev/null || {
-            echo "daily windows guard: agentrulelint not on PATH after Pkg.build()" >&2
+          depot="$(julia --startup-file=no -e 'print(DEPOT_PATH[1])')"
+          shim="${depot}/bin/agentrulelint.bat"
+          if [[ ! -f "${shim}" ]]; then
+            echo "daily windows guard: missing app shim ${shim} (expected Pkg.Apps.develop launcher)" >&2
+            ls -la "${depot}/bin"
             exit 1
-          }
+          fi
           tmpdir="$(mktemp -d)"
           trap 'rm -rf "${tmpdir}"' EXIT
           git -C "${tmpdir}" init -q
@@ -112,7 +115,7 @@ jobs:
           out="$(mktemp)"
           trap 'rm -rf "${tmpdir}"; rm -f "${out}"' EXIT
           set +e
-          ( cd "${tmpdir}" && agentrulelint check ) >"${out}" 2>&1
+          ( cd "${tmpdir}" && "${shim}" check ) >"${out}" 2>&1
           code=$?
           set -e
           if [[ "${code}" -ne 2 ]]; then

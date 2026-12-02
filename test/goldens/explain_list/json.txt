@@ -19,6 +19,14 @@
     },
     {
       "classification": "exact",
+      "default_level": "deny",
+      "enabled_by_default": true,
+      "id": "diff-symlink",
+      "preset": null,
+      "title": "changed symlink in --diff"
+    },
+    {
+      "classification": "exact",
       "default_level": "forbid",
       "enabled_by_default": true,
       "id": "expect-audit",

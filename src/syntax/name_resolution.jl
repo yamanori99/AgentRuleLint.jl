@@ -18,7 +18,7 @@ function _syntax_quote_symbol_leaf(node::GreenNode, src::AbstractString, pos::In
                 syntax_is_trivia(pc) && continue
                 kind(pc) == KIdentifier && return _syntax_ident_leaf(pc, src, pcp)
             end
-        elseif kind(c) == KAt || string(kind(c)) == ":"
+        elseif kind(c) == KAt || kind(c) == KColon
             continue
         end
     end
@@ -147,8 +147,7 @@ function syntax_call_callee_name(node::GreenNode, src::AbstractString, pos::Int)
     kind(node) != KCall && return ""
     for (c, cp) in _child_positions(node, pos)[1]
         syntax_is_trivia(c) && continue
-        sk = string(kind(c))
-        sk in ("()", "inertparen") && continue
+        syntax_skip_call_arg_delim(c) && continue
         return syntax_expr_callee_leaf(c, src, cp)
     end
     return ""

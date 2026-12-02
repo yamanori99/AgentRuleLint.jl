@@ -4,6 +4,40 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Config: `[files] exclude` for default scans ([#344](https://github.com/yamanori99/AgentRuleLint.jl/pull/344))
+
+**[CI-breaking]** Optional top-level `[files] exclude` replaces the removed
+`[dogfood] exclude_globs`. Globs apply only when `check` discovers files (no
+explicit `paths` argument). `check --diff` uses `files.exclude` from the config
+at the diff base ref via `--config-from`.
+
+### `--diff` reports changed symlinks for review ([#305](https://github.com/yamanori99/AgentRuleLint.jl/issues/305))
+
+**[CI-breaking]** Under `--diff`, symlink paths in the diff are no longer dereferenced.
+The built-in `diff-symlink` rule (default `deny`, disposition `needs-human-approval`)
+reports them instead. Use `--approval-by-review` to list them without failing the run.
+
+### Reject symlink config and ceilings paths ([#338](https://github.com/yamanori99/AgentRuleLint.jl/issues/338))
+
+**[CI-breaking]** `.AgentRuleLint.jl.toml` and `.agentrulelint/ceilings.toml`
+must be regular files in the worktree. A symlink at either path is a `ConfigError`
+(exit 2). This closes a fail-open where a committed symlink could load policy
+from outside the repository without a git diff. Git blob reads at a ref are
+unchanged.
+
+### Constant folder: char literals, `String([...])` hex bytes, and real JuliaSyntax kinds ([#307](https://github.com/yamanori99/AgentRuleLint.jl/issues/307))
+
+Syntax walks now compare `kind(node)` to `JuliaSyntax.K"..."` constants instead of
+bogus `string(kind)` names such as `"inertparen"` or `"''"`. The constant folder folds
+char literals in `*` / `string(...)`, unwraps nested `parens`, parses underscored
+hex literals, and only folds `String` arguments that are byte vector literals or
+`UInt8[...]` constructors (not indexing `ref`s). Unsupported elements fail closed
+with `nothing` without throwing. Split forbidden literals like `"MAR" * 'K'` are reported.
+
+Comparisons in `try_catch_analysis` that never matched before now use real kinds, so
+`silent-catch` may report differently on user code; this repository's check findings
+did not change.
+
 ### Ceilings exclude forbid-level rules ([#292](https://github.com/yamanori99/AgentRuleLint.jl/issues/292))
 
 **[CI-breaking]** `ratchet --write` no longer writes `[violations]` or `[expects]`
