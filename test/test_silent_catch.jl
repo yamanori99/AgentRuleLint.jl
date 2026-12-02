@@ -76,7 +76,7 @@
                 "silent_catch_evasion_isa_try_value_unasserted.jl",
                 "silent_catch_evasion_and_interrupt_rethrow_only.jl",
                 "silent_catch_evasion_anonymous_catch_exit_zero.jl",
-                "silent_catch_evasion_anonymous_try_isa_unasserted.jl",
+                "silent_catch_evasion_anonymous_try_isa_value.jl",
                 "silent_catch_evasion_exit_zero.jl",
                 "silent_catch_evasion_exit_bare.jl",
                 "silent_catch_evasion_exit_var.jl",
