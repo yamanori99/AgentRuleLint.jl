@@ -230,6 +230,46 @@ end
         end
     end
 
+    @testset "regular --config outside repository (absolute)" begin
+        dir = mktempdir()
+        outside = mktempdir()
+        try
+            _init_repo!(dir)
+            cfg = joinpath(outside, "outside.toml")
+            write(cfg, _minimal_config_body())
+            res = AgentRuleLint.check(dir; config_path = cfg)
+            @test res.exit_code == 0
+            ec = cd(dir) do
+                AgentRuleLint.cli_main(["check", "--config", cfg])
+            end
+            @test ec == 0
+        finally
+            rm(dir, recursive = true, force = true)
+            rm(outside, recursive = true, force = true)
+        end
+    end
+
+    @testset "--config outside repository via symlinked parent" begin
+        dir = mktempdir()
+        outside = mktempdir()
+        bridge = mktempdir()
+        try
+            _init_repo!(dir)
+            write(joinpath(outside, "cfg.toml"), _minimal_config_body())
+            symlink(outside, joinpath(bridge, "via_link"))
+            cfg = joinpath(bridge, "via_link", "cfg.toml")
+            _expect_symlink_config_error(() -> AgentRuleLint.check(dir; config_path = cfg))
+            ec = cd(dir) do
+                AgentRuleLint.cli_main(["check", "--config", cfg])
+            end
+            @test ec == 2
+        finally
+            rm(dir, recursive = true, force = true)
+            rm(outside, recursive = true, force = true)
+            rm(bridge, recursive = true, force = true)
+        end
+    end
+
     @testset "ratchet --write with regular ceilings" begin
         dir = mktempdir()
         try

@@ -14,14 +14,14 @@ function _apply_symlink_guard_removal!(root::AbstractString)
     cfg = replace(
         cfg,
         """
-    for part in split(rel, '/'; keepempty = false)
-        cur = joinpath(cur, part)
-        islink(cur) && throw(ConfigError("\$ap must be a regular file (symlinks are not allowed)"))
-    end
-""" =>
+            for part in parts
+                cur = joinpath(cur, part)
+                islink(cur) && throw(ConfigError("\$ap must be a regular file (symlinks are not allowed)"))
+            end
+        """ =>
             """
-    islink(ap) && throw(ConfigError("\$ap must be a regular file (symlinks are not allowed)"))
-""";
+                islink(ap) && throw(ConfigError("\$ap must be a regular file (symlinks are not allowed)"))
+            """;
         count = 1,
     )
     write(cfg_path, cfg)

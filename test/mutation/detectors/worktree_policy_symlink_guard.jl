@@ -5,7 +5,7 @@ const run_git_cmd = AgentRuleLint.run_git_cmd
 function _detector_repo!()
     dir = mktempdir()
     outside = mktempdir()
-    try
+    return try
         run_git_cmd(dir, "init", "-q", "-b", "main"; cwd = dir)
         run_git_cmd(dir, "config", "user.email", "mut@test"; cwd = dir)
         run_git_cmd(dir, "config", "user.name", "mut"; cwd = dir)
