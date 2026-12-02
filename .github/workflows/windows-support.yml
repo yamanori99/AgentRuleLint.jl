@@ -103,6 +103,7 @@ jobs:
         shell: bash
         run: julia --startup-file=no --project=test/runic_env -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
 
+      # Pkg.test runs shell-script tests via Git Bash (same as scripts/dogfood.sh on Windows).
       - name: Run full test suite
         shell: bash
         run: julia --startup-file=no --project=. --color=yes -e 'using Pkg; Pkg.test()'

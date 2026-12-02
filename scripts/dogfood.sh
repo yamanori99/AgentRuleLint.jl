@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Run AgentRuleLint check --diff using the base-branch linter package (dogfood).
 #
+# On Windows, run under Git Bash (Git for Windows). GitHub Actions windows-latest
+# runners include it; without Git Bash, setup cannot run this script.
+#
 #   ./scripts/dogfood.sh [BASE_REF [OUTPUT_DIR [FORMATS]]]
 #
 # BASE_REF defaults to origin/main (CI: origin/${GITHUB_BASE_REF}).
@@ -62,10 +65,18 @@ fail_usage() {
   exit 2
 }
 
+dogfood_root_is_absolute() {
+  local candidate="$1"
+  [[ "${candidate}" == /* ]] && return 0
+  [[ "${candidate}" =~ ^[A-Za-z]:[/\\] ]] && return 0
+  return 1
+}
+
 resolve_repository_root() {
   if [[ -n "${DOGFOOD_ROOT:-}" ]]; then
     local candidate="${DOGFOOD_ROOT}"
-    [[ "${candidate}" == /* ]] || fail_usage "DOGFOOD_ROOT must be an absolute path (got: ${candidate})"
+    dogfood_root_is_absolute "${candidate}" \
+      || fail_usage "DOGFOOD_ROOT must be an absolute path (got: ${candidate})"
     [[ -d "${candidate}" ]] || fail_usage "DOGFOOD_ROOT is not an existing directory (got: ${candidate})"
     git -C "${candidate}" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
       || fail_usage "DOGFOOD_ROOT is not a git work tree (got: ${candidate})"

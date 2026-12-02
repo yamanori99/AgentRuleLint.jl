@@ -58,6 +58,7 @@ const init_code = quote
     const run_git_cmd = AgentRuleLint.run_git_cmd
     const read_git_cmd = AgentRuleLint.read_git_cmd
     include($(joinpath(TEST_DIR, "git_test_helpers.jl")))
+    include($(joinpath(TEST_DIR, "shell_test_helpers.jl")))
     using Test
     using Aqua
     using JSON
