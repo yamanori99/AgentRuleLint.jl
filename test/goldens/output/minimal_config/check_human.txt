@@ -1,11 +1,13 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  silent-catch (64): catch block swallows exceptions
+  silent-catch (65): catch block swallows exceptions
   fix: Catch only the expected exception type; rethrow() otherwise.
         test/corpus/expect_above_catch.jl:1:1 `try`
           no rethrow or throw on an unhandled path
         test/corpus/expect_above_catch_suppress.jl:1:1 `try`
+          catch binding named with a leading underscore is never rethrown
+        test/corpus/expect_blank_line_before_try.jl:3:1 `try`
           catch binding named with a leading underscore is never rethrown
         test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
           no rethrow or throw on an unhandled path
@@ -193,7 +195,7 @@ Must fix:
           boundary value alias (invokelatest)
         test/corpus/unsafe_value_alias.jl:13:16 `eval`
           boundary value reference (eval)
-  expect-audit (20): invalid or misplaced expect comment
+  expect-audit (23): invalid or misplaced expect comment
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
         test/corpus/block_expect.jl:1:1 `#= block agentrulelint-expect: expect…`
@@ -212,6 +214,10 @@ Must fix:
           expect not anchored to rule target syntax
         test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/…`
           blank line breaking expect attachment (unused)
+        test/corpus/expect_blank_line_before_try.jl:1:1 `# agentrulelint-expec…`
+          blank line breaking expect attachment (unused)
+        test/corpus/expect_blank_line_before_try.jl:1:1 `# agentrulelint-expec…`
+          forbid rule suppression
         test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect…`
           malformed expect comment: reason is empty; say why this finding is
           expected
@@ -234,6 +240,8 @@ Must fix:
         test/corpus/expect_runic_off_suppress.jl:2:1 `# agentrulelint-expect: …`
           expect inside runic:off region forbidden
         test/corpus/expect_standalone.jl:1:1 `# agentrulelint-expect: project/…`
+          unused expect
+        test/corpus/expect_standalone_above_try.jl:2:1 `# agentrulelint-expect…`
           unused expect
         test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: e…`
           malformed expect comment: reason is empty; say why this finding is
@@ -316,6 +324,6 @@ Must fix:
           analysis incomplete: constant-fold budget exceeded in
           test/corpus/test_integrity_fold_budget_const.jl (test-integrity)
 
-AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 175 tracked, 0 untracked, 0 skipped (not in worktree))
+AgentRuleLint v<VERSION> (policy bundle base: .AgentRuleLint.jl.toml, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 177 tracked, 0 untracked, 0 skipped (not in worktree))
 Explain one finding: agentrulelint explain silent-catch
-FAILED (exit 1): fix 145 (analysis-incomplete 2, expect-audit 20, shell-safety/process-pattern 12, silent-catch 64, test-integrity 17, unsafe-boundary 30).
+FAILED (exit 1): fix 149 (analysis-incomplete 2, expect-audit 23, shell-safety/process-pattern 12, silent-catch 65, test-integrity 17, unsafe-boundary 30).

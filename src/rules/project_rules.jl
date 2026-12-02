@@ -1,3 +1,6 @@
+# Project forbid-literal folding can walk large rule implementations (e.g. test_integrity.jl).
+const PROJECT_RULE_FOLD_MAX_STEPS = 20_000
+
 function _effective_project_level(policy::PolicyBundle, pr::ProjectRule)
     pr.level == Level.ALLOW && return policy.on_allow_rule
     return pr.level
@@ -81,7 +84,7 @@ function _run_project_rules_julia!(
     source = fc.parsed.normalized
     tree = fc.tree
     tree === nothing && return nothing
-    collected = collect_folded_string_exprs(tree, source)
+    collected = collect_folded_string_exprs(tree, source; max_steps = PROJECT_RULE_FOLD_MAX_STEPS)
     for lit in pr.forbid_literals
         fold_spans = Tuple{Int, Int}[]
         for fold in collected.folds

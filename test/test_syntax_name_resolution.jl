@@ -2,7 +2,7 @@
     root = ROOT
     ver = agentrulelint_version_pin()
 
-    function unsafe_cfg(strict::Bool = false)
+    function boundary_cfg(strict::Bool = false)
         preset = strict ? "\npresets = [\"unsafe-boundary/strict\"]\n" : ""
         strict_rule =
             strict ?
@@ -31,10 +31,10 @@
         """
     end
 
-    function unsafe_hits(relpath::AbstractString; strict::Bool = false)
+    function boundary_rule_hits(relpath::AbstractString; strict::Bool = false)
         dir = mktempdir()
         try
-            write(joinpath(dir, ".AgentRuleLint.jl.toml"), unsafe_cfg(strict))
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), boundary_cfg(strict))
             mkpath(joinpath(dir, "test", "corpus"))
             cp(joinpath(root, relpath), joinpath(dir, relpath); force = true)
             res = AgentRuleLint.check(dir; paths = [relpath])
@@ -49,7 +49,7 @@
 
     @testset "qualified and var macro names match plain forms" begin
         rel = joinpath("test", "corpus", "name_resolution_macros.jl")
-        plain = unsafe_hits(rel; strict = true)
+        plain = boundary_rule_hits(rel; strict = true)
         @test !isempty(plain)
         @test any(d -> occursin("assume_effects", d.message), plain)
         @test count(d -> occursin("assume_effects", d.message), plain) >= 2
@@ -59,7 +59,7 @@
 
     @testset "var and quote call callees match plain forms" begin
         rel = joinpath("test", "corpus", "name_resolution_calls.jl")
-        hits = unsafe_hits(rel)
+        hits = boundary_rule_hits(rel)
         @test count(d -> occursin("eval", d.message), hits) >= 4
         @test any(d -> occursin("invokelatest", d.message), hits)
         @test count(d -> occursin("unsafe", d.message), hits) >= 2

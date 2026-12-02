@@ -48,7 +48,13 @@ function _diff_hardening_detector_body()
             has_prot = any(d -> d.rule_id == "protected-paths" && d.path == ".gitattributes", res.violations)
             res.exit_code != 0 && has_literal && has_prot
         catch err
-            err isa AgentRuleLint.GitError
+            if err isa InterruptException
+                rethrow()
+            elseif err isa AgentRuleLint.GitError
+                false
+            else
+                rethrow()
+            end
         end
         exit(alive ? 0 : 2)
     finally
