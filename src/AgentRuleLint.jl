@@ -672,12 +672,18 @@ function (@main)(args::Vector{String})::Cint
     return Cint(cli_main(args))
 end
 
-@setup_workload begin
+function _setup_workload_parser_self_check()
+    # agentrulelint-expect: silent-catch reason="precompile workload: parser self-check failures must not block package load"
     try
         _ = self_check_parser("1 + 1\n")
     catch err
         err isa InterruptException && rethrow()
     end
+    return nothing
+end
+
+@setup_workload begin
+    _setup_workload_parser_self_check()
 end
 
 end # module AgentRuleLint

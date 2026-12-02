@@ -6,11 +6,7 @@ end
 
 function _line_start_byte(source::AbstractString, line_no::Int)
     line_no <= 1 && return 1
-    line = 1
-    for (i, c) in enumerate(source)
-        c == '\n' && (line += 1; line == line_no) && return i + 1
-    end
-    return ncodeunits(source) + 1
+    return line_byte_span(source, line_no)[1]
 end
 
 function _prefix_before_byte_is_blank(source::AbstractString, byte_pos::Int)

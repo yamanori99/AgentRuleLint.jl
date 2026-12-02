@@ -37,6 +37,7 @@ function build_testsuite()
         startswith(fname, "test_") && endswith(fname, ".jl") || continue
         name = fname[1:(end - 3)]
         name in _MUTATION_HELPER_ONLY_TESTS && continue
+        name in _PROBE_ONLY_TESTS && continue
         path = joinpath(TEST_DIR, fname)
         tests[name] = :(include($path))
     end
@@ -82,6 +83,14 @@ function _run_agentrulelint_tests_body()
     testsuite = build_testsuite()
     apply_test_shard!(testsuite)
     args = parse_args(ARGS)
+    for probe in _PROBE_ONLY_TESTS
+        wanted = any(arg -> startswith(probe, arg) || startswith(arg, probe), args.positionals)
+        wanted || continue
+        haskey(testsuite, probe) && continue
+        path = joinpath(TEST_DIR, "$(probe).jl")
+        isfile(path) || continue
+        testsuite[probe] = :(include($path))
+    end
     # Probe-only suites (e.g. test_digest_deliberate_fail) stay out of the default run.
     if filter_tests!(testsuite, args) && isempty(args.positionals)
         for probe in _PROBE_ONLY_TESTS

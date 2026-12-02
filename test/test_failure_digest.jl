@@ -1,6 +1,22 @@
 # Isolated DefaultTestSet probes: `@with_testset` without `finish` so Fail/Error
 # stay off the parent suite (counts unchanged). Printing is suppressed.
 
+function _digest_mask_probe(ts, out_path::AbstractString, suite_err::ErrorException)
+    try
+        try
+            throw(suite_err)
+        catch err
+            err isa InterruptException && rethrow()
+            emit_failure_digest(ts; path = out_path)
+            rethrow()
+        end
+        return :no_error
+    catch err
+        err === suite_err && return :rethrown
+        rethrow()
+    end
+end
+
 function _digest_probe_testset(body, desc::AbstractString)
     ts = Test.DefaultTestSet(desc; failfast = false)
     Base.ScopedValues.@with Test.TESTSET_PRINT_ENABLE => false begin
@@ -85,19 +101,7 @@ end
             ts = _digest_probe_testset("probe-mask") do
                 Test.record(Test.get_testset(), Test.Pass(:test, "probe-mask", 0, false))
             end
-            outcome = try
-                try
-                    throw(suite_err)
-                catch err
-                    err isa InterruptException && rethrow()
-                    emit_failure_digest(ts; path = out_path)
-                    rethrow()
-                end
-                :no_error
-            catch err
-                err == suite_err ? :rethrown : :wrong_error
-            end
-            @test outcome == :rethrown
+            @test _digest_mask_probe(ts, out_path, suite_err) == :rethrown
         finally
             _FAILURE_DIGEST_FORMAT_HOOK[] = old_hook
             rm(probe_dir, recursive = true, force = true)
