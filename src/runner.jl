@@ -68,13 +68,20 @@ end
 # fail closed before any rule runs (not via incidental JuliaSyntax errors on non-.jl).
 function read_parsed_file(root::AbstractString, relpath::AbstractString; follow_symlinks::Bool = false)
     ap = joinpath(root, relpath)
-    if !follow_symlinks && islink(ap)
+    if islink(ap) && !follow_symlinks
         raw = read_worktree_symlink_text(ap)
         isvalid(String, raw) || throw(SourceError("file is not valid UTF-8: $relpath"))
         norm = normalize_source(raw)
         return ParsedFile(String(relpath), raw, norm)
     end
-    raw = read_worktree_lint_string(root, relpath)
+    if follow_symlinks
+        !isfile(ap) && throw(SourceError("file not found: $relpath"))
+        bytes = read(ap)
+        isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
+        raw = String(bytes)
+    else
+        raw = read_worktree_lint_string(root, relpath)
+    end
     norm = normalize_source(raw)
     return ParsedFile(String(relpath), raw, norm)
 end
