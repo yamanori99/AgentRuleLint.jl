@@ -1,12 +1,14 @@
 Must fix:
   (fix the code; do not suppress the finding or weaken the test)
 
-  silent-catch (64): catch block swallows exceptions
+  silent-catch (65): catch block swallows exceptions
   fix: Assert the exception with @test_throws ExceptionType r"message" expr
        (Julia <SYNTAX_VERSION> three-argument form); keep every existing message check.
         test/corpus/expect_above_catch.jl:1:1 `try`
           no rethrow or throw on an unhandled path
         test/corpus/expect_above_catch_suppress.jl:1:1 `try`
+          catch binding named with a leading underscore is never rethrown
+        test/corpus/expect_blank_line_before_try.jl:3:1 `try`
           catch binding named with a leading underscore is never rethrown
         test/corpus/silent_catch_and_only_interrupt.jl:2:1 `return try`
           no rethrow or throw on an unhandled path
@@ -132,7 +134,7 @@ Must fix:
           no rethrow or throw on an unhandled path
         test/corpus/silent_catch_underscore_nothing.jl:2:1 `return try`
           catch binding named with a leading underscore is never rethrown
-  expect-audit (29): invalid or misplaced expect comment
+  expect-audit (23): invalid or misplaced expect comment
   fix: Place the expect on its anchor line with a non-empty reason, or remove
        it.
         test/corpus/block_expect.jl:1:1 `#= block agentrulelint-expect: expect…`
@@ -151,6 +153,10 @@ Must fix:
           expect not anchored to rule target syntax
         test/corpus/expect_blank_line.jl:1:1 `# agentrulelint-expect: project/…`
           blank line breaking expect attachment (unused)
+        test/corpus/expect_blank_line_before_try.jl:1:1 `# agentrulelint-expec…`
+          blank line breaking expect attachment (unused)
+        test/corpus/expect_blank_line_before_try.jl:1:1 `# agentrulelint-expec…`
+          forbid rule suppression
         test/corpus/expect_empty_reason.jl:1:1 `# agentrulelint-expect: expect…`
           malformed expect comment: reason is empty; say why this finding is
           expected
@@ -174,26 +180,7 @@ Must fix:
           expect inside runic:off region forbidden
         test/corpus/expect_standalone.jl:1:1 `# agentrulelint-expect: project/…`
           unused expect
-        test/corpus/expect_text_anchor_mismatch.toml:1:1 `# agentrulelint-expe…`
-          expect not anchored to rule target syntax
-        test/corpus/expect_text_blank_line.yml:1:1 `# agentrulelint-expect: pr…`
-          blank line breaking expect attachment (unused)
-        test/corpus/expect_text_malformed.toml:1:1 `# agentrulelint-expect: pr…`
-          malformed expect comment: reason is empty; say why this finding is
-          expected
-          accepted form: # agentrulelint-expect: <rule-id> reason="<why the
-          finding is expected>"
-        test/corpus/expect_text_malformed.toml:2:1 `# agentrulelint-foo`
-          malformed # agentrulelint* directive
-        test/corpus/expect_text_malformed.toml:3:1 `#= agentrulelint-expect: e…`
-          block comment expect forbidden
-        test/corpus/expect_text_mixed_group.toml:1:1 `# agentrulelint-expect: …`
-          unused expect
-        test/corpus/expect_text_mixed_group.toml:2:1 `# agentrulelint-expect: …`
-          expect not anchored to rule target syntax
-        test/corpus/expect_text_near_miss.toml:1:1 `# agentrulelint-expect: pr…`
-          unused expect
-        test/corpus/expect_text_standalone.toml:1:1 `# agentrulelint-expect: p…`
+        test/corpus/expect_standalone_above_try.jl:2:1 `# agentrulelint-expect…`
           unused expect
         test/corpus/expect_whitespace_reason.jl:1:1 `# agentrulelint-expect: e…`
           malformed expect comment: reason is empty; say why this finding is
@@ -249,6 +236,6 @@ Must fix:
           analysis incomplete: constant-fold budget exceeded in
           test/corpus/test_integrity_fold_budget_const.jl (test-integrity)
 
-AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 232 tracked, 0 untracked, 0 skipped (not in worktree))
+AgentRuleLint v<VERSION> (policy bundle base: builtin, pos: utf8-line-col, git: <GIT> @ <GIT_VERSION>, files: 177 tracked, 0 untracked, 0 skipped (not in worktree))
 Explain one finding: agentrulelint explain silent-catch
-FAILED (exit 1): fix 112 (analysis-incomplete 2, expect-audit 29, silent-catch 64, test-integrity 17).
+FAILED (exit 1): fix 107 (analysis-incomplete 2, expect-audit 23, silent-catch 65, test-integrity 17).

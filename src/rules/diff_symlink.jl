@@ -87,14 +87,14 @@ function enforce_plain_worktree_symlinks(
         root::AbstractString,
         policy::PolicyBundle,
         paths::Vector{String},
+        lint_target_set::Set{String},
     )
     _diff_symlink_spec(policy)
-    path_set = Set(normalize_path.(paths))
     out = Violation[]
     for p in paths
         p = normalize_path(p)
         worktree_path_is_symlink(root, p) || continue
-        worktree_symlink_redundant_in_lint_set(root, p, path_set) && continue
+        worktree_symlink_redundant_in_lint_set(root, p, lint_target_set) && continue
         push!(out, _diff_symlink_diag(root, p, nothing, policy))
     end
     return out

@@ -85,23 +85,73 @@ end
 
 """True when lint may read file bytes at `link_path` (never through a symlink inode)."""
 function worktree_path_safe_to_read(root::AbstractString, link_path::AbstractString)
-    return !islink(joinpath(abspath(root), String(link_path)))
+    return !worktree_path_has_symlink_component(root, link_path)
 end
 
 """True when lint may read file bytes at absolute path `ap` (never through a symlink inode)."""
-function worktree_abspath_safe_to_read(ap::AbstractString)
-    return !islink(ap)
+function worktree_abspath_safe_to_read(root::AbstractString, ap::AbstractString)
+    return worktree_path_safe_to_read(root, relpath(abspath(ap), abspath(root)))
 end
 
-"""Repo-relative target of a worktree symlink; `nothing` when the target is outside `root`."""
+function _worktree_repo_path_prefix(root_ap::AbstractString)
+    return string(rstrip(abspath(root_ap), '/'), '/')
+end
+
+function _worktree_ap_in_repo(root_ap::AbstractString, ap::AbstractString)
+    ap = abspath(ap)
+    root_ap = abspath(root_ap)
+    return ap == root_ap || startswith(ap, _worktree_repo_path_prefix(root_ap))
+end
+
+const _WORKTREE_SYMLINK_RESOLVE_MAX = 40
+
+function _worktree_walk_path_physical(
+        root_ap::AbstractString,
+        base_ap::AbstractString,
+        rel_path::AbstractString,
+        visited::Union{Nothing, Set{String}} = nothing,
+    )
+    visited === nothing && (visited = Set{String}())
+    rel = normalize_path(rel_path)
+    isempty(rel) && return abspath(base_ap)
+    parts = split(rel, '/'; keepempty = false)
+    cur = abspath(base_ap)
+    hops = 0
+    for part in parts
+        part == "." && continue
+        if part == ".."
+            cur = dirname(cur)
+            !_worktree_ap_in_repo(root_ap, cur) && return nothing
+            continue
+        end
+        cur = joinpath(cur, part)
+        while islink(cur)
+            hops += 1
+            hops > _WORKTREE_SYMLINK_RESOLVE_MAX && return nothing
+            cur = abspath(cur)
+            cur in visited && return nothing
+            push!(visited, cur)
+            link_text = String(readlink(cur))
+            cur = _worktree_walk_path_physical(root_ap, dirname(cur), link_text, visited)
+            cur === nothing && return nothing
+        end
+        !_worktree_ap_in_repo(root_ap, cur) && return nothing
+    end
+    return abspath(cur)
+end
+
+function _worktree_physical_symlink_target_ap(root_ap::AbstractString, link_ap::AbstractString)
+    islink(link_ap) || return nothing
+    return _worktree_walk_path_physical(root_ap, dirname(link_ap), String(readlink(link_ap)))
+end
+
+"""Repo-relative target of a worktree symlink; `nothing` when the target is outside or unresolvable."""
 function worktree_symlink_target_relpath(root::AbstractString, link_path::AbstractString)
-    ap = joinpath(abspath(root), String(link_path))
-    islink(ap) || return nothing
-    link_text = String(readlink(ap))
-    target_ap = abspath(joinpath(dirname(ap), link_text))
     root_ap = abspath(root)
-    root_prefix = string(root_ap, '/')
-    !(target_ap == root_ap || startswith(target_ap, root_prefix)) && return nothing
+    ap = joinpath(root_ap, normalize_path(link_path))
+    islink(ap) || return nothing
+    target_ap = _worktree_physical_symlink_target_ap(root_ap, ap)
+    target_ap === nothing && return nothing
     target_rel = Base.relpath(target_ap, root_ap)
     startswith(target_rel, "..") && return nothing
     return normalize_path(target_rel)
@@ -132,7 +182,7 @@ end
 """Read lint file bytes without following symlink targets."""
 function read_worktree_lint_bytes(root::AbstractString, link_path::AbstractString)
     ap = joinpath(abspath(root), String(link_path))
-    !worktree_abspath_safe_to_read(ap) &&
+    !worktree_abspath_safe_to_read(root, ap) &&
         throw(SourceError("refusing to read through symlink: $link_path"))
     isdir(ap) && throw(SourceError("expected a regular file: $link_path"))
     !isfile(ap) && throw(SourceError("file not found: $link_path"))
@@ -151,7 +201,8 @@ function read_worktree_display_source(root::AbstractString, link_path::AbstractS
     if islink(ap)
         return normalize_source(read_worktree_symlink_text(ap))
     end
-    isfile(ap) || return ""
+    worktree_path_safe_to_read(root, link_path) && isfile(ap) ||
+        return ""
     return normalize_source(String(read(ap)))
 end
 
@@ -162,7 +213,7 @@ function _whole_destination_changed_lines(root::AbstractString, path::AbstractSt
         n = _newline_delimited_line_count(read_worktree_symlink_text(ap))
         return Set{Int}(1:max(n, 1))
     end
-    if worktree_abspath_safe_to_read(ap) && isfile(ap)
+    if worktree_abspath_safe_to_read(root, ap) && isfile(ap)
         n = _newline_delimited_line_count(read(ap, String))
         return Set{Int}(1:max(n, 1))
     end

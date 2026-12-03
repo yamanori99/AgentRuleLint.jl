@@ -371,6 +371,8 @@ function _project_toml_semantic_ok(
         policy::PolicyBundle,
     )
     policy.project_toml_policy == "semantic" || return false
+    worktree_path_is_symlink(root, relpath) && return false
+    !worktree_path_safe_to_read(root, relpath) && return false
     if st == 'A'
         head = _parse_toml_policy!(_read_working_text(root, relpath), relpath)
         return isempty(project_toml_semantic_violations(Dict(), head))

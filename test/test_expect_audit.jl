@@ -124,6 +124,24 @@
         @test any(d -> occursin("malformed", d[2]), AgentRuleLint.detect_malformed_agentrulelint(src2))
     end
 
+    @testset "standalone expect above try (UTF-8 line start, #273)" begin
+        src = """
+        f() = 1 → 2
+        # agentrulelint-expect: silent-catch reason="fixture"
+        try
+            1
+        catch err
+            rethrow()
+        end
+        """
+        diags = AgentRuleLint.detect_malformed_agentrulelint(src)
+        @test !any(d -> d[2] == "trailing inline expect", diags)
+        @test !has_diag(
+            rel("expect_standalone_above_try.jl"),
+            d -> d.rule_id == "expect-audit" && occursin("trailing inline", d.message),
+        )
+    end
+
     @testset "text path: extract_expect_lines_text skips malformed" begin
         src = "# agentrulelint-expect: project/no-internal-codename reason=\"\"\nval = 1\n"
         @test isempty(AgentRuleLint.extract_expect_lines_text(src))

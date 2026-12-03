@@ -38,15 +38,15 @@ function discover_lint_file_set(
             ap = isabspath(p) ? p : joinpath(root, p)
             if islink(ap)
                 rel = normalize_path(relpath(ap, root))
-                push!(out, rel)
-            elseif worktree_abspath_safe_to_read(ap) && isfile(ap)
+                selected_for_lint(rel, project_regexes) && push!(out, rel)
+            elseif worktree_abspath_safe_to_read(root, ap) && isfile(ap)
                 rel = normalize_path(relpath(ap, root))
-                push!(out, rel)
+                selected_for_lint(rel, project_regexes) && push!(out, rel)
             elseif isdir(ap)
                 for (dir, _, files) in walkdir(ap; follow_symlinks = false)
                     for f in files
                         rel = normalize_path(relpath(joinpath(dir, f), root))
-                        push!(out, rel)
+                        selected_for_lint(rel, project_regexes) && push!(out, rel)
                     end
                 end
             end
@@ -150,6 +150,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         rel_files = filter_files_excluded_paths(rel_files, policy.files_exclude_regexes)
     end
     filter_redundant_worktree_symlinks!(rel_files, root)
+    lint_target_set = Set(rel_files)
     validate_user_lint_paths!(root, user_paths_given, rel_files)
 
     follow_symlinks = false
@@ -234,7 +235,10 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         append!(all_diags, enforce_protected_paths(root, diff_base, policy))
         append!(all_diags, enforce_moved_definitions(root, diff_base, policy, parse_syntax))
     else
-        append!(all_diags, enforce_plain_worktree_symlinks(root, policy, lint_paths_all))
+        append!(
+            all_diags,
+            enforce_plain_worktree_symlinks(root, policy, lint_paths_all, lint_target_set),
+        )
     end
     if allow_paths !== nothing
         base = something(diff_base)
@@ -295,7 +299,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
         d.rule_id == MANIFEST_SYNC_RULE || continue
         d.path in keys(sources) && continue
         ap = joinpath(root, d.path)
-        worktree_abspath_safe_to_read(ap) && isfile(ap) || continue
+        worktree_abspath_safe_to_read(root, ap) && isfile(ap) || continue
         sources[d.path] = normalize_source(read(ap, String))
     end
     attach_rule_fix!(all_diags, policy)

@@ -18,7 +18,7 @@ function _filter_paths_readable_in_worktree(root::AbstractString, paths::Vector{
         ap = joinpath(root, p)
         if islink(ap)
             push!(out, p)
-        elseif isfile(ap)
+        elseif isfile(ap) && worktree_path_safe_to_read(root, p)
             push!(out, p)
         else
             skipped += 1

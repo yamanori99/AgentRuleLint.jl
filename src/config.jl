@@ -277,9 +277,42 @@ function _reject_policy_path_symlink_components!(
     cur = anchor
     for part in parts
         cur = joinpath(cur, part)
-        islink(cur) && throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
+        if islink(cur)
+            throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
+        end
     end
     return nothing
+end
+
+"""
+    worktree_path_has_symlink_component(root, path) -> Bool
+
+True when any path segment under `root` to `path` is a symlink inode (targets are not followed).
+Used by policy-file rejection and worktree read guards (#338 / #339 / #340).
+"""
+function worktree_path_has_symlink_component(root::AbstractString, path::AbstractString)
+    root = abspath(String(root))
+    raw = String(path)
+    ap = isabspath(raw) ? abspath(raw) : abspath(joinpath(root, normalize_path(raw)))
+    if _policy_path_under_repo(root, ap)
+        rel = relpath(ap, root)
+        rel == "." && return islink(ap)
+        parts = collect(split(rel, '/'; keepempty = false))
+        cur = root
+        for part in parts
+            cur = joinpath(cur, part)
+            islink(cur) && return true
+        end
+        return false
+    end
+    cur = ap
+    while true
+        islink(cur) && !_platform_reparse_point_path(cur) && return true
+        parent = dirname(cur)
+        parent == cur && break
+        cur = parent
+    end
+    return false
 end
 
 """

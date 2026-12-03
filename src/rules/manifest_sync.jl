@@ -61,9 +61,9 @@ function _is_manifest_basename(name::AbstractString)
 end
 
 function _read_worktree_text(root::AbstractString, relpath::AbstractString)
+    worktree_path_is_symlink(root, relpath) && return nothing
+    !worktree_path_safe_to_read(root, relpath) && return nothing
     ap = joinpath(root, relpath)
-    !worktree_path_safe_to_read(root, relpath) &&
-        throw(SourceError("refusing to read through symlink: $relpath"))
     !isfile(ap) && throw(SourceError("tracked file missing on disk: $relpath"))
     bytes = read(ap)
     isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
@@ -153,6 +153,7 @@ function _build_manifest_to_project_map(root::AbstractString, tracked::Vector{St
     for proj_rel in tracked
         basename(proj_rel) == "Project.toml" || continue
         text = _read_worktree_text(root, proj_rel)
+        text === nothing && continue
         proj = _parse_toml_or_throw(text, proj_rel)
         for m in _tracked_manifests_adjacent(dirname(proj_rel), tracked)
             _claim_manifest_for_project!(manifest_to_project, conflicts, m, proj_rel)
@@ -195,6 +196,7 @@ function discover_manifest_project_pairs(root::AbstractString, tracked::Vector{S
     for (m, proj_rel) in manifest_to_project
         m in conflict_manifests && continue
         text = _read_worktree_text(root, proj_rel)
+        text === nothing && continue
         proj = _parse_toml_or_throw(text, proj_rel)
         ws = filter(s -> s in tracked_set, _workspace_subprojects(proj_rel, proj))
         push!(pairs, ManifestProjectContext(m, proj_rel, ws))
@@ -471,6 +473,7 @@ function _collect_project_uuids(root::AbstractString, ctx::ManifestProjectContex
     pkg_text = Dict{String, String}()
     for rel in vcat([ctx.project_rel], ctx.workspace_projects)
         text = _read_worktree_text(root, rel)
+        text === nothing && continue
         proj = _parse_toml_or_throw(text, rel)
         for (pkg, uuid) in _project_dep_tables(proj)
             combined[pkg] = uuid
@@ -719,6 +722,7 @@ function _check_project_hash_diff!(
         do_not::String,
     )
     proj_now_text = _read_worktree_text(root, ctx.project_rel)
+    proj_now_text === nothing && return nothing
     proj_now = _parse_toml_or_throw(proj_now_text, ctx.project_rel)
     sha = git_resolve_commit_sha(root, diff_base)
     git_tree_path_exists(root, sha, ctx.project_rel) || return nothing
@@ -726,6 +730,7 @@ function _check_project_hash_diff!(
     proj_base = _parse_toml_or_throw(proj_base_text, "$(ctx.project_rel)@$diff_base")
     _resolve_slice(proj_now) == _resolve_slice(proj_base) && return nothing
     man_text = _read_worktree_text(root, ctx.manifest_rel)
+    man_text === nothing && return nothing
     now_hash = _manifest_project_hash(man_text, ctx.manifest_rel)
     now_hash === nothing && return nothing
     git_tree_path_exists(root, sha, ctx.manifest_rel) || return nothing
@@ -794,6 +799,7 @@ function _audit_manifest_pair!(
         diff_base,
     )
     man_text = _read_worktree_text(root, ctx.manifest_rel)
+    man_text === nothing && return nothing
     man = _parse_toml_or_throw(man_text, ctx.manifest_rel)
     fmt_ver = _check_manifest_format!(diags, level, ctx.manifest_rel, man, man_text, intent, do_not)
     if fmt_ver !== nothing
@@ -826,10 +832,12 @@ function _audit_manifest_pair!(
         do_not,
     )
     proj_text = _read_worktree_text(root, ctx.project_rel)
+    proj_text === nothing && return nothing
     proj = _parse_toml_or_throw(proj_text, ctx.project_rel)
     _check_sources_warn!(diags, ctx, proj, proj_text, paths, repos, intent, do_not)
     for rel in vcat([ctx.project_rel], ctx.workspace_projects)
         sub_text = _read_worktree_text(root, rel)
+        sub_text === nothing && continue
         sub_proj = _parse_toml_or_throw(sub_text, rel)
         _check_extensions!(diags, level, rel, sub_proj, sub_text, intent, do_not)
     end
