@@ -340,7 +340,7 @@ end
                 git_commit_all!(dir, "base")
                 res = AgentRuleLint.check(dir)
                 @test !_has_literal_hit(res, "linked.jl")
-                rule = AgentRuleLint.DIFF_SYMLINK_RULE
+                rule = AgentRuleLint.WORKTREE_SYMLINK_RULE
                 @test any(d -> d.rule_id == rule && d.path == "linked.jl" && !d.suppressed, res.violations)
             finally
                 rm(dir, recursive = true, force = true)
@@ -357,7 +357,7 @@ end
                 run_git_cmd(dir, "add", "dangling.jl"; cwd = dir)
                 git_commit_all!(dir, "base")
                 res = AgentRuleLint.check(dir)
-                rule = AgentRuleLint.DIFF_SYMLINK_RULE
+                rule = AgentRuleLint.WORKTREE_SYMLINK_RULE
                 @test any(d -> d.rule_id == rule && d.path == "dangling.jl" && !d.suppressed, res.violations)
                 @test res.exit_code == 1
             finally

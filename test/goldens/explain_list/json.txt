@@ -19,14 +19,6 @@
     },
     {
       "classification": "exact",
-      "default_level": "deny",
-      "enabled_by_default": true,
-      "id": "diff-symlink",
-      "preset": null,
-      "title": "worktree symlink (not followed)"
-    },
-    {
-      "classification": "exact",
       "default_level": "forbid",
       "enabled_by_default": true,
       "id": "expect-audit",
@@ -112,6 +104,14 @@
       "id": "unsafe-boundary/strict",
       "preset": "unsafe-boundary/strict",
       "title": "@inbounds, @generated, or @assume_effects"
+    },
+    {
+      "classification": "exact",
+      "default_level": "deny",
+      "enabled_by_default": true,
+      "id": "worktree-symlink",
+      "preset": null,
+      "title": "worktree symlink (not followed)"
     }
   ]
 }

@@ -5,7 +5,7 @@ include(joinpath(@__DIR__, "git_test_helpers.jl"))
 const _FORBIDDEN_PLAIN_SYMLINK_LIT = "PLAIN_SYMLINK_OUTSIDE_LIT"
 
 @testset "plain worktree symlinks (#339)" begin
-    rule_id = AgentRuleLint.DIFF_SYMLINK_RULE
+    rule_id = AgentRuleLint.WORKTREE_SYMLINK_RULE
     lit_id = "project/diff-literal"
 
     function _literal_cfg()

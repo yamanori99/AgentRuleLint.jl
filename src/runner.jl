@@ -231,7 +231,7 @@ function _run_check_pipeline(root::AbstractString; kwargs...)
     end
 
     if diff_base !== nothing
-        append!(all_diags, enforce_diff_symlinks(root, diff_base, policy))
+        append!(all_diags, enforce_diff_worktree_symlinks(root, diff_base, policy))
         append!(all_diags, enforce_protected_paths(root, diff_base, policy))
         append!(all_diags, enforce_moved_definitions(root, diff_base, policy, parse_syntax))
     else

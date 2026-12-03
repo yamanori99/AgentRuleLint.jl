@@ -1,5 +1,5 @@
-@testset "diff symlinks (#305)" begin
-    rule_id = AgentRuleLint.DIFF_SYMLINK_RULE
+@testset "worktree symlinks (#305)" begin
+    rule_id = AgentRuleLint.WORKTREE_SYMLINK_RULE
 
     function _symlink_hits(res)
         return filter(d -> d.rule_id == rule_id && !d.suppressed, res.violations)
