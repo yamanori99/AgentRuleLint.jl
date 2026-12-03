@@ -5,7 +5,7 @@ JuliaSyntax = "70703baa-626e-46a2-a12c-08ffd08c73b4"
 
 [sources]
 AgentRuleLint = {path = ".."}
-JuliaSyntax = {rev = "00299c08ce5591b7390c8c3592d888b39933f1bc", subdir = "JuliaSyntax", url = "https://github.com/JuliaLang/julia"}
+JuliaSyntax = {rev = "5555946256c033aac717d2ca12e3aa94cd3de335", subdir = "JuliaSyntax", url = "https://github.com/JuliaLang/julia"}
 
 [compat]
 Documenter = "1"
