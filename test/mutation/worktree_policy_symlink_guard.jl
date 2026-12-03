@@ -13,15 +13,8 @@ function _apply_symlink_guard_removal!(root::AbstractString)
     cfg = read(cfg_path, String)
     cfg = replace(
         cfg,
-        """
-            for part in parts
-                cur = joinpath(cur, part)
-                islink(cur) && throw(ConfigError("\$ap must be a regular file (symlinks are not allowed)"))
-            end
-        """ =>
-            """
-                islink(ap) && throw(ConfigError("\$ap must be a regular file (symlinks are not allowed)"))
-            """;
+        "    if worktree_path_has_symlink_component(anchor, rel)" =>
+            "    if false && worktree_path_has_symlink_component(anchor, rel)";
         count = 1,
     )
     write(cfg_path, cfg)

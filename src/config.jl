@@ -269,21 +269,6 @@ function _reject_outside_policy_symlinks!(ap::AbstractString)
     return nothing
 end
 
-function _reject_policy_path_symlink_components!(
-        ap::AbstractString,
-        anchor::AbstractString,
-        parts::AbstractVector{<:AbstractString},
-    )
-    cur = anchor
-    for part in parts
-        cur = joinpath(cur, part)
-        if islink(cur)
-            throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
-        end
-    end
-    return nothing
-end
-
 """
     worktree_path_has_symlink_component(root, path) -> Bool
 
@@ -313,6 +298,18 @@ function worktree_path_has_symlink_component(root::AbstractString, path::Abstrac
         cur = parent
     end
     return false
+end
+
+function _reject_policy_path_symlink_components!(
+        ap::AbstractString,
+        anchor::AbstractString,
+        parts::AbstractVector{<:AbstractString},
+    )
+    rel = isempty(parts) ? "." : join(parts, '/')
+    if worktree_path_has_symlink_component(anchor, rel)
+        throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
+    end
+    return nothing
 end
 
 """
