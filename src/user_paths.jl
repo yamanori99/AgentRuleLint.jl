@@ -20,7 +20,8 @@ function validate_user_lint_paths!(root::AbstractString, given_paths::Vector{Str
         norm = normalize_path(given)
         _lint_path_matched(norm, rel_files) && continue
         ap = isabspath(norm) ? norm : joinpath(root, norm)
-        isfile(ap) && continue
+        worktree_abspath_safe_to_read(root, ap) && isfile(ap) && continue
+        islink(ap) && continue
         throw(ConfigError("path matched no files: given=$(repr(given)) normalized=$(repr(norm))"))
     end
     return nothing

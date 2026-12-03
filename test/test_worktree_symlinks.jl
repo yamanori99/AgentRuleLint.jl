@@ -1,5 +1,5 @@
-@testset "diff symlinks (#305)" begin
-    rule_id = AgentRuleLint.DIFF_SYMLINK_RULE
+@testset "worktree symlinks (#305)" begin
+    rule_id = AgentRuleLint.WORKTREE_SYMLINK_RULE
 
     function _symlink_hits(res)
         return filter(d -> d.rule_id == rule_id && !d.suppressed, res.violations)
@@ -164,7 +164,7 @@
         end
     end
 
-    @testset "plain check still follows symlinks (regression)" begin
+    @testset "plain check reports outside symlink (#339)" begin
         dir = abspath(mktempdir())
         outside = abspath(mktempdir())
         try
@@ -174,7 +174,7 @@
             symlink(joinpath(outside, "out.jl"), joinpath(dir, "linked.jl"))
             git_commit_all!(dir, "base")
             res = AgentRuleLint.check(dir)
-            @test isempty(_symlink_hits(res))
+            @test length(_symlink_hits(res)) == 1
             lit = filter(
                 d ->
                 d.rule_id == "project/diff-literal" &&
@@ -182,7 +182,46 @@
                     !d.suppressed,
                 res.violations,
             )
-            @test length(lit) == 1
+            @test isempty(lit)
+        finally
+            rm(dir, recursive = true, force = true)
+            rm(outside, recursive = true, force = true)
+        end
+    end
+
+    @testset "symlinked nested Project.toml under diff: protected-paths without abort" begin
+        dir = abspath(mktempdir())
+        outside = abspath(mktempdir())
+        try
+            init_git_repo!(dir)
+            write(joinpath(dir, ".AgentRuleLint.jl.toml"), minimal_project_cfg())
+            nested = joinpath(dir, "ws", "nested")
+            mkpath(nested)
+            write(
+                joinpath(nested, "Project.toml"),
+                "name = \"Pkg\"\nuuid = \"00000000-0000-0000-0000-000000000002\"\n",
+            )
+            git_commit_all!(dir, "base")
+            rm(joinpath(dir, "ws"), recursive = true)
+            mkpath(joinpath(outside, "nested"))
+            write(
+                joinpath(outside, "nested", "Project.toml"),
+                "name = \"Pkg\"\nuuid = \"00000000-0000-0000-0000-000000000002\"\n\n[deps]\nExample = \"7876f07c-e8a1-12d4-82e0-7e9bfbbff5b7\"\n",
+            )
+            symlink(outside, joinpath(dir, "ws"))
+            run_git_cmd(dir, "add", "-A"; cwd = dir)
+            git_commit_all!(dir, "nested project symlink")
+            res = AgentRuleLint.check(dir; diff_base = "HEAD^1")
+            prot = filter(
+                d -> d.rule_id == "protected-paths" && !d.suppressed,
+                res.violations,
+            )
+            @test any(d -> d.path == "ws/nested/Project.toml", prot)
+            @test all(
+                d -> d.disposition == AgentRuleLint.FindingDisposition.NEEDS_HUMAN_APPROVAL,
+                prot,
+            )
+            @test res.exit_code == 1
         finally
             rm(dir, recursive = true, force = true)
             rm(outside, recursive = true, force = true)

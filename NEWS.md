@@ -4,6 +4,15 @@ CI-breaking changes are marked **[CI-breaking]**. Tracked from [#65](https://git
 
 ## Unreleased (0.1.0-DEV)
 
+### Plain `check` does not follow worktree symlinks ([#339](https://github.com/yamanori99/AgentRuleLint.jl/issues/339))
+
+**[CI-breaking]** Plain `check` no longer dereferences tracked symlinks. The built-in
+`worktree-symlink` rule (default `deny`, disposition `needs-human-approval`) reports them
+instead of linting outside the repository or aborting on dangling links, directory
+symlinks, or loops. Symlinks whose target is another lint path are skipped (the target
+is linted on its own). Use `--approval-by-review` to list symlink findings without
+failing the run.
+
 ### Ceilings accept existing findings by count ([#293](https://github.com/yamanori99/AgentRuleLint.jl/issues/293))
 
 **[CI-breaking]** After `ratchet --write`, plain `check` exits 0 while each
@@ -24,7 +33,7 @@ at the diff base ref via `--config-from`.
 ### `--diff` reports changed symlinks for review ([#305](https://github.com/yamanori99/AgentRuleLint.jl/issues/305))
 
 **[CI-breaking]** Under `--diff`, symlink paths in the diff are no longer dereferenced.
-The built-in `diff-symlink` rule (default `deny`, disposition `needs-human-approval`)
+The built-in `worktree-symlink` rule (default `deny`, disposition `needs-human-approval`)
 reports them instead. Use `--approval-by-review` to list them without failing the run.
 
 ### Reject symlink config and ceilings paths ([#338](https://github.com/yamanori99/AgentRuleLint.jl/issues/338))

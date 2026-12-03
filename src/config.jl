@@ -30,7 +30,7 @@ end
 const DEFAULT_ACTIVE_BUILTIN_RULE_IDS = (
     "analysis-incomplete",
     "ceiling-ratchet",
-    "diff-symlink",
+    "worktree-symlink",
     "protected-paths",
     "expect-audit",
     "silent-catch",
@@ -269,15 +269,45 @@ function _reject_outside_policy_symlinks!(ap::AbstractString)
     return nothing
 end
 
+"""
+    worktree_path_has_symlink_component(root, path) -> Bool
+
+True when any path segment under `root` to `path` is a symlink inode (targets are not followed).
+Used by policy-file rejection and worktree read guards (#338 / #339 / #340).
+"""
+function worktree_path_has_symlink_component(root::AbstractString, path::AbstractString)
+    root = abspath(String(root))
+    raw = String(path)
+    ap = isabspath(raw) ? abspath(raw) : abspath(joinpath(root, normalize_path(raw)))
+    if _policy_path_under_repo(root, ap)
+        rel = relpath(ap, root)
+        rel == "." && return islink(ap)
+        parts = collect(split(rel, '/'; keepempty = false))
+        cur = root
+        for part in parts
+            cur = joinpath(cur, part)
+            islink(cur) && return true
+        end
+        return false
+    end
+    cur = ap
+    while true
+        islink(cur) && !_platform_reparse_point_path(cur) && return true
+        parent = dirname(cur)
+        parent == cur && break
+        cur = parent
+    end
+    return false
+end
+
 function _reject_policy_path_symlink_components!(
         ap::AbstractString,
         anchor::AbstractString,
         parts::AbstractVector{<:AbstractString},
     )
-    cur = anchor
-    for part in parts
-        cur = joinpath(cur, part)
-        islink(cur) && throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
+    rel = isempty(parts) ? "." : join(parts, '/')
+    if worktree_path_has_symlink_component(anchor, rel)
+        throw(ConfigError("$ap must be a regular file (symlinks are not allowed)"))
     end
     return nothing
 end
@@ -583,8 +613,8 @@ function _inject_builtin_rules!(rules::Dict{String, RuleSpec})
     if get(rules, PROTECTED_PATHS_RULE, nothing) === nothing
         rules[PROTECTED_PATHS_RULE] = rule_def_to_spec(PROTECTED_PATHS_RULE_DEF)
     end
-    if get(rules, DIFF_SYMLINK_RULE, nothing) === nothing
-        rules[DIFF_SYMLINK_RULE] = rule_def_to_spec(DIFF_SYMLINK_RULE_DEF)
+    if get(rules, WORKTREE_SYMLINK_RULE, nothing) === nothing
+        rules[WORKTREE_SYMLINK_RULE] = rule_def_to_spec(WORKTREE_SYMLINK_RULE_DEF)
     end
     if get(rules, CEILING_RATCHET_RULE, nothing) === nothing
         rules[CEILING_RATCHET_RULE] = rule_def_to_spec(CEILING_RATCHET_RULE_DEF)

@@ -491,8 +491,7 @@ function _cli_report(positional::Vector{String}, ::Dict)
     end
     isempty(matches) && throw(ArgumentError("fingerprint not found: $fp"))
     d = first(matches)
-    ap = joinpath(root, d.path)
-    src = isfile(ap) ? normalize_source(read(ap, String)) : ""
+    src = read_worktree_display_source(root, d.path)
     print(format_report(fp, d, src, result))
     return 0
 end

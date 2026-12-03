@@ -185,9 +185,9 @@ function _human_cols_on_line(span::Span, line_no::Int, line_len::Int)
 end
 
 function source_line_number_at(root::AbstractString, path::AbstractString, line_no::Int)
-    p = joinpath(root, path)
-    !isfile(p) && return ""
-    lines = split(normalize_source(read(p, String)), '\n')
+    source = read_worktree_display_source(root, path)
+    isempty(source) && return ""
+    lines = split(source, '\n')
     line_no > length(lines) && return ""
     return String(lines[line_no])
 end

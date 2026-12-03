@@ -135,7 +135,7 @@ function _protected_paths_spec(policy::PolicyBundle)
 end
 
 function _protected_paths_head_exists(root::AbstractString, relpath::AbstractString)
-    return isfile(joinpath(root, relpath))
+    return worktree_path_safe_to_read(root, relpath) && isfile(joinpath(root, relpath))
 end
 
 function _protected_path_in_diff(root::AbstractString, base::AbstractString, relpath::AbstractString)
@@ -199,8 +199,7 @@ end
 
 function _protected_paths_span_from_file(root::AbstractString, path::AbstractString, line_no::Int)
     line_no < 1 && return (Span(1, 1, 1, 1), 1)
-    ap = joinpath(root, path)
-    bytes = read(ap)
+    bytes = read_worktree_lint_bytes(root, path)
     norm = normalize_source(String(bytes))
     head_lines = length(split(norm, '\n'; keepempty = true))
     line_no > head_lines && (line_no = max(1, head_lines))
@@ -241,8 +240,7 @@ function _protected_paths_diag(
             path_status = path_status,
             old_path = old_path,
         )
-        ap = joinpath(root, path)
-        head_lines = _newline_delimited_line_count(read(ap, String))
+        head_lines = _newline_delimited_line_count(read_worktree_lint_string(root, path))
         base_lines = _protected_paths_base_line_count(root, base, path)
         anchor = _protected_path_anchor_line(detail.hunks, head_lines, base_lines)
         span, anchor = _protected_paths_span_from_file(root, path, anchor)
@@ -286,13 +284,9 @@ function _status_word(st::Char)
 end
 
 function _read_working_text(root::AbstractString, relpath::AbstractString)
-    ap = joinpath(root, relpath)
     normalize_path(relpath) == CEILINGS_REL_PATH &&
         reject_worktree_symlink_policy_file!(root, CEILINGS_REL_PATH)
-    isfile(ap) || throw(SourceError("file not found: $relpath"))
-    bytes = read(ap)
-    isvalid(String, bytes) || throw(SourceError("file is not valid UTF-8: $relpath"))
-    return String(bytes)
+    return read_worktree_lint_string(root, relpath)
 end
 
 function _read_base_text(root::AbstractString, base::AbstractString, relpath::AbstractString)
@@ -377,6 +371,8 @@ function _project_toml_semantic_ok(
         policy::PolicyBundle,
     )
     policy.project_toml_policy == "semantic" || return false
+    worktree_path_is_symlink(root, relpath) && return false
+    !worktree_path_safe_to_read(root, relpath) && return false
     if st == 'A'
         head = _parse_toml_policy!(_read_working_text(root, relpath), relpath)
         return isempty(project_toml_semantic_violations(Dict(), head))

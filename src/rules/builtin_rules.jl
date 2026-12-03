@@ -3,7 +3,6 @@
 
 include("analysis_incomplete.jl")
 include("ceiling_ratchet.jl")
-include("diff_symlink.jl")
 include("expect_audit.jl")
 include("manifest_sync.jl")
 include("moved_definition.jl")
@@ -15,12 +14,12 @@ include("test_integrity.jl")
 include("test_integrity_skip_reason.jl")
 include("unsafe_boundary.jl")
 include("unsafe_boundary_strict.jl")
+include("worktree_symlink.jl")
 
 """Canonical built-in / preset rule definitions, sorted by `id`."""
 const RULE_DEFS = (
     ANALYSIS_INCOMPLETE_RULE_DEF,
     CEILING_RATCHET_RULE_DEF,
-    DIFF_SYMLINK_RULE_DEF,
     EXPECT_AUDIT_RULE_DEF,
     MANIFEST_SYNC_RULE_DEF,
     MOVED_DEFINITION_RULE_DEF,
@@ -32,6 +31,7 @@ const RULE_DEFS = (
     TEST_INTEGRITY_SKIP_REASON_RULE_DEF,
     UNSAFE_BOUNDARY_RULE_DEF,
     UNSAFE_BOUNDARY_STRICT_RULE_DEF,
+    WORKTREE_SYMLINK_RULE_DEF,
 )
 
 function _assert_rule_defs_sorted!()

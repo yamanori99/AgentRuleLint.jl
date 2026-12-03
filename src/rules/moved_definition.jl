@@ -245,7 +245,9 @@ function enforce_moved_definitions(
     for path in paths
         base_text = git_tree_path_exists(root, sha, path) ? git_show_blob_at_commit(root, sha, path) : ""
         head_path = joinpath(root, path)
-        head_text = isfile(head_path) ? read(head_path, String) : ""
+        head_text =
+            worktree_path_safe_to_read(root, path) && isfile(head_path) ?
+            read_worktree_lint_string(root, path) : ""
         base_defs, _ = _defs_from_source(base_text, path, syntax_version)
         head_defs, head_src = _defs_from_source(head_text, path, syntax_version)
         removed, added = _diff_definition_pools(base_defs, head_defs)

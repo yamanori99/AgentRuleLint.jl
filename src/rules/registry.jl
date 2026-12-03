@@ -11,7 +11,7 @@ end
 """Attach built-in explain text that lives with the rule definition."""
 function builtin_explain_extras(id::AbstractString)
     id == ANALYSIS_INCOMPLETE_RULE && return analysis_incomplete_explain_extra()
-    id == DIFF_SYMLINK_RULE && return diff_symlink_explain_extra()
+    id == WORKTREE_SYMLINK_RULE && return worktree_symlink_explain_extra()
     id == EXPECT_AUDIT_ID && return expect_audit_explain_extra()
     id == "unsafe-boundary" && return unsafe_boundary_explain_extra()
     id == UNSAFE_BOUNDARY_STRICT_PRESET_ID && return unsafe_boundary_strict_explain_extra()
@@ -85,8 +85,8 @@ function build_builtin_registry(policy::PolicyBundle)
     if get(policy.rules, PROTECTED_PATHS_RULE, nothing) === nothing
         _register_builtin!(rules, rule_def_to_spec(PROTECTED_PATHS_RULE_DEF))
     end
-    if get(policy.rules, DIFF_SYMLINK_RULE, nothing) === nothing
-        _register_builtin!(rules, rule_def_to_spec(DIFF_SYMLINK_RULE_DEF))
+    if get(policy.rules, WORKTREE_SYMLINK_RULE, nothing) === nothing
+        _register_builtin!(rules, rule_def_to_spec(WORKTREE_SYMLINK_RULE_DEF))
     end
     if get(policy.rules, ANALYSIS_INCOMPLETE_RULE, nothing) === nothing
         _register_builtin!(rules, rule_def_to_spec(ANALYSIS_INCOMPLETE_RULE_DEF))
