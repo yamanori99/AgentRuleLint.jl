@@ -2,7 +2,7 @@
   "$id": "https://github.com/yamanori99/AgentRuleLint.jl/schemas/explain-list.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "JSON object from `agentrulelint explain --list --format=json` for AgentRuleLint 0.1.0-DEV. No-config defaults from RuleDef; the current config is not applied.",
+  "description": "JSON object from `agentrulelint explain --list --format=json` for AgentRuleLint 0.1.0-rc1. No-config defaults from RuleDef; the current config is not applied.",
   "properties": {
     "note": {
       "const": "Defaults when no config file is present (from RuleDef; the current config is not applied).",

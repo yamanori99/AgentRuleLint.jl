@@ -21,8 +21,8 @@ Exit codes in the json `summary` record are part of the contract:
 |------|---------|
 | 0 | Check completed; no active violations at configured severity |
 | 1 | Check completed; at least one active violation |
-| 2 | Configuration or input error (`ConfigError`) |
-| 3 | Internal error or incomplete analysis |
+| 2 | Usage, configuration, git, or source error (`ArgumentError`, `ConfigError`, `GitError`, `SourceError`) |
+| 3 | Internal error (`InternalError` or an unexpected exception) |
 
 `.agentrulelint/ceilings.toml` is validated by the loader; a pinned ceilings
 schema may be added later in `schemas/` with direction **input** when it lands.

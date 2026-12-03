@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-0.1.x (0.1.0-DEV) is supported.
+0.1.x (0.1.0-rc1) is supported.
 
 ## Reporting a vulnerability
 

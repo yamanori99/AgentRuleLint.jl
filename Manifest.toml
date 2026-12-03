@@ -8,7 +8,7 @@ project_hash = "4bd8820c0f1700e8a306348712e9160f275c533d"
 deps = ["EnumX", "Git", "JSON", "JuliaSyntax", "PrecompileTools", "SHA", "StyledStrings", "TOML"]
 path = "."
 uuid = "c092dd98-a32b-4bb3-9a47-6744e45ef2e3"
-version = "0.1.0-DEV"
+version = "0.1.0-rc1"
 
 [[deps.Aqua]]
 deps = ["Compat", "Pkg", "Test"]

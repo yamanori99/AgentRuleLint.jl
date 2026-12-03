@@ -47,8 +47,8 @@ the given ref, and reads the rules from that ref, so a change cannot relax the
 rules that judge it.
 
 The exit status is 0 when nothing at or above the threshold was found, 1 when
-something was, 2 for a usage or configuration error, and 3 for an internal
-error. The default threshold is `warn`, so a warning also exits 1.
+something was, 2 when the command, the configuration, git, or a source file
+cannot be processed, and 3 for an internal error. The default threshold is `warn`, so a warning also exits 1.
 
 ## Existing findings
 
@@ -65,6 +65,25 @@ To adopt the linter on a tree that already has findings:
    lines even when the full-file count is under the ceiling (swap / move cases).
 
 Run `agentrulelint explain <rule-id>` to see what a rule checks and why.
+
+## Run logs
+
+Run logs are off by default. To keep a record of each run, add a `[run_log]`
+table naming a directory relative to the repository root:
+
+```toml
+[run_log]
+path = "logs/agentrulelint"
+```
+
+Each `agentrulelint check` run that loads this config then writes one new
+JSONL file to that directory, also when the run stops with an error. The file
+is named after the UTC start time and the short HEAD commit, and an existing
+file is never overwritten. Paths from the command line are recorded relative
+to the repository root; a path outside it is recorded by its file name only.
+The `*.jsonl` files in that directory are left out of the files the linter
+checks, so they need no `[files] exclude` entry. The record format is
+described in [Public schema contract](schema-contract.md).
 
 ## Next
 

@@ -1,7 +1,7 @@
 # AgentRuleLint.jl
 
 <!-- markdownlint-disable MD013 -->
-[![Status](https://img.shields.io/badge/status-0.1.0--DEV-orange?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
+[![Status](https://img.shields.io/badge/status-0.1.0--rc1-orange?style=flat-square)](https://github.com/yamanori99/AgentRuleLint.jl)
 [![Test](https://img.shields.io/github/actions/workflow/status/yamanori99/AgentRuleLint.jl/CI.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=Test)](https://github.com/yamanori99/AgentRuleLint.jl/actions/workflows/CI.yml)
 [![Codecov](https://img.shields.io/codecov/c/github/yamanori99/AgentRuleLint.jl?style=flat-square&logo=codecov&logoColor=white)](https://codecov.io/gh/yamanori99/AgentRuleLint.jl)
 [![guardrails: AgentRuleLint.jl](docs/assets/badge-flat-square.svg)](https://github.com/yamanori99/AgentRuleLint.jl)
