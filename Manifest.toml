@@ -2,7 +2,7 @@
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "0275c09f42d680b44b6801aa28503cd9da1604d9"
+project_hash = "4bd8820c0f1700e8a306348712e9160f275c533d"
 
 [[deps.AgentRuleLint]]
 deps = ["EnumX", "Git", "JSON", "JuliaSyntax", "PrecompileTools", "SHA", "StyledStrings", "TOML"]
@@ -146,8 +146,8 @@ version = "1.6.0"
     JSON3 = "0f8b85d8-7281-11e9-16c2-39a750bddbf1"
 
 [[deps.JuliaSyntax]]
-git-tree-sha1 = "44859bf9d1ecbac9f70cac888a8cbb6453ab029d"
-repo-rev = "00299c08ce5591b7390c8c3592d888b39933f1bc"
+git-tree-sha1 = "51a6b00e4ef965127688c23c8e4edb7b7d4f8fe5"
+repo-rev = "5555946256c033aac717d2ca12e3aa94cd3de335"
 repo-subdir = "JuliaSyntax"
 repo-url = "https://github.com/JuliaLang/julia"
 uuid = "70703baa-626e-46a2-a12c-08ffd08c73b4"
