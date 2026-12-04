@@ -25,7 +25,7 @@ handling. When it cannot analyse something, it fails instead of passing.
 ## Install
 
 ```sh
-julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl")'
+julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl", rev="v0.1.0-rc1")'
 ```
 
 The linter runs on Julia 1.13 or later, on macOS or Linux.

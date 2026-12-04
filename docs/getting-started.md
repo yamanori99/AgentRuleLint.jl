@@ -11,7 +11,7 @@ version allowed by `[compat] julia` in its `Project.toml`.
 ## Install
 
 ```sh
-julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl")'
+julia -e 'using Pkg; Pkg.Apps.add(url="https://github.com/yamanori99/AgentRuleLint.jl", rev="v0.1.0-rc1")'
 ```
 
 This installs the `agentrulelint` command into `~/.julia/bin`. Add that
