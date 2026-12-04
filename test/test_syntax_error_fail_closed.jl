@@ -9,7 +9,7 @@
     end
 
     @testset "corpus conflict markers throw SourceError (#349)" begin
-        # Corpus shape from NEWS.md (#340); kept inline so whitespace-gate never tracks marker lines.
+        # Conflict-marker corpus shape (#349); kept inline so whitespace-gate never tracks marker lines.
         fixture = """
         <<<<<<< HEAD
         x = 1
